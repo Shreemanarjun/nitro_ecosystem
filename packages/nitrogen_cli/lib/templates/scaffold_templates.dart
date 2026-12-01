@@ -6,7 +6,7 @@
 library;
 
 import 'build_versions.dart';
-import 'cmake_templates.dart' show localNitroNativeCmakePath;
+import 'cmake_templates.dart' show localNitroNativeCmakePath, nitroHideLibcxxBlock;
 
 // ── C / C++ / CMake templates ─────────────────────────────────────────────────
 
@@ -43,6 +43,7 @@ if(NOT "\${_NITRO_CFG}" MATCHES "^(DEBUG|RELEASE|RELWITHDEBINFO|MINSIZEREL|)\$")
   set(CMAKE_CXX_FLAGS_\${_NITRO_CFG} "-O2 -DNDEBUG")
 endif()
 
+$nitroHideLibcxxBlock
 set(NITRO_NATIVE "$localNitroNativeCmakePath")
 set(GENERATED_CPP "\${CMAKE_CURRENT_SOURCE_DIR}/../lib/src/generated/cpp")
 
@@ -247,7 +248,9 @@ android {
         }
     }
 
-    defaultConfig { minSdk = ${BuildVersions.androidMinSdk} }
+    defaultConfig {
+        minSdk = ${BuildVersions.androidMinSdk}
+    }
 
     sourceSets {
         main {

@@ -40,10 +40,10 @@ No method channels. No manual FFI. No boilerplate.
 ```yaml
 # pubspec.yaml
 dependencies:
-  nitro: ^0.9.2
+  nitro: ^0.9.3
 
 dev_dependencies:
-  nitro_generator: ^0.9.2
+  nitro_generator: ^0.9.3
   build_runner: ^2.4.0
 ```
 

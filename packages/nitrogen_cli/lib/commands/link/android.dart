@@ -612,23 +612,21 @@ bool _looksLikeAndroidModule(String content) =>
   // DSL and breaks the build.
   final androidMatch = RegExp(r'\bandroid\s*\{').firstMatch(content);
   if (hasKotlinModule && androidMatch != null && !content.contains('consumerProguardFiles')) {
-    final consumerRulesLine = isKts ? '            consumerProguardFiles("consumer-rules.pro")' : '            consumerProguardFiles "consumer-rules.pro"';
-    final defaultConfigMatch = RegExp(r'\bdefaultConfig\s*\{').firstMatch(content);
+    final consumerRules = isKts ? 'consumerProguardFiles("consumer-rules.pro")' : 'consumerProguardFiles "consumer-rules.pro"';
+    final defaultConfigMatch = RegExp(r'^([ \t]*)defaultConfig\s*\{(?:([^{}\n]*)\})?', multiLine: true).firstMatch(content);
     if (defaultConfigMatch != null) {
-      // Must end with its OWN trailing newline, not just start with one —
-      // `defaultConfig { minSdk = 24 }` (a real, valid single-line block) is
-      // common in hand-trimmed plugin scaffolds; inserting without a
-      // trailing newline here would splice onto whatever follows on that
-      // same line (`consumerProguardFiles "..." minSdk = 24 }`), corrupting
-      // the file rather than adding a clean, separate statement.
-      content = content.replaceRange(
-        defaultConfigMatch.end,
-        defaultConfigMatch.end,
-        '\n$consumerRulesLine\n',
-      );
+      final indent = defaultConfigMatch.group(1)!;
+      // A single-line block (`defaultConfig { minSdk = 24 }`, common and
+      // valid) is expanded to one statement per line; splicing into it left
+      // `minSdk = 24 }` dangling after the new line (#68).
+      final oneLineBody = defaultConfigMatch.group(2)?.trim();
+      final lines = [consumerRules, if (oneLineBody != null && oneLineBody.isNotEmpty) oneLineBody].map((s) => '\n$indent    $s').join();
+      content = oneLineBody == null
+          ? content.replaceRange(defaultConfigMatch.end, defaultConfigMatch.end, lines)
+          : content.replaceRange(defaultConfigMatch.start, defaultConfigMatch.end, '${indent}defaultConfig {$lines\n$indent}');
     } else {
       // No defaultConfig, but android {} exists → add defaultConfig inside it.
-      content = content.replaceRange(androidMatch.end, androidMatch.end, '\n    defaultConfig {\n$consumerRulesLine\n    }');
+      content = content.replaceRange(androidMatch.end, androidMatch.end, '\n    defaultConfig {\n        $consumerRules\n    }');
     }
     modified = true;
     // Safety net: consumerProguardFiles pointing at a missing file is a

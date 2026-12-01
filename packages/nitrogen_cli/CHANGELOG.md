@@ -1,3 +1,12 @@
+## 0.9.3
+
+- **Changed (Android, #68):** a plugin's native library is much smaller: a scaffolded plugin's arm64 library goes from 424 KB to 111 KB. Existing plugins get both changes below when you re-run `nitrogen link`.
+  - `src/dart_api_dl.c` defines `__cxa_demangle`, which keeps libc++'s name demangler (about 170 KB) out of the library. It hands the name back unchanged, so names stay mangled: an uncaught C++ exception aborts with `St13runtime_error` in the log, not `std::runtime_error`. Compile with `-DNITRO_KEEP_DEMANGLER` if your own native code needs readable names from `abi::__cxa_demangle`.
+  - `src/CMakeLists.txt` includes the new `src/native/nitro_libcxx.cmake`, which stops a library re-exporting the static libc++ it links, so the linker drops the parts nothing uses (about 145 KB more). It does this only when no target in the project links a shared library other than the NDK's own: two C++ libraries that link each other share one libc++ through those exports, and hiding them would stop an exception thrown in one being caught in the other. A project it leaves alone keeps the first saving. It needs CMake 3.19 or newer (the Android Gradle Plugin's default is 3.22) and does nothing on older ones. `nitrogen link` adds the include to any file that has no `--exclude-libs` of its own; comment it out to keep every symbol exported.
+  - The native-assets hook passes the same link flags.
+  - New plugins keep the static libc++. With these changes each library carries about 33 KB more than it would with `-DANDROID_STL=c++_shared`, and the 1.3 MB `libc++_shared.so` only pays for itself in an app with about 40 Nitro libraries.
+- **Fix (Android, #68):** `nitrogen link` wiring `consumerProguardFiles` into a one-line `defaultConfig { minSdk = 24 }` left `minSdk = 24 }` on the line after it. It now expands the block to one statement per line at the block's indentation.
+
 ## 0.9.2
 
 - **Perf (Android):** `nitrogen link` no longer loads an Android C++ module's library when the app starts (median 0.7 ms per library on an emulator, before the first frame). Dart opens it on first use, which also runs its static constructors, so the impl still registers first. A plugin whose own C/C++ sources define `JNI_OnLoad`, `JNIEXPORT` or `RegisterNatives` keeps every library loaded at start, since ART only resolves native methods in libraries `System.loadLibrary` loaded. Re-run `nitrogen link`.

@@ -1547,6 +1547,53 @@ end
     });
   });
 
+  group('linkCMake — Android libc++ hiding (#68)', () {
+    void link() => linkCMake('my_plugin', ['my_plugin'], p.join(tmp.path, 'nitro_native'), baseDir: tmp.path);
+    const include = r'include("${CMAKE_CURRENT_SOURCE_DIR}/native/nitro_libcxx.cmake" OPTIONAL)';
+    // Multi-line project(): the include must still land after it, because the
+    // included file does nothing while ANDROID is unset.
+    const body =
+        'cmake_minimum_required(VERSION 3.10)\n'
+        'project(\n  my_plugin_library\n  LANGUAGES C CXX\n)\n'
+        'add_library(my_plugin SHARED "my_plugin.cpp")\n'
+        'add_library(extra SHARED "extra.cpp")\n';
+    late File cmake;
+
+    setUp(() {
+      scaffoldPodspec('my_plugin');
+      cmake = File(p.join((Directory(p.join(tmp.path, 'src'))..createSync(recursive: true)).path, 'CMakeLists.txt'))..writeAsStringSync(body);
+    });
+
+    test('adds the include once before the first target and vendors the file it names', () {
+      link();
+      final once = cmake.readAsStringSync();
+      expect(once, contains('$include\n\nadd_library(my_plugin SHARED'));
+      expect(once.indexOf(include), greaterThan(once.indexOf('LANGUAGES C CXX\n)')));
+      expect(File(p.join(tmp.path, 'src', 'native', ct.nitroLibcxxCmakeFile)).readAsStringSync(), ct.nitroLibcxxCmakeModule);
+      link();
+      expect('nitro_libcxx.cmake'.allMatches(cmake.readAsStringSync()).length, 1, reason: 'second link must not add it again');
+    });
+
+    test('leaves it out when the author commented it out, hides libc++ their own way, or publishes the library', () {
+      link();
+      cmake.writeAsStringSync(cmake.readAsStringSync().replaceFirst(include, '# $include'));
+      link();
+      expect(cmake.readAsStringSync(), contains('# $include'));
+      expect('nitro_libcxx.cmake'.allMatches(cmake.readAsStringSync()).length, 1);
+
+      cmake.writeAsStringSync('${body}target_link_options(my_plugin PRIVATE "-Wl,--exclude-libs,ALL")\n');
+      link();
+      expect(cmake.readAsStringSync(), isNot(contains('nitro_libcxx.cmake')));
+
+      // Another Gradle module may link against a prefab-published library and
+      // share its libc++; the included file cannot see that module.
+      cmake.writeAsStringSync(body);
+      File(p.join((Directory(p.join(tmp.path, 'android'))..createSync()).path, 'build.gradle')).writeAsStringSync('android {\n  buildFeatures { prefabPublishing true }\n}\n');
+      link();
+      expect(cmake.readAsStringSync(), isNot(contains('nitro_libcxx.cmake')));
+    });
+  });
+
   group('LinkCommand Content Generation', () {
     test('linkPodspec updates Swift version and Header Search Paths', () {
       final iosDir = Directory(p.join(tmp.path, 'ios'))..createSync();
@@ -3688,9 +3735,25 @@ android {
 ''');
       linkAndroid('math', ['math'], baseDir: tmp.path);
       final content = gradle.readAsStringSync();
-      expect(content, isNot(contains('consumerProguardFiles "consumer-rules.pro" minSdk')), reason: 'must not splice onto the rest of the original line');
-      expect(content, contains('consumerProguardFiles "consumer-rules.pro"'));
-      expect(content, contains('minSdk = 24'));
+      expect(content, contains('    defaultConfig {\n        consumerProguardFiles "consumer-rules.pro"\n        minSdk = 24\n    }\n}'), reason: 'one statement per line, block closed on its own line (#68)');
+    });
+
+    test('expands an empty single-line defaultConfig and keeps a multi-line one tidy', () {
+      final gradle = writeBuildGradle('android {\n  defaultConfig {}\n}\n');
+      linkAndroid('math', ['math'], baseDir: tmp.path);
+      expect(gradle.readAsStringSync(), contains('\n  defaultConfig {\n      consumerProguardFiles "consumer-rules.pro"\n  }\n'));
+
+      final multi = writeBuildGradle(minimalGroovy);
+      File(p.join(tmp.path, 'android', 'consumer-rules.pro')).deleteSync();
+      linkAndroid('math', ['math'], baseDir: tmp.path);
+      expect(multi.readAsStringSync(), contains('    defaultConfig {\n        consumerProguardFiles "consumer-rules.pro"\n        minSdk = 24\n    }'));
+    });
+
+    test('kts single-line defaultConfig gets the call form', () {
+      Directory(p.join(tmp.path, 'android')).createSync(recursive: true);
+      final gradle = File(p.join(tmp.path, 'android', 'build.gradle.kts'))..writeAsStringSync('android {\n    defaultConfig { minSdk = 24 }\n}\n');
+      linkAndroid('math', ['math'], baseDir: tmp.path);
+      expect(gradle.readAsStringSync(), contains('    defaultConfig {\n        consumerProguardFiles("consumer-rules.pro")\n        minSdk = 24\n    }'));
     });
 
     test('creates defaultConfig if absent, inside android {}', () {

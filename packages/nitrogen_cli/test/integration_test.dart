@@ -14,7 +14,7 @@ import 'dart:io';
 
 import 'package:nitrogen_cli/commands/link_command.dart'
     show linkSwiftPlugin, linkMacosSwiftPlugin, linkKotlinPlugin, linkKotlinLoadLibraries, linkPodspec, createSharedHeaders, ModuleInfo;
-import 'package:nitrogen_cli/commands/scaffold_templates.dart';
+import 'package:nitrogen_cli/templates/scaffold_templates.dart';
 import 'package:nitrogen_cli/templates/native_headers.dart' show bundledDartApiDlContent;
 import 'package:path/path.dart' as p;
 import 'package:test/test.dart';

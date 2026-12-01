@@ -1,3 +1,7 @@
+## 0.9.3
+
+- Coordinated 0.9.3 release; no changes.
+
 ## 0.9.2
 
 - **Fix (Swift, #66):** a `@nitroAsync` method that throws completes its Future with a `HybridException`. Before, the bridge dropped the error: a `@HybridStruct` return crashed the app (SIGSEGV at 0x0), and scalar, string, enum, record, variant and date returns resolved to a default or null. Regenerate.

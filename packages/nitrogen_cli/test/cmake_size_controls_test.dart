@@ -15,6 +15,15 @@ void main() {
     ],
   );
 
+  // #68: the included file returns at once while ANDROID is unset, so the
+  // include has to come after project().
+  test('includes the libc++ hiding file after project()', () {
+    expect(cmake, contains(ct.nitroHideLibcxxBlock));
+    expect(cmake, contains(r'include("${CMAKE_CURRENT_SOURCE_DIR}/native/nitro_libcxx.cmake" OPTIONAL)'));
+    expect(cmake.indexOf('nitro_libcxx.cmake" OPTIONAL'), greaterThan(cmake.indexOf('project(')));
+    expect(cmake, isNot(contains('add_link_options')), reason: 'never hide for the whole directory: two linked C++ libraries share one libc++');
+  });
+
   group('binary-size controls', () {
     test('declares both opt-in knobs, defaulting OFF', () {
       expect(cmake, contains('option(NITRO_SIZE_OPT'));

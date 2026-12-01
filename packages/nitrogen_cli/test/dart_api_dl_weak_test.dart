@@ -5,7 +5,7 @@
 // against being lost if the upstream Dart file is ever re-vendored.
 import 'dart:io';
 
-import 'package:nitrogen_cli/templates/native_headers.dart' show bundledDartApiDlContent;
+import 'package:nitrogen_cli/templates/native_headers.dart' show androidNoDemangleStub, bundledDartApiDlContent;
 import 'package:test/test.dart';
 
 void main() {
@@ -17,6 +17,13 @@ void main() {
   ]) {
     test('$name defines Dart DL symbols weakly (GitHub #61)', () {
       _expectWeak(read());
+    });
+    // #68: the one definition that keeps libc++abi's demangler (~170 KB per
+    // ABI) out of an Android plugin library; both copies must carry it.
+    test('$name ends with the Android demangler stub', () {
+      expect(read(), endsWith(androidNoDemangleStub));
+      expect(androidNoDemangleStub, contains('#if defined(__ANDROID__) && !defined(NITRO_KEEP_DEMANGLER)'));
+      expect(androidNoDemangleStub, contains('__attribute__((weak, visibility("hidden"))) char* __cxa_demangle('));
     });
   }
 }

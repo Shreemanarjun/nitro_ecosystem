@@ -1,10 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:nitrogen_cli/commands/scaffold_templates.dart' as legacy_scaffold;
 import 'package:nitrogen_cli/templates/build_versions.dart';
 import 'package:nitrogen_cli/templates/cmake_templates.dart' as cmake;
 import 'package:nitrogen_cli/templates/podspec_templates.dart' as podspec;
+import 'package:nitrogen_cli/templates/cmake_templates.dart' as ct;
 import 'package:nitrogen_cli/templates/scaffold_templates.dart' as scaffold;
 import 'package:nitrogen_cli/templates/swift_templates.dart' as swift;
 import 'package:path/path.dart' as p;
@@ -132,6 +132,7 @@ void main() {
   group('BuildVersions', () {
     test('scaffold templates use centralized build versions', () {
       final cmakeOut = scaffold.cmakeListsTemplate('camera');
+      expect(cmakeOut, contains('endif()\n\n${ct.nitroHideLibcxxBlock}\nset(NITRO_NATIVE'), reason: 'static libc++ kept private, before any target (#68)');
       expect(cmakeOut, contains('cmake_minimum_required(VERSION ${BuildVersions.cmakeMinimum})'));
       expect(cmakeOut, contains('set(CMAKE_CXX_STANDARD ${BuildVersions.cmakeCxxStandard})'));
 
@@ -150,6 +151,8 @@ void main() {
       expect(gradleOut, contains('JavaVersion.${BuildVersions.androidJavaVersion}'));
       expect(gradleOut, contains('jvmTarget = "${BuildVersions.androidJvmTarget}"'));
       expect(gradleOut, contains('minSdk = ${BuildVersions.androidMinSdk}'));
+      expect(gradleOut, contains('defaultConfig {\n        minSdk = ${BuildVersions.androidMinSdk}\n    }'), reason: 'one statement per line, so link can add to the block (#68)');
+      expect(gradleOut, isNot(contains('ANDROID_STL')), reason: 'static libc++ on purpose: with its symbols hidden it beats libc++_shared.so below ~40 plugins (#68)');
       expect(gradleOut, contains('kotlinx-coroutines-core:${BuildVersions.kotlinCoroutines}'));
     });
 
@@ -193,15 +196,6 @@ void main() {
       }
     });
 
-    test('legacy command scaffold template mirrors centralized values', () {
-      final cmakeOut = legacy_scaffold.cmakeListsTemplate('camera');
-      expect(cmakeOut, contains('cmake_minimum_required(VERSION ${BuildVersions.cmakeMinimum})'));
-      expect(cmakeOut, contains('set(CMAKE_CXX_STANDARD ${BuildVersions.cmakeCxxStandard})'));
-
-      final gradleOut = legacy_scaffold.androidBuildGradleTemplate('com.example', 'camera');
-      expect(gradleOut, contains('ndkVersion = "${BuildVersions.androidNdk}"'));
-      expect(gradleOut, contains('jvmTarget = "${BuildVersions.androidJvmTarget}"'));
-    });
 
     test('link templates use centralized CMake, Swift, and podspec versions', () {
       final linkCmake = cmake.generateCMakeContent('camera', ['camera'], '/nitro/native');

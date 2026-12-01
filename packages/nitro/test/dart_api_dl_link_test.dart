@@ -124,5 +124,45 @@ int main(void) {
       final run = Process.runSync(exe, []);
       expect(run.exitCode, 0, reason: 'init runtime check failed with code ${run.exitCode}');
     });
+
+    // #68: on Android the file also defines __cxa_demangle, to keep libc++'s
+    // demangler out of the plugin library. It must honour the real function's
+    // buffer contract and never hand back NULL for a valid name, so a caller
+    // that skips the NULL check cannot crash. Compiled here with -D__ANDROID__.
+    test('Android __cxa_demangle stand-in: returns the name unchanged, follows the buffer contract', () {
+      final stubC = '${tmp.path}/stub_main.c';
+      File(stubC).writeAsStringSync('''
+#include <stdlib.h>
+#include <string.h>
+char* __cxa_demangle(const char*, char*, size_t*, int*);
+int main(void) {
+  const char* name = "St13runtime_error";
+  int st = 7;
+  char* a = __cxa_demangle(name, 0, 0, &st);            /* no buffer: malloc'd copy */
+  if (!a || a == name || strcmp(a, name) || st != 0) return 1;
+  free(a);
+  size_t n = 4;
+  char* b = __cxa_demangle(name, (char*)malloc(n), &n, 0); /* too small: grown; status optional */
+  if (!b || strcmp(b, name) || n != strlen(name) + 1) return 2;
+  char* c = __cxa_demangle("i", b, &n, &st);             /* fits: same buffer, length kept */
+  if (c != b || strcmp(c, "i") || n != strlen(name) + 1 || st != 0) return 3;
+  free(c);
+  if (__cxa_demangle(0, 0, 0, &st) || st != -3) return 4; /* invalid arguments, as libc++abi */
+  char fixed[4];
+  if (__cxa_demangle("i", fixed, 0, &st) || st != -3) return 5;
+  return 0;
+}
+''');
+      final exe = '${tmp.path}/stub_exe';
+      final build = Process.runSync('clang', ['-D__ANDROID__', '-I', inc, weakC, stubC, '-o', exe]);
+      expect(build.exitCode, 0, reason: '${build.stderr}');
+      expect(Process.runSync(exe, []).exitCode, 0, reason: 'exit code names the failed case');
+
+      // Opt-out: with NITRO_KEEP_DEMANGLER the file defines no __cxa_demangle.
+      final keepO = '${tmp.path}/keep.o';
+      final keep = Process.runSync('clang', ['-D__ANDROID__', '-DNITRO_KEEP_DEMANGLER', '-I', inc, '-c', weakC, '-o', keepO]);
+      expect(keep.exitCode, 0, reason: '${keep.stderr}');
+      expect('${Process.runSync('nm', [keepO]).stdout}', isNot(contains('__cxa_demangle')));
+    }, skip: Platform.isWindows ? 'weak + hidden is an ELF/Mach-O attribute pair' : false);
   }, skip: hasClang ? false : 'clang not on PATH');
 }
