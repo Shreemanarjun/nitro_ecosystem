@@ -45,6 +45,7 @@ void main() {
     test('links libc++ statically on Android (self-contained .so)', () {
       expect(hook, contains('input.config.code.targetOS == OS.android'));
       expect(hook, contains("cppLinkStdLib: android ? 'c++_static' : null"));
+      expect(hook, contains("flags: android ? const ['-ffunction-sections', '-fdata-sections', '-Wl,--gc-sections', '-Wl,--exclude-libs,libc++_static.a:libc++abi.a'] : const [],"), reason: 'static libc++ stays private (#68)');
     });
 
     test('declares the build-time hook deps (regular deps, not dev)', () {

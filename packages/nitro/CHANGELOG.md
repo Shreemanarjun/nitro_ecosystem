@@ -1,3 +1,7 @@
+## 0.9.3
+
+- **Changed (Android, #68):** `src/native/dart_api_dl.c` defines `__cxa_demangle` on Android, which keeps libc++'s name demangler (about 170 KB per ABI) out of a plugin library built by the native-assets hook. It hands the name back unchanged, so an uncaught C++ exception aborts with the mangled type name in the log. Compile with `-DNITRO_KEEP_DEMANGLER` to opt out. Plugins built with CMake get the same through `nitrogen link` (nitrogen_cli 0.9.3).
+
 ## 0.9.2
 
 - **Perf:** the bridge's worker pool starts a thread when queued work finds no idle one (up to the same cap of 4) instead of all of them on the first async call. A module's first async call is 25% faster on macOS and 3× faster on an Android emulator (C++: 495 → 169 µs). Re-run `nitrogen link` to refresh the vendored header.

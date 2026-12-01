@@ -74,6 +74,8 @@ $sources
       std: 'c++17',
       libraries: android ? const ['m', 'log'] : const [],
       cppLinkStdLib: android ? 'c++_static' : null,
+      // Keep that static libc++ private so the linker drops its unused parts.
+      flags: android ? const ['-ffunction-sections', '-fdata-sections', '-Wl,--gc-sections', '-Wl,--exclude-libs,libc++_static.a:libc++abi.a'] : const [],
     ).run(input: input, output: output, logger: logger);''';
   }
 
