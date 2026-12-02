@@ -112,17 +112,19 @@ function(_nitro_hide_static_libcxx)
       endif()
       foreach(_lib IN LISTS _libs)
         string(REGEX REPLACE "^\\$<LINK_ONLY:(.*)>$" "\\1" _lib "${_lib}")
+        # Targets first: a project library is never an NDK one, whatever its
+        # name. A static, object or interface library built here ends up inside
+        # the library that links it; its own links are checked by the outer loop.
+        if(TARGET "${_lib}")
+          get_target_property(_lib_type ${_lib} TYPE)
+          if(_lib IN_LIST _targets AND _lib_type MATCHES "^(STATIC|OBJECT|INTERFACE)_LIBRARY$")
+            continue()
+          endif()
+          return()
+        endif()
         # NDK system libraries, and prebuilt static archives given by path.
         if(_lib IN_LIST _ndk OR _lib MATCHES "\\.a$")
           continue()
-        endif()
-        # A static, object or interface library built here ends up inside the
-        # library that links it; its own links are checked by the outer loop.
-        if(_lib IN_LIST _targets)
-          get_target_property(_lib_type ${_lib} TYPE)
-          if(_lib_type MATCHES "^(STATIC|OBJECT|INTERFACE)_LIBRARY$")
-            continue()
-          endif()
         endif()
         return()
       endforeach()
@@ -191,6 +193,7 @@ String generateCMakeContent(
   String nitroNativePath, {
   List<({String lib, String module, bool isNativeCpp, bool isAndroidCpp})>? moduleInfos,
   String? linkChecksum,
+  bool hideLibcxx = true,
 }) {
   final mainInfo = moduleInfos?.firstWhere(
     (m) => m.lib == pluginName,
@@ -213,7 +216,7 @@ String generateCMakeContent(
     ..writeln('set(CMAKE_CXX_STANDARD_REQUIRED ON)')
     ..writeln()
     ..writeln(nitroSizeControlsPreamble)
-    ..writeln(nitroHideLibcxxBlock)
+    ..write(hideLibcxx ? '$nitroHideLibcxxBlock\n' : '')
     ..writeln('set(NITRO_NATIVE "$localNitroNativeCmakePath")')
     ..writeln(_linkChecksumStamp(linkChecksum))
     ..writeln()

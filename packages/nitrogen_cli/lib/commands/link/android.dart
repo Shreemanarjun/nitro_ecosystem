@@ -368,7 +368,11 @@ void linkAndroid(
   }
   if (buildGradle == null) return;
 
-  var content = buildGradle.readAsStringSync();
+  // Every step below inserts right after `android {`. Anything else on that
+  // line (`android { defaultConfig {`) would end up glued to the inserted
+  // block's closing brace, `} defaultConfig {`, which Kotlin rejects, so it
+  // starts its own line first. Written only if a step then changes the file.
+  var content = buildGradle.readAsStringSync().replaceFirstMapped(RegExp(r'(\bandroid\s*\{)[ \t]*(?=\S)'), (m) => '${m[1]}\n    ');
   bool modified = false;
   final isKts = buildGradle.path.endsWith('.kts');
 
@@ -613,9 +617,11 @@ bool _looksLikeAndroidModule(String content) =>
   final androidMatch = RegExp(r'\bandroid\s*\{').firstMatch(content);
   if (hasKotlinModule && androidMatch != null && !content.contains('consumerProguardFiles')) {
     final consumerRules = isKts ? 'consumerProguardFiles("consumer-rules.pro")' : 'consumerProguardFiles "consumer-rules.pro"';
-    final defaultConfigMatch = RegExp(r'^([ \t]*)defaultConfig\s*\{(?:([^{}\n]*)\})?', multiLine: true).firstMatch(content);
+    // The indentation is captured when the block starts its line; it may also
+    // follow `android {` on the same line, and then there is none to copy.
+    final defaultConfigMatch = RegExp(r'(?:^([ \t]*))?\bdefaultConfig\s*\{(?:([^{}\n]*)\})?', multiLine: true).firstMatch(content);
     if (defaultConfigMatch != null) {
-      final indent = defaultConfigMatch.group(1)!;
+      final indent = defaultConfigMatch.group(1) ?? '';
       // A single-line block (`defaultConfig { minSdk = 24 }`, common and
       // valid) is expanded to one statement per line; splicing into it left
       // `minSdk = 24 }` dangling after the new line (#68).

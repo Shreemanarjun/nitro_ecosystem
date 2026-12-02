@@ -1574,6 +1574,18 @@ end
       expect('nitro_libcxx.cmake'.allMatches(cmake.readAsStringSync()).length, 1, reason: 'second link must not add it again');
     });
 
+    test('a missing src/CMakeLists.txt is generated without the include for a plugin that publishes its library', () {
+      cmake.deleteSync();
+      File(p.join((Directory(p.join(tmp.path, 'android'))..createSync()).path, 'build.gradle.kts')).writeAsStringSync('android {\n  buildFeatures { prefabPublishing = true }\n}\n');
+      link();
+      expect(cmake.readAsStringSync(), allOf(contains('add_library(my_plugin SHARED'), isNot(contains('nitro_libcxx.cmake'))));
+
+      cmake.deleteSync();
+      File(p.join(tmp.path, 'android', 'build.gradle.kts')).writeAsStringSync('android {\n}\n');
+      link();
+      expect(cmake.readAsStringSync(), contains(include));
+    });
+
     test('leaves it out when the author commented it out, hides libc++ their own way, or publishes the library', () {
       link();
       cmake.writeAsStringSync(cmake.readAsStringSync().replaceFirst(include, '# $include'));
@@ -3747,6 +3759,25 @@ android {
       File(p.join(tmp.path, 'android', 'consumer-rules.pro')).deleteSync();
       linkAndroid('math', ['math'], baseDir: tmp.path);
       expect(multi.readAsStringSync(), contains('    defaultConfig {\n        consumerProguardFiles "consumer-rules.pro"\n        minSdk = 24\n    }'));
+    });
+
+    // Every step inserts right after `android {`; with `defaultConfig {` on
+    // that same line the result was `} defaultConfig {`, which Kotlin rejects.
+    test('defaultConfig on the same line as android { is extended, not duplicated or glued to another block', () {
+      Directory(p.join(tmp.path, 'android')).createSync(recursive: true);
+      final kts = File(p.join(tmp.path, 'android', 'build.gradle.kts'));
+      for (final (source, expected) in [
+        ('android { defaultConfig {\n    minSdk = 24\n} }\n', '\n    defaultConfig {\n        consumerProguardFiles("consumer-rules.pro")\n    minSdk = 24\n} }'),
+        ('android { defaultConfig { minSdk = 24 } }\n', '\n    defaultConfig {\n        consumerProguardFiles("consumer-rules.pro")\n        minSdk = 24\n    } }'),
+      ]) {
+        kts.writeAsStringSync(source);
+        linkAndroid('math', ['math'], baseDir: tmp.path);
+        final out = kts.readAsStringSync();
+        expect(out, contains(expected), reason: source);
+        expect('defaultConfig'.allMatches(out).length, 1, reason: source);
+        expect(out, isNot(contains(RegExp(r'\}[ \t]*defaultConfig'))), reason: 'two statements on one line: $out');
+        expect('{'.allMatches(out).length, '}'.allMatches(out).length, reason: 'balanced braces: $out');
+      }
     });
 
     test('kts single-line defaultConfig gets the call form', () {
