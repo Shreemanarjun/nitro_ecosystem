@@ -3780,6 +3780,66 @@ android {
       }
     });
 
+    // A one-line block with a nested block is not a simple body: the call is
+    // inserted after the opener, and the rest of that line must not follow it.
+    test('a nested block after the opener moves to its own line', () {
+      Directory(p.join(tmp.path, 'android')).createSync(recursive: true);
+      for (final (file, source, expected) in [
+        (
+          'build.gradle.kts',
+          'android {\n    namespace = "dev.example.math"; defaultConfig { ndk { abiFilters += "arm64-v8a" } }\n}\n',
+          'defaultConfig {\n    consumerProguardFiles("consumer-rules.pro")\n    ndk { abiFilters += "arm64-v8a" } }\n}',
+        ),
+        (
+          'build.gradle',
+          'android {\n    defaultConfig { ndk { abiFilters "arm64-v8a" } }\n}\n',
+          '    defaultConfig {\n        consumerProguardFiles "consumer-rules.pro"\n        ndk { abiFilters "arm64-v8a" } }\n}',
+        ),
+      ]) {
+        for (final f in Directory(p.join(tmp.path, 'android')).listSync()) {
+          f.deleteSync(recursive: true);
+        }
+        final gradle = File(p.join(tmp.path, 'android', file))..writeAsStringSync(source);
+        linkAndroid('math', ['math'], baseDir: tmp.path);
+        final out = gradle.readAsStringSync();
+        expect(out, contains(expected), reason: source);
+        expect(out, isNot(contains(RegExp(r'consumer-rules\.pro"\)?[ \t]*[^\s)]'))), reason: 'nothing may follow the call on its line: $out');
+        expect('defaultConfig'.allMatches(out).length, 1, reason: source);
+        expect('{'.allMatches(out).length, '}'.allMatches(out).length, reason: 'balanced braces: $out');
+      }
+    });
+
+    // The `//` of a commented-out block covers only its first line, so editing
+    // it would leave live statements and a stray brace behind.
+    test('a commented-out defaultConfig is left alone', () {
+      const real = '    defaultConfig {\n        minSdk = 24\n    }\n';
+      for (final (comment, where) in [
+        ('// defaultConfig { minSdk = 21 }', 'before android'),
+        ('    // defaultConfig { minSdk = 21 }', 'inside android'),
+        ('    /* defaultConfig { minSdk = 21 } */', 'inside android, block comment'),
+        ('    /*\n    defaultConfig {\n        minSdk = 21\n    }\n    */', 'inside android, multi-line block comment'),
+      ]) {
+        final gradle = writeBuildGradle(where == 'before android' ? '$comment\nandroid {\n$real}\n' : 'android {\n$comment\n$real}\n');
+        linkAndroid('math', ['math'], baseDir: tmp.path);
+        final out = gradle.readAsStringSync();
+        expect(out, contains(comment), reason: 'comment kept verbatim ($where)');
+        expect(out, contains('    defaultConfig {\n        consumerProguardFiles "consumer-rules.pro"\n        minSdk = 24\n    }\n'), reason: where);
+        expect('consumerProguardFiles'.allMatches(out).length, 1, reason: where);
+      }
+
+      // `//` and `/*` inside strings are not comments: the real block is still found.
+      final strings = writeBuildGradle('repositories { maven { url "https://example.com/m2" } }\nandroid {\n    packagingOptions { pickFirst \'**/*.so\' }\n$real}\n');
+      linkAndroid('math', ['math'], baseDir: tmp.path);
+      expect(strings.readAsStringSync(), contains('    defaultConfig {\n        consumerProguardFiles "consumer-rules.pro"\n        minSdk = 24\n    }\n'));
+      expect('defaultConfig'.allMatches(strings.readAsStringSync()).length, 1);
+
+      // Only a commented-out block: a real one is added, the comment stays.
+      final only = writeBuildGradle('android {\n    // defaultConfig { minSdk = 21 }\n}\n');
+      linkAndroid('math', ['math'], baseDir: tmp.path);
+      expect(only.readAsStringSync(), contains('\n    defaultConfig {\n        consumerProguardFiles "consumer-rules.pro"\n    }'));
+      expect(only.readAsStringSync(), contains('    // defaultConfig { minSdk = 21 }\n'));
+    });
+
     test('kts single-line defaultConfig gets the call form', () {
       Directory(p.join(tmp.path, 'android')).createSync(recursive: true);
       final gradle = File(p.join(tmp.path, 'android', 'build.gradle.kts'))..writeAsStringSync('android {\n    defaultConfig { minSdk = 24 }\n}\n');
