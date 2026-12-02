@@ -406,6 +406,7 @@ void generateCMake(
       _srcLocalNitroNativeCmakePath,
       moduleInfos: infos,
       linkChecksum: linkChecksum,
+      hideLibcxx: !_androidPublishesPrefab(baseDir),
     ),
   );
 }

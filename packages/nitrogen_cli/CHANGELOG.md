@@ -5,7 +5,7 @@
   - `src/CMakeLists.txt` includes the new `src/native/nitro_libcxx.cmake`, which stops a library re-exporting the static libc++ it links, so the linker drops the parts nothing uses (about 145 KB more). It does this only when no target in the project links a shared library other than the NDK's own: two C++ libraries that link each other share one libc++ through those exports, and hiding them would stop an exception thrown in one being caught in the other. A project it leaves alone keeps the first saving. It needs CMake 3.19 or newer (the Android Gradle Plugin's default is 3.22) and does nothing on older ones. `nitrogen link` adds the include to any file that has no `--exclude-libs` of its own; comment it out to keep every symbol exported.
   - The native-assets hook passes the same link flags.
   - New plugins keep the static libc++. With these changes each library carries about 33 KB more than it would with `-DANDROID_STL=c++_shared`, and the 1.3 MB `libc++_shared.so` only pays for itself in an app with about 40 Nitro libraries.
-- **Fix (Android, #68):** `nitrogen link` wiring `consumerProguardFiles` into a one-line `defaultConfig { minSdk = 24 }` left `minSdk = 24 }` on the line after it. It now expands the block to one statement per line at the block's indentation.
+- **Fix (Android, #68):** `nitrogen link` wiring `consumerProguardFiles` into a one-line `defaultConfig { minSdk = 24 }` left `minSdk = 24 }` on the line after it. It now expands the block to one statement per line at the block's indentation. A block opened on the same line as `android {` is moved to its own line first, so nothing `nitrogen link` adds ends up as `} defaultConfig {`.
 
 ## 0.9.2
 

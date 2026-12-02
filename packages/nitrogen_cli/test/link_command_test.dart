@@ -1574,6 +1574,18 @@ end
       expect('nitro_libcxx.cmake'.allMatches(cmake.readAsStringSync()).length, 1, reason: 'second link must not add it again');
     });
 
+    test('a missing src/CMakeLists.txt is generated without the include for a plugin that publishes its library', () {
+      cmake.deleteSync();
+      File(p.join((Directory(p.join(tmp.path, 'android'))..createSync()).path, 'build.gradle.kts')).writeAsStringSync('android {\n  buildFeatures { prefabPublishing = true }\n}\n');
+      link();
+      expect(cmake.readAsStringSync(), allOf(contains('add_library(my_plugin SHARED'), isNot(contains('nitro_libcxx.cmake'))));
+
+      cmake.deleteSync();
+      File(p.join(tmp.path, 'android', 'build.gradle.kts')).writeAsStringSync('android {\n}\n');
+      link();
+      expect(cmake.readAsStringSync(), contains(include));
+    });
+
     test('leaves it out when the author commented it out, hides libc++ their own way, or publishes the library', () {
       link();
       cmake.writeAsStringSync(cmake.readAsStringSync().replaceFirst(include, '# $include'));
@@ -3747,6 +3759,85 @@ android {
       File(p.join(tmp.path, 'android', 'consumer-rules.pro')).deleteSync();
       linkAndroid('math', ['math'], baseDir: tmp.path);
       expect(multi.readAsStringSync(), contains('    defaultConfig {\n        consumerProguardFiles "consumer-rules.pro"\n        minSdk = 24\n    }'));
+    });
+
+    // Every step inserts right after `android {`; with `defaultConfig {` on
+    // that same line the result was `} defaultConfig {`, which Kotlin rejects.
+    test('defaultConfig on the same line as android { is extended, not duplicated or glued to another block', () {
+      Directory(p.join(tmp.path, 'android')).createSync(recursive: true);
+      final kts = File(p.join(tmp.path, 'android', 'build.gradle.kts'));
+      for (final (source, expected) in [
+        ('android { defaultConfig {\n    minSdk = 24\n} }\n', '\n    defaultConfig {\n        consumerProguardFiles("consumer-rules.pro")\n    minSdk = 24\n} }'),
+        ('android { defaultConfig { minSdk = 24 } }\n', '\n    defaultConfig {\n        consumerProguardFiles("consumer-rules.pro")\n        minSdk = 24\n    } }'),
+      ]) {
+        kts.writeAsStringSync(source);
+        linkAndroid('math', ['math'], baseDir: tmp.path);
+        final out = kts.readAsStringSync();
+        expect(out, contains(expected), reason: source);
+        expect('defaultConfig'.allMatches(out).length, 1, reason: source);
+        expect(out, isNot(contains(RegExp(r'\}[ \t]*defaultConfig'))), reason: 'two statements on one line: $out');
+        expect('{'.allMatches(out).length, '}'.allMatches(out).length, reason: 'balanced braces: $out');
+      }
+    });
+
+    // A one-line block with a nested block is not a simple body: the call is
+    // inserted after the opener, and the rest of that line must not follow it.
+    test('a nested block after the opener moves to its own line', () {
+      Directory(p.join(tmp.path, 'android')).createSync(recursive: true);
+      for (final (file, source, expected) in [
+        (
+          'build.gradle.kts',
+          'android {\n    namespace = "dev.example.math"; defaultConfig { ndk { abiFilters += "arm64-v8a" } }\n}\n',
+          'defaultConfig {\n    consumerProguardFiles("consumer-rules.pro")\n    ndk { abiFilters += "arm64-v8a" } }\n}',
+        ),
+        (
+          'build.gradle',
+          'android {\n    defaultConfig { ndk { abiFilters "arm64-v8a" } }\n}\n',
+          '    defaultConfig {\n        consumerProguardFiles "consumer-rules.pro"\n        ndk { abiFilters "arm64-v8a" } }\n}',
+        ),
+      ]) {
+        for (final f in Directory(p.join(tmp.path, 'android')).listSync()) {
+          f.deleteSync(recursive: true);
+        }
+        final gradle = File(p.join(tmp.path, 'android', file))..writeAsStringSync(source);
+        linkAndroid('math', ['math'], baseDir: tmp.path);
+        final out = gradle.readAsStringSync();
+        expect(out, contains(expected), reason: source);
+        expect(out, isNot(contains(RegExp(r'consumer-rules\.pro"\)?[ \t]*[^\s)]'))), reason: 'nothing may follow the call on its line: $out');
+        expect('defaultConfig'.allMatches(out).length, 1, reason: source);
+        expect('{'.allMatches(out).length, '}'.allMatches(out).length, reason: 'balanced braces: $out');
+      }
+    });
+
+    // The `//` of a commented-out block covers only its first line, so editing
+    // it would leave live statements and a stray brace behind.
+    test('a commented-out defaultConfig is left alone', () {
+      const real = '    defaultConfig {\n        minSdk = 24\n    }\n';
+      for (final (comment, where) in [
+        ('// defaultConfig { minSdk = 21 }', 'before android'),
+        ('    // defaultConfig { minSdk = 21 }', 'inside android'),
+        ('    /* defaultConfig { minSdk = 21 } */', 'inside android, block comment'),
+        ('    /*\n    defaultConfig {\n        minSdk = 21\n    }\n    */', 'inside android, multi-line block comment'),
+      ]) {
+        final gradle = writeBuildGradle(where == 'before android' ? '$comment\nandroid {\n$real}\n' : 'android {\n$comment\n$real}\n');
+        linkAndroid('math', ['math'], baseDir: tmp.path);
+        final out = gradle.readAsStringSync();
+        expect(out, contains(comment), reason: 'comment kept verbatim ($where)');
+        expect(out, contains('    defaultConfig {\n        consumerProguardFiles "consumer-rules.pro"\n        minSdk = 24\n    }\n'), reason: where);
+        expect('consumerProguardFiles'.allMatches(out).length, 1, reason: where);
+      }
+
+      // `//` and `/*` inside strings are not comments: the real block is still found.
+      final strings = writeBuildGradle('repositories { maven { url "https://example.com/m2" } }\nandroid {\n    packagingOptions { pickFirst \'**/*.so\' }\n$real}\n');
+      linkAndroid('math', ['math'], baseDir: tmp.path);
+      expect(strings.readAsStringSync(), contains('    defaultConfig {\n        consumerProguardFiles "consumer-rules.pro"\n        minSdk = 24\n    }\n'));
+      expect('defaultConfig'.allMatches(strings.readAsStringSync()).length, 1);
+
+      // Only a commented-out block: a real one is added, the comment stays.
+      final only = writeBuildGradle('android {\n    // defaultConfig { minSdk = 21 }\n}\n');
+      linkAndroid('math', ['math'], baseDir: tmp.path);
+      expect(only.readAsStringSync(), contains('\n    defaultConfig {\n        consumerProguardFiles "consumer-rules.pro"\n    }'));
+      expect(only.readAsStringSync(), contains('    // defaultConfig { minSdk = 21 }\n'));
     });
 
     test('kts single-line defaultConfig gets the call form', () {

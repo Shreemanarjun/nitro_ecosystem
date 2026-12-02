@@ -29,6 +29,8 @@ const _layouts = <(String, String, List<String>)>[
   ('an executable that links the library', 'add_library(a SHARED s.c)\nadd_executable(e s.c)\ntarget_link_libraries(e PRIVATE a)', []),
   ('a subdirectory library that links it', 'add_library(a SHARED s.c)\nadd_subdirectory(dependent)', []),
   ('a subdirectory library that does not', 'add_library(a SHARED s.c)\nadd_subdirectory(independent)', ['a', 'c']),
+  ('a project library named like an NDK one', 'add_library(log SHARED s.c)\nadd_library(a SHARED s.c)\ntarget_link_libraries(a PRIVATE log)', []),
+  ('a static project library named like an NDK one', 'add_library(z STATIC s.c)\nadd_library(a SHARED s.c)\ntarget_link_libraries(a PRIVATE z log)', ['a']),
   ('linked through an alias', 'add_library(a SHARED s.c)\nadd_library(ns::a ALIAS a)\nadd_library(b SHARED s.c)\ntarget_link_libraries(b PRIVATE ns::a)', []),
 ];
 
@@ -55,7 +57,7 @@ void main() {
       // The report is deferred after the include, so it runs after the file's own deferred call.
       const report =
           'function(_report)\n'
-          '  foreach(t a b c x)\n'
+          '  foreach(t a b c x log)\n'
           '    if(TARGET \${t})\n'
           '      get_target_property(o \${t} LINK_OPTIONS)\n'
           '      if(o MATCHES "exclude-libs,libc\\\\+\\\\+_static.a:libc\\\\+\\\\+abi.a")\n'

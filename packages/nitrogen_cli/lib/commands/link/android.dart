@@ -368,7 +368,11 @@ void linkAndroid(
   }
   if (buildGradle == null) return;
 
-  var content = buildGradle.readAsStringSync();
+  // Every step below inserts right after `android {`. Anything else on that
+  // line (`android { defaultConfig {`) would end up glued to the inserted
+  // block's closing brace, `} defaultConfig {`, which Kotlin rejects, so it
+  // starts its own line first. Written only if a step then changes the file.
+  var content = buildGradle.readAsStringSync().replaceFirstMapped(RegExp(r'(\bandroid\s*\{)[ \t]*(?=\S)'), (m) => '${m[1]}\n    ');
   bool modified = false;
   final isKts = buildGradle.path.endsWith('.kts');
 
@@ -588,6 +592,33 @@ bool _looksLikeAndroidModule(String content) =>
   return (content: content, modified: modified);
 }
 
+/// True when [index] of a Gradle file lies inside a `//` or `/* */` comment.
+/// Quoted strings are skipped, so `"https://…"` and `'**/*.so'` do not count.
+bool _gradleInComment(String s, int index) {
+  var i = 0;
+  while (i < index) {
+    if (s.startsWith('//', i)) {
+      final end = s.indexOf('\n', i);
+      if (end < 0 || end >= index) return true;
+      i = end + 1;
+    } else if (s.startsWith('/*', i)) {
+      final end = s.indexOf('*/', i + 2);
+      if (end < 0 || end >= index) return true;
+      i = end + 2;
+    } else if (s[i] == '"' || s[i] == "'") {
+      // To the closing quote, or the end of the line for an unbalanced one.
+      final quote = s[i++];
+      while (i < index && s[i] != quote && s[i] != '\n') {
+        i += s[i] == r'\' ? 2 : 1;
+      }
+      i++;
+    } else {
+      i++;
+    }
+  }
+  return false;
+}
+
 /// Wires `consumerProguardFiles "consumer-rules.pro"` into `defaultConfig` for
 /// any module using the Kotlin JNI bridge (so linkAndroidConsumerRules's keep
 /// rules actually apply to release builds), creating defaultConfig/android {}
@@ -613,16 +644,26 @@ bool _looksLikeAndroidModule(String content) =>
   final androidMatch = RegExp(r'\bandroid\s*\{').firstMatch(content);
   if (hasKotlinModule && androidMatch != null && !content.contains('consumerProguardFiles')) {
     final consumerRules = isKts ? 'consumerProguardFiles("consumer-rules.pro")' : 'consumerProguardFiles "consumer-rules.pro"';
-    final defaultConfigMatch = RegExp(r'^([ \t]*)defaultConfig\s*\{(?:([^{}\n]*)\})?', multiLine: true).firstMatch(content);
+    // The first defaultConfig inside android {} that is not commented out
+    // (`// defaultConfig { minSdk = 21 }` is a common leftover). Its indentation
+    // is captured when the block starts its line; it may also follow other
+    // code on the same line, and then there is none to copy.
+    final defaultConfigMatch = RegExp(r'(?:^([ \t]*))?\bdefaultConfig\s*\{(?:([^{}\n]*)\})?', multiLine: true)
+        .allMatches(content, androidMatch.end)
+        .where((m) => !_gradleInComment(content, m.start + (m.group(1)?.length ?? 0)))
+        .firstOrNull;
     if (defaultConfigMatch != null) {
-      final indent = defaultConfigMatch.group(1)!;
+      final indent = defaultConfigMatch.group(1) ?? '';
       // A single-line block (`defaultConfig { minSdk = 24 }`, common and
       // valid) is expanded to one statement per line; splicing into it left
       // `minSdk = 24 }` dangling after the new line (#68).
       final oneLineBody = defaultConfigMatch.group(2)?.trim();
       final lines = [consumerRules, if (oneLineBody != null && oneLineBody.isNotEmpty) oneLineBody].map((s) => '\n$indent    $s').join();
+      // Anything else after the opener on its line (`defaultConfig { ndk { … } }`)
+      // moves to the next line, or it would follow the inserted call on the same one.
+      final sameLine = RegExp(r'[ \t]*(?=\S)').matchAsPrefix(content, defaultConfigMatch.end);
       content = oneLineBody == null
-          ? content.replaceRange(defaultConfigMatch.end, defaultConfigMatch.end, lines)
+          ? content.replaceRange(defaultConfigMatch.end, sameLine?.end ?? defaultConfigMatch.end, sameLine == null ? lines : '$lines\n$indent    ')
           : content.replaceRange(defaultConfigMatch.start, defaultConfigMatch.end, '${indent}defaultConfig {$lines\n$indent}');
     } else {
       // No defaultConfig, but android {} exists → add defaultConfig inside it.
