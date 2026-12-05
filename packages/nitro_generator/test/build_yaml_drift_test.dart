@@ -22,9 +22,11 @@ void main() {
     ];
     final buildYaml = candidates.firstWhere(
       (f) => f.existsSync(),
-      orElse: () => throw StateError(
-        'build.yaml not found. Tried: ${candidates.map((f) => f.path).join(', ')}',
-      ),
+      orElse:
+          () =>
+              throw StateError(
+                'build.yaml not found. Tried: ${candidates.map((f) => f.path).join(', ')}',
+              ),
     );
     final yamlText = buildYaml.readAsStringSync();
 

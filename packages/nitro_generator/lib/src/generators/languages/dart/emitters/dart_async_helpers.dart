@@ -125,9 +125,7 @@ String _nativeAsyncUnpack(BridgeFunction func, BridgeSpec spec) {
   // `[8B byteLength][bytes]` block; 0 is null), or the list itself as
   // kTypedData / kExternalTypedData, which is what a C++ impl usually does.
   if (func.returnType.isTypedData) {
-    final onNull = isNullable
-        ? 'return null;'
-        : 'throw StateError("${func.dartName} (native-async): native posted null for a non-nullable $rt result — post the list, or make the return type nullable");';
+    final onNull = isNullable ? 'return null;' : 'throw StateError("${func.dartName} (native-async): native posted null for a non-nullable $rt result — post the list, or make the return type nullable");';
     return '(raw) { if (raw is $rtBase) return raw; if (raw == null || raw == 0) { $onNull } final rawPtr = Pointer<Uint8>.fromAddress(raw as int); ${_typedDataBlockDecode(rtBase, 'rawPtr').join(' ')} }';
   }
 
@@ -228,9 +226,10 @@ String _nativeAsyncUnpack(BridgeFunction func, BridgeSpec spec) {
   // sync path, so async owned factories are ownership-atomic (issue #18).
   if (func.returnType.isNativeHandle) {
     final tp = func.returnType.nativeHandleTypeParam ?? 'Void';
-    final nullGuard = isNullable
-        ? 'if (raw == null || raw == 0) return null; '
-        : 'if (raw == null || raw == 0) { throw StateError("${func.dartName} (native-async): native posted null for a non-nullable $rt result — post the handle address as kInt64, or make the return type nullable"); } ';
+    final nullGuard =
+        isNullable
+            ? 'if (raw == null || raw == 0) return null; '
+            : 'if (raw == null || raw == 0) { throw StateError("${func.dartName} (native-async): native posted null for a non-nullable $rt result — post the handle address as kInt64, or make the return type nullable"); } ';
     if (func.isOwned) {
       // Placeholder: an @NitroOwned block's size is not in the C ABI.
       return '(raw) { ${nullGuard}final handle = NativeHandle<$tp>.fromAddress(raw as int); _${func.dartName}Finalizer.attach(handle, Pointer<Void>.fromAddress(raw), detach: handle, externalSize: 128); handle.attachReleaseCallback((addr) { _${func.dartName}ReleaseFn(Pointer<Void>.fromAddress(addr)); _${func.dartName}Finalizer.detach(handle); }); return handle; }';

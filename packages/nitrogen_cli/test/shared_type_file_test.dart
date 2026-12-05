@@ -47,16 +47,17 @@ void bundledLibraries() {
   test('every desktop C++ module is listed in <plugin>_bundled_libraries, once', () {
     final root = Directory.systemTemp.createTempSync('nitro_bundled_');
     addTearDown(() => root.deleteSync(recursive: true));
-    final cmake = File(p.join(root.path, 'linux', 'CMakeLists.txt'))
-      ..createSync(recursive: true)
-      ..writeAsStringSync(
-        'cmake_minimum_required(VERSION 3.10)\n'
-        'add_subdirectory("\${CMAKE_CURRENT_SOURCE_DIR}/../src" "\${CMAKE_CURRENT_BINARY_DIR}/shared")\n'
-        'set(demo_bundled_libraries\n'
-        '  \$<TARGET_FILE:demo>\n'
-        '  PARENT_SCOPE\n'
-        ')\n',
-      );
+    final cmake =
+        File(p.join(root.path, 'linux', 'CMakeLists.txt'))
+          ..createSync(recursive: true)
+          ..writeAsStringSync(
+            'cmake_minimum_required(VERSION 3.10)\n'
+            'add_subdirectory("\${CMAKE_CURRENT_SOURCE_DIR}/../src" "\${CMAKE_CURRENT_BINARY_DIR}/shared")\n'
+            'set(demo_bundled_libraries\n'
+            '  \$<TARGET_FILE:demo>\n'
+            '  PARENT_SCOPE\n'
+            ')\n',
+          );
     final modules = [
       ModuleInfo(lib: 'demo', module: 'Demo', isCpp: true, linuxIsCpp: true),
       ModuleInfo(lib: 'demo_second', module: 'DemoSecond', isCpp: true, linuxIsCpp: true),
@@ -91,9 +92,10 @@ void sharedHeaderOnce() {
   test('shared-type headers live once, in the plugin-level target (per-module copies removed)', () {
     final root = Directory.systemTemp.createTempSync('nitro_shared_once_');
     addTearDown(() => root.deleteSync(recursive: true));
-    void write(String rel, String c) => File(p.join(root.path, rel))
-      ..createSync(recursive: true)
-      ..writeAsStringSync(c);
+    void write(String rel, String c) =>
+        File(p.join(root.path, rel))
+          ..createSync(recursive: true)
+          ..writeAsStringSync(c);
     write('lib/src/shared.native.dart', '@HybridEnum()\nenum Kind { a }\n');
     write('lib/src/generated/cpp/shared.bridge.g.h', 'typedef enum { KIND_A = 0 } Kind;\n');
     write('lib/src/generated/cpp/demo.bridge.g.h', '#include "shared.bridge.g.h"\n');

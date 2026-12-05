@@ -23,8 +23,7 @@ String _generateSwiftRecords(BridgeSpec spec, {bool emitBoilerplate = true}) {
   final needsBoilerplateForVariants = emitBoilerplate && spec.localVariants.isNotEmpty;
   // So does the map codec: a module whose only bridged containers are maps
   // still needs the reader and writer.
-  final needsBoilerplateForMaps =
-      emitBoilerplate && (spec.functions.any((f) => f.returnType.isMap || f.params.any((p) => p.type.isMap)) || spec.properties.any((p) => p.type.isMap));
+  final needsBoilerplateForMaps = emitBoilerplate && (spec.functions.any((f) => f.returnType.isMap || f.params.any((p) => p.type.isMap)) || spec.properties.any((p) => p.type.isMap));
   // Early exit only when there is truly nothing to generate.
   if (localRecords.isEmpty && referencedStructs.isEmpty && !needsBoilerplateForVariants && !needsBoilerplateForMaps) return '';
 

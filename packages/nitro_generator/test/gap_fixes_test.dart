@@ -584,5 +584,4 @@ void main() {
       expect(SpecValidator.validate(spec).any((i) => i.code == 'E017'), isFalse);
     });
   });
-
 }

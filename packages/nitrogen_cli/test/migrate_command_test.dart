@@ -61,11 +61,12 @@ void main() {
     });
 
     test('fields are mutable', () {
-      final r = MigrationResult()
-        ..success = true
-        ..errorMessage = 'oops'
-        ..backupPaths = ['a', 'b']
-        ..migratedPlatforms = ['ios'];
+      final r =
+          MigrationResult()
+            ..success = true
+            ..errorMessage = 'oops'
+            ..backupPaths = ['a', 'b']
+            ..migratedPlatforms = ['ios'];
 
       expect(r.success, isTrue);
       expect(r.errorMessage, 'oops');
@@ -113,9 +114,10 @@ void main() {
 
   group('MigrationStepRow', () {
     Component row(MigrationStepState state, {String? detail}) {
-      final step = MigrationStep('My step')
-        ..state = state
-        ..detail = detail;
+      final step =
+          MigrationStep('My step')
+            ..state = state
+            ..detail = detail;
       return Container(
         width: 40,
         height: 4,

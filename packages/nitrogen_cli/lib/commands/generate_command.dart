@@ -69,7 +69,8 @@ class GenerateCommand extends Command {
       ..addFlag(
         'native-assets',
         negatable: false,
-        help: 'Experimental (perf lever 1): emit the Dart FFI impl as top-level @Native '
+        help:
+            'Experimental (perf lever 1): emit the Dart FFI impl as top-level @Native '
             'externals bound to a native-assets code asset, and write hook/build.dart + '
             'vendor the nitro C runtime. All-C++ modules only.',
       )
@@ -203,7 +204,16 @@ class GenerateCommand extends Command {
 
     // Detect whether any spec uses NativeImpl.cpp to tailor the next-steps hint
     final libDir = Directory(p.join(projectDir.path, 'lib'));
-    final cppLibs = libDir.existsSync() ? (libDir.listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.native.dart') && isCppModule(f)).map((f) => p.basename(f.path).replaceFirst('.native.dart', '')).toList()..sort()) : const <String>[];
+    final cppLibs =
+        libDir.existsSync()
+            ? (libDir
+                .listSync(recursive: true)
+                .whereType<File>()
+                .where((f) => f.path.endsWith('.native.dart') && isCppModule(f))
+                .map((f) => p.basename(f.path).replaceFirst('.native.dart', ''))
+                .toList()
+              ..sort())
+            : const <String>[];
 
     _logTiming('total', DateTime.now().difference(totalStart));
     _reportSuccess(projectDir.path, cppLibs);
@@ -393,8 +403,10 @@ class GenerateCommand extends Command {
     // a prior `--native-assets` run, else its code asset double-bundles.
     final removedStale = removeStaleNativeAssetsHook(projectRoot);
     if (removedStale.isNotEmpty) {
-      stdout.writeln('  native-assets: removed stale generated ${removedStale.join(' + ')} '
-          '(plugin is on the standard _dylib build; a lingering code-asset hook would double-bundle the engine)');
+      stdout.writeln(
+        '  native-assets: removed stale generated ${removedStale.join(' + ')} '
+        '(plugin is on the standard _dylib build; a lingering code-asset hook would double-bundle the engine)',
+      );
     }
 
     // Patch CMake and C++ stubs
@@ -498,8 +510,10 @@ class GenerateCommand extends Command {
         continue;
       }
       if (exitCode != 0) {
-        _warn('pod install failed in $dir (exit $exitCode) — continuing; '
-            'if the example app no longer builds, run `flutter clean && flutter pub get` in example/');
+        _warn(
+          'pod install failed in $dir (exit $exitCode) — continuing; '
+          'if the example app no longer builds, run `flutter clean && flutter pub get` in example/',
+        );
       }
     }
   }
@@ -740,8 +754,9 @@ class GenerateCommand extends Command {
       return;
     }
 
-    final allBridges = swiftGenDir.listSync().whereType<File>().where((f) => p.basename(f.path).endsWith('.bridge.g.swift')).toList()
-      ..sort((a, b) => p.basename(a.path).compareTo(p.basename(b.path)));
+    final allBridges =
+        swiftGenDir.listSync().whereType<File>().where((f) => p.basename(f.path).endsWith('.bridge.g.swift')).toList()
+          ..sort((a, b) => p.basename(a.path).compareTo(p.basename(b.path)));
     if (allBridges.isEmpty) {
       _healCppIncludes(projectRoot);
       return;
@@ -932,8 +947,7 @@ class IncrementalGenerationCache {
       final upToDate = outputPathsForSpec(spec).every((path) => File(path).existsSync());
       // An entry that does not destructure — absent, or written by a CLI old
       // enough to omit 'generator' — falls through to a regenerate.
-      if (manifest[rel] case {'hash': final String cached, 'generator': final String stamp}
-          when cached == contentHash(spec) && stamp == generator && upToDate) {
+      if (manifest[rel] case {'hash': final String cached, 'generator': final String stamp} when cached == contentHash(spec) && stamp == generator && upToDate) {
         continue;
       }
       changed.add(spec);
@@ -980,7 +994,10 @@ class IncrementalGenerationCache {
     File? cfg;
     for (var dir = Directory(projectRoot); ; dir = dir.parent) {
       final candidate = File(p.join(dir.path, '.dart_tool', 'package_config.json'));
-      if (candidate.existsSync()) { cfg = candidate; break; }
+      if (candidate.existsSync()) {
+        cfg = candidate;
+        break;
+      }
       if (dir.parent.path == dir.path) break;
     }
     if (cfg == null) return 'unknown';
@@ -1001,11 +1018,7 @@ class IncrementalGenerationCache {
             };
             final libDir = Directory(p.join(cfg.parent.uri.resolve(rootUri).toFilePath(), 'lib'));
             if (!libDir.existsSync()) return version;
-            final newest = libDir
-                .listSync(recursive: true)
-                .whereType<File>()
-                .map((f) => f.lastModifiedSync().millisecondsSinceEpoch)
-                .fold(0, (a, b) => a > b ? a : b);
+            final newest = libDir.listSync(recursive: true).whereType<File>().map((f) => f.lastModifiedSync().millisecondsSinceEpoch).fold(0, (a, b) => a > b ? a : b);
             return '$version@$newest';
           }
         }

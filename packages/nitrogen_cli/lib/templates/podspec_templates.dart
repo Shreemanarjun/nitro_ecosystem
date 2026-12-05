@@ -7,8 +7,7 @@ import 'build_versions.dart';
 // `src/native/`, which `nitrogen link` keeps up to date. `nitro` is not a
 // Flutter plugin, so CocoaPods has no pod and no `.symlinks/plugins/nitro` for
 // it; the same path therefore serves iOS and macOS.
-const _podHeaderSearchPaths =
-    '\$(inherited) "\${PODS_TARGET_SRCROOT}/../src/native" "\${PODS_TARGET_SRCROOT}/../src" "\${PODS_TARGET_SRCROOT}/../lib/src/generated/cpp"';
+const _podHeaderSearchPaths = '\$(inherited) "\${PODS_TARGET_SRCROOT}/../src/native" "\${PODS_TARGET_SRCROOT}/../src" "\${PODS_TARGET_SRCROOT}/../lib/src/generated/cpp"';
 
 // ── iOS xcconfig ──────────────────────────────────────────────────────────────
 
@@ -16,8 +15,7 @@ const _podHeaderSearchPaths =
 ///
 /// Sets the header search paths so the generated C++ bridge headers are
 /// visible to both Swift and Obj-C++ source files during pod compilation.
-String get iosPodTargetXcconfig =>
-    """s.pod_target_xcconfig = {
+String get iosPodTargetXcconfig => """s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',
     'CLANG_CXX_LANGUAGE_STANDARD' => '${BuildVersions.podCxxStandard}',
     'CLANG_CXX_LIBRARY' => 'libc++',
@@ -27,8 +25,7 @@ String get iosPodTargetXcconfig =>
 // ── macOS xcconfig ────────────────────────────────────────────────────────────
 
 /// The `pod_target_xcconfig` block for macOS podspecs.
-String get macosPodTargetXcconfig =>
-    """s.pod_target_xcconfig = {
+String get macosPodTargetXcconfig => """s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',
     'CLANG_CXX_LANGUAGE_STANDARD' => '${BuildVersions.podCxxStandard}',
     'CLANG_CXX_LIBRARY' => 'libc++',

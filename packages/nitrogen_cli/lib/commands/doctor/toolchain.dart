@@ -72,11 +72,12 @@ extension _DoctorToolchainChecks on DoctorCommand {
         ctx.warn(
           sysSec,
           'cmake not found',
-          hint: Platform.isWindows
-              ? 'Install CMake: winget install Kitware.CMake'
-              : Platform.isLinux
-              ? 'Install cmake: apt install cmake  (or equivalent)'
-              : 'Install CMake from cmake.org',
+          hint:
+              Platform.isWindows
+                  ? 'Install CMake: winget install Kitware.CMake'
+                  : Platform.isLinux
+                  ? 'Install cmake: apt install cmake  (or equivalent)'
+                  : 'Install CMake from cmake.org',
         );
       }
     } catch (_) {
@@ -238,14 +239,16 @@ extension _DoctorToolchainChecks on DoctorCommand {
         ctx.warn(
           pubSec,
           'native-assets (@Native) code assets are built by build hooks — `dart compile exe` skips hooks',
-          hint: 'A binary from `dart compile exe` has no code asset and throws at the first @Native call. '
+          hint:
+              'A binary from `dart compile exe` has no code asset and throws at the first @Native call. '
               'Build/run via `dart build`, `dart run`, `flutter run`, or `flutter build` (which run hooks) instead.',
         );
       } else if (generatedHook) {
         ctx.err(
           pubSec,
           'native-assets hook double-bundles the engine with the platform native build on: ${plats.join(', ')}',
-          hint: 'hook/build.dart emits a code asset AND those platforms build+bundle the engine (ffiPlugin / pluginClass) '
+          hint:
+              'hook/build.dart emits a code asset AND those platforms build+bundle the engine (ffiPlugin / pluginClass) '
               '→ two copies → double-free/abort. Remove the native engine build under flutter.plugin.platforms for '
               '${plats.join(', ')}, or delete hook/build.dart to stay on the _dylib build.',
         );
@@ -253,7 +256,8 @@ extension _DoctorToolchainChecks on DoctorCommand {
         ctx.warn(
           pubSec,
           'hand-written code-asset hook may double-bundle the engine with the platform native build on: ${plats.join(', ')}',
-          hint: 'hook/build.dart delivers the engine as a code asset AND those platforms build+bundle it (ffiPlugin / '
+          hint:
+              'hook/build.dart delivers the engine as a code asset AND those platforms build+bundle it (ffiPlugin / '
               'pluginClass). Dart consumers (dart pub / dart compile) are fine — ffiPlugin is ignored there — but a '
               'Flutter app would bundle TWO copies → split-brain double-free. If Flutter support is intended, disable '
               'the platform engine build for ${plats.join(', ')}.',
@@ -265,4 +269,3 @@ extension _DoctorToolchainChecks on DoctorCommand {
 
 /// The YAML entry `<key>:` — an inline `{…}` map, or the block plus only its MORE-indented child lines
 /// (a sibling like `web:` with its own `pluginClass:` is not part of it).
-

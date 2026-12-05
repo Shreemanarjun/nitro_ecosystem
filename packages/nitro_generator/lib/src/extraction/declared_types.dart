@@ -77,16 +77,17 @@ _ExtractedTypes _extractAnnotatedTypes(LibraryReader library) {
     structs: structClasses.map((entry) => _buildStruct(entry.cls, entry.annotation)).toList(),
     enums: enumClasses.map((entry) => _buildEnum(entry.cls, entry.annotation)).toList(),
     variants: variantClasses.map((cls) => _buildVariant(cls, library, recordTypeNames, structTypeNames, enumTypeNames)).toList(),
-    customTypes: customTypeClasses.map((entry) {
-      final codecType = entry.annotation.read('codec').typeValue;
-      final codecClass = codecType.element!.name!;
-      final encodedSize = entry.annotation.read('encodedSize').intValue;
-      return BridgeCustomType(
-        name: entry.cls.name!,
-        codecClass: codecClass,
-        encodedSize: encodedSize,
-      );
-    }).toList(),
+    customTypes:
+        customTypeClasses.map((entry) {
+          final codecType = entry.annotation.read('codec').typeValue;
+          final codecClass = codecType.element!.name!;
+          final encodedSize = entry.annotation.read('encodedSize').intValue;
+          return BridgeCustomType(
+            name: entry.cls.name!,
+            codecClass: codecClass,
+            encodedSize: encodedSize,
+          );
+        }).toList(),
   );
 }
 
@@ -108,19 +109,20 @@ BridgeVariant _buildVariant(
 
   final cases = <BridgeVariantCase>[];
   for (final cls in caseClasses) {
-    final fields = cls.fields.where((f) => !f.isStatic && f.isOriginDeclaration).map((f) {
-      final displayType = f.type.getDisplayString();
-      final isNullable = displayType.endsWith('?');
-      final kind = _recordFieldKind(f.type, recordTypeNames, structTypeNames, enumTypeNames);
-      final itemTypeName = _listItemTypeName(f.type);
-      return BridgeRecordField(
-        name: f.name!,
-        dartType: displayType,
-        kind: kind,
-        itemTypeName: itemTypeName,
-        isNullable: isNullable,
-      );
-    }).toList();
+    final fields =
+        cls.fields.where((f) => !f.isStatic && f.isOriginDeclaration).map((f) {
+          final displayType = f.type.getDisplayString();
+          final isNullable = displayType.endsWith('?');
+          final kind = _recordFieldKind(f.type, recordTypeNames, structTypeNames, enumTypeNames);
+          final itemTypeName = _listItemTypeName(f.type);
+          return BridgeRecordField(
+            name: f.name!,
+            dartType: displayType,
+            kind: kind,
+            itemTypeName: itemTypeName,
+            isNullable: isNullable,
+          );
+        }).toList();
 
     // label: 'FilterAccepted' → 'filterAccepted' (lowerCamelCase, strip parent prefix)
     final rawName = cls.name!;
@@ -139,19 +141,20 @@ BridgeRecordType _buildRecordType(
   Set<String> structTypeNames,
   Set<String> enumTypeNames,
 ) {
-  final fields = cls.fields.where((f) => !f.isStatic && f.isOriginDeclaration).map((f) {
-    final displayType = f.type.getDisplayString();
-    final isNullable = displayType.endsWith('?');
-    final kind = _recordFieldKind(f.type, recordTypeNames, structTypeNames, enumTypeNames);
-    final itemTypeName = _listItemTypeName(f.type);
-    return BridgeRecordField(
-      name: f.name!,
-      dartType: displayType,
-      kind: kind,
-      itemTypeName: itemTypeName,
-      isNullable: isNullable,
-    );
-  }).toList();
+  final fields =
+      cls.fields.where((f) => !f.isStatic && f.isOriginDeclaration).map((f) {
+        final displayType = f.type.getDisplayString();
+        final isNullable = displayType.endsWith('?');
+        final kind = _recordFieldKind(f.type, recordTypeNames, structTypeNames, enumTypeNames);
+        final itemTypeName = _listItemTypeName(f.type);
+        return BridgeRecordField(
+          name: f.name!,
+          dartType: displayType,
+          kind: kind,
+          itemTypeName: itemTypeName,
+          isNullable: isNullable,
+        );
+      }).toList();
   return BridgeRecordType(name: cls.name!, fields: fields);
 }
 
@@ -197,9 +200,7 @@ RecordFieldKind _recordFieldKind(
   if (type is InterfaceType) {
     // Name sets cover this file's types; the annotation check covers types
     // imported from another .native.dart (shared type files, other modules).
-    bool isA(DartType t, Set<String> names, String annotation) =>
-        names.contains(t.getDisplayString(withNullability: false)) ||
-        (t.element != null && _hasAnnotation(t.element!, annotation));
+    bool isA(DartType t, Set<String> names, String annotation) => names.contains(t.getDisplayString(withNullability: false)) || (t.element != null && _hasAnnotation(t.element!, annotation));
     if (type.element.name == 'List' && type.typeArguments.isNotEmpty) {
       final item = type.typeArguments.first;
       if (isA(item, recordTypeNames, 'HybridRecord') || isA(item, structTypeNames, 'HybridStruct')) {
@@ -270,25 +271,26 @@ BridgeStruct _buildStruct(ClassElement cls, ConstantReader annotation) {
     'package:nitro_annotations/src/annotations.dart#ZeroCopy',
   );
 
-  final fields = cls.fields.where((f) => !f.isStatic && f.isOriginDeclaration).map(
-    (f) {
-      final info = paramInfo[f.name!];
-      // Accept zero-copy declared either on the struct annotation
-      // (@HybridStruct(zeroCopy: ['field'])) or directly on the field
-      // (@ZeroCopy()). Both forms are equivalent.
-      final isZeroCopy = zeroCopyFields.contains(f.name) || fieldZeroCopyChecker.hasAnnotationOf(f);
-      return BridgeField(
-        name: f.name!,
-        type: BridgeType(
-          name: f.type.getDisplayString(),
-          isNullable: f.type.nullabilitySuffix == NullabilitySuffix.question,
-        ),
-        zeroCopy: isZeroCopy,
-        isNamed: info?.isNamed ?? true,
-        isRequired: info?.isRequired ?? true,
-      );
-    },
-  ).toList();
+  final fields =
+      cls.fields.where((f) => !f.isStatic && f.isOriginDeclaration).map(
+        (f) {
+          final info = paramInfo[f.name!];
+          // Accept zero-copy declared either on the struct annotation
+          // (@HybridStruct(zeroCopy: ['field'])) or directly on the field
+          // (@ZeroCopy()). Both forms are equivalent.
+          final isZeroCopy = zeroCopyFields.contains(f.name) || fieldZeroCopyChecker.hasAnnotationOf(f);
+          return BridgeField(
+            name: f.name!,
+            type: BridgeType(
+              name: f.type.getDisplayString(),
+              isNullable: f.type.nullabilitySuffix == NullabilitySuffix.question,
+            ),
+            zeroCopy: isZeroCopy,
+            isNamed: info?.isNamed ?? true,
+            isRequired: info?.isRequired ?? true,
+          );
+        },
+      ).toList();
 
   return BridgeStruct(name: cls.name!, packed: packed, fields: fields);
 }

@@ -396,11 +396,12 @@ String _kotlinReadExpr(BridgeRecordField f, Set<String> enumNames, Set<String> c
       final item = f.itemTypeName ?? 'int';
       // int/double/bool: read into a primitive array (one bulk get for the
       // 8-byte kinds) and expose it as a List — no box per element up front.
-      final bulk = const {
-        'int': 'run { val _a = LongArray(r.int32()); r.take(_a.size * 8).asLongBuffer().get(_a); NitroLongList(_a) }',
-        'double': 'run { val _a = DoubleArray(r.int32()); r.take(_a.size * 8).asDoubleBuffer().get(_a); NitroDoubleList(_a) }',
-        'bool': 'run { val _n = r.int32(); val _a = r.a; val _o = r.p; r.p += _n; BooleanArray(_n) { _a[_o + it].toInt() != 0 }.asList() }',
-      }[item];
+      final bulk =
+          const {
+            'int': 'run { val _a = LongArray(r.int32()); r.take(_a.size * 8).asLongBuffer().get(_a); NitroLongList(_a) }',
+            'double': 'run { val _a = DoubleArray(r.int32()); r.take(_a.size * 8).asDoubleBuffer().get(_a); NitroDoubleList(_a) }',
+            'bool': 'run { val _n = r.int32(); val _a = r.a; val _o = r.p; r.p += _n; BooleanArray(_n) { _a[_o + it].toInt() != 0 }.asList() }',
+          }[item];
       return nullable(bulk ?? '(0 until r.int32()).map { ${_kotlinPrimRead(item)} }');
     case RecordFieldKind.listEnumValue:
       return nullable('(0 until r.int32()).map { ${enumRead(f.itemTypeName ?? 'Long')} }');

@@ -1,4 +1,5 @@
 part of '../cpp_bridge_generator.dart';
+
 /// `@NitroEntryPoint` C side: one process-wide job table per library
 /// (nitro_background.h) plus the exported `<lib>_bg_*` symbols the generated
 /// Dart binds. Host hooks — a Kotlin static method over JNI, a Swift

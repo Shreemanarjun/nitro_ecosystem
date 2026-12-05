@@ -240,17 +240,18 @@ void main() {
   group('§5 nullable int? param — @NitroNativeAsync _call uses Long (primitive)', () {
     late String out;
     setUpAll(
-      () => out = KotlinGenerator.generate(
-        _nativeAsyncSpec(
-          params: [
-            BridgeParam(
-              name: 'printerId',
-              type: BridgeType(name: 'String'),
+      () =>
+          out = KotlinGenerator.generate(
+            _nativeAsyncSpec(
+              params: [
+                BridgeParam(
+                  name: 'printerId',
+                  type: BridgeType(name: 'String'),
+                ),
+                _nullableIntParam,
+              ],
             ),
-            _nullableIntParam,
-          ],
-        ),
-      ),
+          ),
     );
 
     test('@NitroNativeAsync _call appends errPtr + dartPort and uses ByteArray for int?', () {
@@ -291,15 +292,16 @@ void main() {
   group('§7 non-nullable params are identical in interface and _call', () {
     late String out;
     setUpAll(
-      () => out = KotlinGenerator.generate(
-        _syncSpec(
-          params: [
-            _nonNullIntParam,
-            _nonNullBoolParam,
-            _nonNullStringParam,
-          ],
-        ),
-      ),
+      () =>
+          out = KotlinGenerator.generate(
+            _syncSpec(
+              params: [
+                _nonNullIntParam,
+                _nonNullBoolParam,
+                _nonNullStringParam,
+              ],
+            ),
+          ),
     );
 
     test('non-null int param stays Long in _call', () {
@@ -372,15 +374,16 @@ void main() {
   group('§11 mixed nullable and non-nullable params', () {
     late String out;
     setUpAll(
-      () => out = KotlinGenerator.generate(
-        _syncSpec(
-          params: [
-            _nonNullStringParam, // positional non-null
-            _nullableIntParam, // named optional int?
-            _nullableStringParam, // named optional String?
-          ],
-        ),
-      ),
+      () =>
+          out = KotlinGenerator.generate(
+            _syncSpec(
+              params: [
+                _nonNullStringParam, // positional non-null
+                _nullableIntParam, // named optional int?
+                _nullableStringParam, // named optional String?
+              ],
+            ),
+          ),
     );
 
     test('_call uses correct types for each param', () {

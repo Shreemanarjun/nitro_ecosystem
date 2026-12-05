@@ -366,12 +366,13 @@ void main() {
     });
 
     test('all four variants are distinguishable', () {
-      final results = [
-        NativeImpl.swift,
-        NativeImpl.kotlin,
-        NativeImpl.cpp,
-        NativeImpl.wasm,
-      ].map(describePlatforms).toSet();
+      final results =
+          [
+            NativeImpl.swift,
+            NativeImpl.kotlin,
+            NativeImpl.cpp,
+            NativeImpl.wasm,
+          ].map(describePlatforms).toSet();
       expect(results, hasLength(4));
     });
   });

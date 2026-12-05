@@ -55,11 +55,12 @@ List<ValidationIssue> _validateCallbackParam(
         severity: ValidationSeverity.error,
         code: 'UNSUPPORTED_FUNCTION_TYPE',
         message: '${spec.dartClassName}.${func.dartName}() — parameter "${param.name}" callback return type "$returnName" is not supported.',
-        hint: spec.isStructName(returnName)
-            ? 'A @HybridStruct returned from a callback may only have non-null int, double, bool and String fields. '
-                  'Make "$returnName" a @HybridRecord instead.'
-            : 'Callback returns support void, int, double, bool, String, @HybridEnum, @HybridRecord, @NitroVariant, '
-                  'and a @HybridStruct of non-null int, double, bool and String fields.',
+        hint:
+            spec.isStructName(returnName)
+                ? 'A @HybridStruct returned from a callback may only have non-null int, double, bool and String fields. '
+                    'Make "$returnName" a @HybridRecord instead.'
+                : 'Callback returns support void, int, double, bool, String, @HybridEnum, @HybridRecord, @NitroVariant, '
+                    'and a @HybridStruct of non-null int, double, bool and String fields.',
       ),
     );
   }

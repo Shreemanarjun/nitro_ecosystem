@@ -4,8 +4,7 @@
 import 'build_versions.dart';
 
 /// iOS `*Plugin.swift` stub — created when the file is missing.
-String iosPluginSwiftStub(String className) =>
-    '''import Flutter
+String iosPluginSwiftStub(String className) => '''import Flutter
 import UIKit
 
 public class ${className}Plugin: NSObject, FlutterPlugin {
@@ -16,8 +15,7 @@ public class ${className}Plugin: NSObject, FlutterPlugin {
 ''';
 
 /// macOS `*Plugin.swift` stub — created when the file is missing.
-String macosPluginSwiftStub(String className) =>
-    '''import FlutterMacOS
+String macosPluginSwiftStub(String className) => '''import FlutterMacOS
 import Foundation
 
 public class ${className}Plugin: NSObject, FlutterPlugin {

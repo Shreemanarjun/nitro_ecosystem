@@ -52,8 +52,7 @@ void _emitResultOk(CodeWriter writer, BridgeFunction func, BridgeSpec spec, Stri
       final blob = switch (kind) {
         BlockKind.map => SwiftMapEmitter.encodeExpr(func.returnType, spec, 'result'),
         BlockKind.anyMap => '_nitroEncodeAnyMapBinary(result)',
-        BlockKind.variantList =>
-          'NitroRecordWriter.${func.returnType.recordListItemIsNullable ? 'encodeNullableList' : 'encodeList'}(result) { w, e in e.writeFields(to: w) }',
+        BlockKind.variantList => 'NitroRecordWriter.${func.returnType.recordListItemIsNullable ? 'encodeNullableList' : 'encodeList'}(result) { w, e in e.writeFields(to: w) }',
         BlockKind.variant => 'result.toNative()',
       };
       writer.line('${indent}return _nitroWriteResultTag(0, $blob)');

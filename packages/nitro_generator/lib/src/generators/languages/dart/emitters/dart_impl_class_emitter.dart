@@ -5,9 +5,8 @@ part of '../dart_ffi_generator.dart';
 /// `_nitroFree`: every release of a native buffer goes through it. When a
 /// record of this module can lend its buffer to a byte field, the buffer that
 /// was lent is skipped here and freed by that field's finalizer instead.
-String _nitroFreeWrapper(BridgeSpec spec) => spec.lendsRecordBuffers
-    ? '  void _nitroFree(Pointer<NativeType> ptr) { if (!RecordReader.keptAlive(ptr)) _nitroFreePtr(ptr.cast()); }'
-    : '  void _nitroFree(Pointer<NativeType> ptr) => _nitroFreePtr(ptr.cast());';
+String _nitroFreeWrapper(BridgeSpec spec) =>
+    spec.lendsRecordBuffers ? '  void _nitroFree(Pointer<NativeType> ptr) { if (!RecordReader.keptAlive(ptr)) _nitroFreePtr(ptr.cast()); }' : '  void _nitroFree(Pointer<NativeType> ptr) => _nitroFreePtr(ptr.cast());';
 
 void _emitImplClassSetup(CodeWriter writer, BridgeSpec spec) {
   // ── Impl class ──────────────────────────────────────────────────────────
@@ -117,7 +116,9 @@ void _emitImplClassSetup(CodeWriter writer, BridgeSpec spec) {
     // it. Opt-in via NitroConfig.nativeAsyncSpinUs; the batch no-ops otherwise.
     writer.line("  late final int Function(int) _nitroArmPtr = _dylib.lookupFunction<Int32 Function(Int64), int Function(int)>('${libStem}_nitro_arm', isLeaf: true);");
     writer.line("  late final void Function(int) _nitroDisarmPtr = _dylib.lookupFunction<Void Function(Int64), void Function(int)>('${libStem}_nitro_disarm', isLeaf: true);");
-    writer.line("  late final int Function(int, Pointer<Uint8>, int) _nitroPollPtr = _dylib.lookupFunction<Int32 Function(Int64, Pointer<Uint8>, Int32), int Function(int, Pointer<Uint8>, int)>('${libStem}_nitro_poll', isLeaf: true);");
+    writer.line(
+      "  late final int Function(int, Pointer<Uint8>, int) _nitroPollPtr = _dylib.lookupFunction<Int32 Function(Int64, Pointer<Uint8>, Int32), int Function(int, Pointer<Uint8>, int)>('${libStem}_nitro_poll', isLeaf: true);",
+    );
     writer.line('  late final NitroCompletionBatch _nitroBatch = NitroCompletionBatch(bind: _nitroBindPtr, ack: _nitroAckPtr, arm: _nitroArmPtr, disarm: _nitroDisarmPtr, poll: _nitroPollPtr);');
   }
   writer.line('  late final NitroNativeAllocator _nitroNativeAllocator = NitroNativeAllocator(_nitroAllocPtr, _nitroFreePtr);');
@@ -389,8 +390,7 @@ void _emitImplClassSetup(CodeWriter writer, BridgeSpec spec) {
 
 /// True when [spec] can use the native-assets (@Native) path: opt-in, all-C++,
 /// non-web, and every shape in [_nativeAssetsIneligibility]'s allow-set.
-bool _nativeAssetsEligible(BridgeSpec spec) =>
-    spec.useNativeAssets && _nativeAssetsIneligibility(spec) == null;
+bool _nativeAssetsEligible(BridgeSpec spec) => spec.useNativeAssets && _nativeAssetsIneligibility(spec) == null;
 
 /// Null if eligible; else the first disqualifying construct (for the N6
 /// generated-file fallback note). The @Native path shares marshalling with the
@@ -407,7 +407,8 @@ String? _nativeAssetsIneligibility(BridgeSpec spec) {
         t.isTypedData || // lever 2: static @Native external for the hot entrypoint
         t.isAnyMap ||
         t.isAnyNativeObject || // opaque int64 instance id
-        t.isNativeHandle) { // opaque raw pointer (leaf-safe)
+        t.isNativeHandle) {
+      // opaque raw pointer (leaf-safe)
       return null;
     }
     final base = bareTypeName(t.name);
@@ -486,8 +487,7 @@ void _emitNativeAssetsImplSetup(CodeWriter writer, BridgeSpec spec) {
   // Plain isolate-pool @nitroAsync (callAsync) uses the get/clear error symbols
   // as native pointers (portable across the pool isolate).
   final hasCallAsync = spec.functions.any((f) => f.isAsync && !spec.bridgeAsync(f) && !f.isFireAndForget);
-  String native(String type, String symbol, {bool leaf = false}) =>
-      "@Native<$type>(symbol: '$symbol', assetId: '$assetId'${leaf ? ', isLeaf: true' : ''})";
+  String native(String type, String symbol, {bool leaf = false}) => "@Native<$type>(symbol: '$symbol', assetId: '$assetId'${leaf ? ', isLeaf: true' : ''})";
 
   // ── Top-level module symbols (outside the class) ──────────────────────────
   writer.line('// Native-assets code asset symbols (built by hook/build.dart) — resolved');

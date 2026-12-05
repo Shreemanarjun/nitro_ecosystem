@@ -128,7 +128,9 @@ void _emitSync(
       writer.line('    let _ndt_result = impl.${func.dartName}($callArgs)');
       writer.line('    let _out_ndt = UnsafeMutablePointer<UInt8>.allocate(capacity: 9)');
       writer.line('    _out_ndt[0] = _ndt_result != nil ? 1 : 0');
-      writer.line('    if let _v = _ndt_result { Swift.withUnsafeBytes(of: Int64((_v.timeIntervalSince1970 * 1000).rounded())) { UnsafeMutableRawPointer(_out_ndt + 1).copyMemory(from: \$0.baseAddress!, byteCount: 8) } }');
+      writer.line(
+        '    if let _v = _ndt_result { Swift.withUnsafeBytes(of: Int64((_v.timeIntervalSince1970 * 1000).rounded())) { UnsafeMutableRawPointer(_out_ndt + 1).copyMemory(from: \$0.baseAddress!, byteCount: 8) } }',
+      );
       writer.line('    return _out_ndt');
     case 'int?':
       // Byte-safe encode: byte[0]=hasValue, bytes[1..8]=Int64 via copyMemory (avoids alignment crash).
@@ -176,7 +178,5 @@ void _emitSync(
 
 /// `r` = the impl's result; a nullable return of nil is null.
 void _emitUnwrapResult(CodeWriter writer, BridgeFunction func, String callArgs) {
-  writer.line(func.returnType.isNullable
-      ? '    guard let r = impl.${func.dartName}($callArgs) else { return nil }'
-      : '    let r = impl.${func.dartName}($callArgs)');
+  writer.line(func.returnType.isNullable ? '    guard let r = impl.${func.dartName}($callArgs) else { return nil }' : '    let r = impl.${func.dartName}($callArgs)');
 }

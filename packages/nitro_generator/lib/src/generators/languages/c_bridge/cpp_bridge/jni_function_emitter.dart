@@ -254,33 +254,34 @@ void _emitJniRegularFuncBody(
   final isCustomTypeReturn = spec.isCustomTypeName(retBase);
   // Nullable prim returns: malloc'd uint8_t* pointer (Dart casts to Pointer<NitroOptXxx> and frees).
   const narrowIntNullables = {'int8?', 'int16?', 'int32?', 'uint8?', 'uint16?', 'uint32?', 'intptr?', 'size?'};
-  final cReturnType = func.isResult
-      ? 'uint8_t*'
-      : isAnyNativeObjectReturn
-      ? 'int64_t'
-      : isCustomTypeReturn
-      ? 'uint8_t*'
-      : isVariantReturn
-      ? 'uint8_t*'
-      : func.returnType.name == 'int?'
-      ? 'uint8_t*'
-      : func.returnType.name == 'uint64?'
-      ? 'uint8_t*'
-      : func.returnType.name == 'double?'
-      ? 'uint8_t*'
-      : func.returnType.name == 'bool?'
-      ? 'uint8_t*'
-      : func.returnType.name == 'DateTime?'
-      ? 'uint8_t*'
-      : narrowIntNullables.contains(func.returnType.name)
-      ? 'uint8_t*'
-      : func.returnType.name == 'float?'
-      ? 'uint8_t*'
-      : isEnum
-      ? 'int64_t'
-      : isTypedData
-      ? 'uint8_t*'
-      : _typeToC(func.returnType.name);
+  final cReturnType =
+      func.isResult
+          ? 'uint8_t*'
+          : isAnyNativeObjectReturn
+          ? 'int64_t'
+          : isCustomTypeReturn
+          ? 'uint8_t*'
+          : isVariantReturn
+          ? 'uint8_t*'
+          : func.returnType.name == 'int?'
+          ? 'uint8_t*'
+          : func.returnType.name == 'uint64?'
+          ? 'uint8_t*'
+          : func.returnType.name == 'double?'
+          ? 'uint8_t*'
+          : func.returnType.name == 'bool?'
+          ? 'uint8_t*'
+          : func.returnType.name == 'DateTime?'
+          ? 'uint8_t*'
+          : narrowIntNullables.contains(func.returnType.name)
+          ? 'uint8_t*'
+          : func.returnType.name == 'float?'
+          ? 'uint8_t*'
+          : isEnum
+          ? 'int64_t'
+          : isTypedData
+          ? 'uint8_t*'
+          : _typeToC(func.returnType.name);
   // instanceId is the first C param for per-instance dispatch (Point 13).
   final paramsDeclParts = <String>['int64_t instanceId'];
   for (final p in func.params) {

@@ -84,15 +84,16 @@ void _emitJniInitializeAndPostHelpers(
       final isNullablePrimPropInit = prop.type.name == 'int?' || prop.type.name == 'double?' || prop.type.name == 'bool?';
       // Nullable primitives and variants use [B (ByteArray) encoding; 'J' prefix for instanceId.
       final isCustomTypePropGet = initCustomTypeNames.contains(bareTypeName(prop.type.name));
-      final jniRetSig = isNullablePrimPropInit
-          ? '[B'
-          : isEnum
-          ? 'J'
-          : isVariantPropInit
-          ? '[B'
-          : isCustomTypePropGet
-          ? '[B'
-          : _jniSigType(prop.type.name);
+      final jniRetSig =
+          isNullablePrimPropInit
+              ? '[B'
+              : isEnum
+              ? 'J'
+              : isVariantPropInit
+              ? '[B'
+              : isCustomTypePropGet
+              ? '[B'
+              : _jniSigType(prop.type.name);
       writer.line('        g_mid_${prop.getSymbol}_call = env->GetStaticMethodID(g_bridgeClass, "${prop.getSymbol}_call", "(J)$jniRetSig");');
       writer.line('        if (!g_mid_${prop.getSymbol}_call && env->ExceptionCheck()) { env->ExceptionClear(); LOGE("Method not found: ${prop.getSymbol}_call sig=(J)$jniRetSig"); }');
     }
@@ -100,15 +101,16 @@ void _emitJniInitializeAndPostHelpers(
       final isNullablePrimPropInit2 = prop.type.name == 'int?' || prop.type.name == 'double?' || prop.type.name == 'bool?';
       // Nullable primitives and variants use [B (ByteArray) encoding; 'J' prefix for instanceId.
       final isCustomTypePropSet = initCustomTypeNames.contains(bareTypeName(prop.type.name));
-      final jniParamSig = isNullablePrimPropInit2
-          ? '[B'
-          : isEnum
-          ? 'J'
-          : isVariantPropInit
-          ? '[B'
-          : isCustomTypePropSet
-          ? '[B'
-          : _jniSigType(prop.type.name);
+      final jniParamSig =
+          isNullablePrimPropInit2
+              ? '[B'
+              : isEnum
+              ? 'J'
+              : isVariantPropInit
+              ? '[B'
+              : isCustomTypePropSet
+              ? '[B'
+              : _jniSigType(prop.type.name);
       writer.line('        g_mid_${prop.setSymbol}_call = env->GetStaticMethodID(g_bridgeClass, "${prop.setSymbol}_call", "(J$jniParamSig)V");');
       writer.line('        if (!g_mid_${prop.setSymbol}_call && env->ExceptionCheck()) { env->ExceptionClear(); LOGE("Method not found: ${prop.setSymbol}_call sig=(J$jniParamSig)V"); }');
     }
@@ -169,9 +171,10 @@ void _emitJniInitializeAndPostHelpers(
         final isEnum = enumNames.contains(bareTypeName(f.type.name));
         final isZeroCopy = _isZeroCopy(st, f.name);
         final isNestedStruct = structNames.contains(bareTypeName(f.type.name));
-        final sig = StructGenerator.needsHasValue(f, structNames)
-            ? _structFieldJniSig(f, structNames, _jniSigType)
-            : (isEnum ? 'J' : (isZeroCopy ? 'Ljava/nio/ByteBuffer;' : (isNestedStruct ? 'L${spec.jniPackageOf(bareTypeName(f.type.name))}/${bareTypeName(f.type.name)};' : _jniSigType(f.type.name))));
+        final sig =
+            StructGenerator.needsHasValue(f, structNames)
+                ? _structFieldJniSig(f, structNames, _jniSigType)
+                : (isEnum ? 'J' : (isZeroCopy ? 'Ljava/nio/ByteBuffer;' : (isNestedStruct ? 'L${spec.jniPackageOf(bareTypeName(f.type.name))}/${bareTypeName(f.type.name)};' : _jniSigType(f.type.name))));
         writer.line('            g_fid_${st.name}_${f.name} = env->GetFieldID(g_cls_${st.name}, "${f.name}", "$sig");');
       }
       writer.line('        }');

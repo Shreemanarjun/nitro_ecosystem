@@ -486,6 +486,7 @@ void main() {
         final open = out.indexOf('{', out.lastIndexOf('uint8_t* $sym('));
         return out.substring(open, out.indexOf('\n}', open));
       }
+
       final syncBody = bodyOf('opt_sync_opt_int');
       expect(syncBody, contains('_g_opt_ret'));
       expect(syncBody, isNot(contains('malloc')));
@@ -498,50 +499,43 @@ void main() {
     // share one implementation; this asserts the emitted shapes stay equal.
     group('shared emitters do not drift between the two C++ paths', () {
       BridgeSpec specFor({required bool allCpp}) => BridgeSpec(
-            dartClassName: 'Drift',
-            lib: 'drift',
-            namespace: 'drift',
-            iosImpl: allCpp ? NativeImpl.cpp : NativeImpl.swift,
-            macosImpl: allCpp ? NativeImpl.cpp : NativeImpl.swift,
-            androidImpl: allCpp ? NativeImpl.cpp : NativeImpl.kotlin,
-            sourceUri: 'drift.native.dart',
-            structs: [
-              BridgeStruct(
-                name: 'Payload',
-                packed: false,
-                fields: [
-                  BridgeField(name: 'label', type: BridgeType(name: 'String')),
-                  BridgeField(name: 'blob', type: BridgeType(name: 'Uint8List')),
-                  BridgeField(name: 'count', type: BridgeType(name: 'int')),
-                ],
-              ),
+        dartClassName: 'Drift',
+        lib: 'drift',
+        namespace: 'drift',
+        iosImpl: allCpp ? NativeImpl.cpp : NativeImpl.swift,
+        macosImpl: allCpp ? NativeImpl.cpp : NativeImpl.swift,
+        androidImpl: allCpp ? NativeImpl.cpp : NativeImpl.kotlin,
+        sourceUri: 'drift.native.dart',
+        structs: [
+          BridgeStruct(
+            name: 'Payload',
+            packed: false,
+            fields: [
+              BridgeField(name: 'label', type: BridgeType(name: 'String')),
+              BridgeField(name: 'blob', type: BridgeType(name: 'Uint8List')),
+              BridgeField(name: 'count', type: BridgeType(name: 'int')),
             ],
-            functions: [],
-          );
+          ),
+        ],
+        functions: [],
+      );
 
       /// The heap-field frees inside `drift_release_Payload`.
       List<String> releaseBody(String out) {
         final i = out.indexOf('void drift_release_Payload(void* ptr)');
         expect(i, greaterThanOrEqualTo(0), reason: 'release fn not emitted');
-        return out
-            .substring(i, out.indexOf('\n}', i))
-            .split('\n')
-            .where((l) => l.contains('st_ptr'))
-            .map((l) => l.trim())
-            .toList();
+        return out.substring(i, out.indexOf('\n}', i)).split('\n').where((l) => l.contains('st_ptr')).map((l) => l.trim()).toList();
       }
 
       test('struct release frees the same fields on both paths', () {
         final mixed = releaseBody(CppBridgeGenerator.generate(specFor(allCpp: false)));
         final direct = releaseBody(CppBridgeGenerator.generate(specFor(allCpp: true)));
-        expect(direct, mixed,
-            reason: 'the two C++ paths must free identical struct fields');
+        expect(direct, mixed, reason: 'the two C++ paths must free identical struct fields');
         // Sanity: the assertion is comparing something real.
         expect(mixed, isNotEmpty);
         expect(mixed.any((l) => l.contains('label')), isTrue);
         expect(mixed.any((l) => l.contains('blob')), isTrue);
-        expect(mixed.any((l) => l.contains('count')), isFalse,
-            reason: 'a plain int field owns no heap memory');
+        expect(mixed.any((l) => l.contains('count')), isFalse, reason: 'a plain int field owns no heap memory');
       });
     });
 
@@ -570,8 +564,7 @@ void main() {
       final body = rel.substring(0, rel.indexOf('\n}'));
       expect(body, contains('"releaseZeroCopyBuffer"'));
       // Pool first, then drop the ref — reversing this frees it before pooling.
-      expect(body.indexOf('releaseZeroCopyBuffer'),
-          lessThan(body.indexOf('DeleteGlobalRef')));
+      expect(body.indexOf('releaseZeroCopyBuffer'), lessThan(body.indexOf('DeleteGlobalRef')));
     });
 
     // #40: an Android cpp NativeImpl with a @zeroCopy struct field emitted JNI

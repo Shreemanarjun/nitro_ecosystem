@@ -56,8 +56,7 @@ String _generatedAdopt() {
 
 /// `free` is counted so the checks below can tell WHEN a buffer was released
 /// without ever reading memory that might be gone.
-String _source() =>
-    '''
+String _source() => '''
 #include "dart_api_dl.h"
 #include <atomic>
 #include <cstdint>

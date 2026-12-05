@@ -3,7 +3,26 @@ import 'package:args/command_runner.dart';
 import 'package:nocterm/nocterm.dart';
 import 'package:path/path.dart' as p;
 import 'package:nitrogen_cli/version.dart';
-import 'link_command.dart' show PlatformTargetAnalyzer, describeDuplicateSpecTypes, duplicateSpecTypes, duplicateSpecTypesHint, desktopPluginClassIsReal, isAndroidCppModule, isAndroidKotlinModule, isCppModule, isIosSwiftModule, moduleSpecFiles, isNativeCppModule, readBridgeChecksum, stampedBridgeChecksums, webSpecificImplPath, webUsesSpecificImpl, hasGeneratedNativeAssetsHook, hookDeclaresCodeAsset, nativeBuildPlatforms;
+import 'link_command.dart'
+    show
+        PlatformTargetAnalyzer,
+        describeDuplicateSpecTypes,
+        duplicateSpecTypes,
+        duplicateSpecTypesHint,
+        desktopPluginClassIsReal,
+        isAndroidCppModule,
+        isAndroidKotlinModule,
+        isCppModule,
+        isIosSwiftModule,
+        moduleSpecFiles,
+        isNativeCppModule,
+        readBridgeChecksum,
+        stampedBridgeChecksums,
+        webSpecificImplPath,
+        webUsesSpecificImpl,
+        hasGeneratedNativeAssetsHook,
+        hookDeclaresCodeAsset,
+        nativeBuildPlatforms;
 import '../utils.dart';
 import 'spm_utils.dart';
 import '../ui.dart';
@@ -74,11 +93,12 @@ class CheckRow extends StatelessComponent {
                 child: Text(
                   check.label,
                   style: TextStyle(
-                    color: check.status == DoctorStatus.error
-                        ? Colors.red
-                        : check.status == DoctorStatus.warn
-                        ? Colors.yellow
-                        : null,
+                    color:
+                        check.status == DoctorStatus.error
+                            ? Colors.red
+                            : check.status == DoctorStatus.warn
+                            ? Colors.yellow
+                            : null,
                   ),
                 ),
               ),
@@ -241,15 +261,16 @@ class _DoctorViewState extends State<DoctorView> {
           ? '✨ All checks passed.'
           : component.errors > 0
           ? '✘  ${component.errors} error(s)'
-                '${component.warnings > 0 ? ', ${component.warnings} warning(s)' : ''}.'
+              '${component.warnings > 0 ? ', ${component.warnings} warning(s)' : ''}.'
           : '⚠  ${component.warnings} warning(s).',
       style: TextStyle(
         fontWeight: FontWeight.bold,
-        color: component.errorMessage != null || component.errors > 0
-            ? Colors.red
-            : healthy
-            ? Colors.green
-            : Colors.yellow,
+        color:
+            component.errorMessage != null || component.errors > 0
+                ? Colors.red
+                : healthy
+                ? Colors.green
+                : Colors.yellow,
       ),
     );
 
@@ -275,35 +296,36 @@ class _DoctorViewState extends State<DoctorView> {
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 1),
-              child: component.errorMessage != null
-                  ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
-                            decoration: BoxDecoration(
-                              border: BoxBorder.all(color: Colors.red),
+              child:
+                  component.errorMessage != null
+                      ? Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
+                              decoration: BoxDecoration(
+                                border: BoxBorder.all(color: Colors.red),
+                              ),
+                              child: const Text(
+                                ' ✘  ERROR ',
+                                style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+                              ),
                             ),
-                            child: const Text(
-                              ' ✘  ERROR ',
-                              style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+                            const SizedBox(height: 1),
+                            Text(component.errorMessage!, style: const TextStyle(color: Colors.white)),
+                            const SizedBox(height: 1),
+                            Text(
+                              'Hint: Make sure you are in a Flutter plugin project root.',
+                              style: TextStyle(color: Colors.gray, fontWeight: FontWeight.dim),
                             ),
-                          ),
-                          const SizedBox(height: 1),
-                          Text(component.errorMessage!, style: const TextStyle(color: Colors.white)),
-                          const SizedBox(height: 1),
-                          Text(
-                            'Hint: Make sure you are in a Flutter plugin project root.',
-                            style: TextStyle(color: Colors.gray, fontWeight: FontWeight.dim),
-                          ),
-                        ],
+                          ],
+                        ),
+                      )
+                      : ListView(
+                        controller: _scroll,
+                        children: component.sections.map(SectionBox.new).toList(),
                       ),
-                    )
-                  : ListView(
-                      controller: _scroll,
-                      children: component.sections.map(SectionBox.new).toList(),
-                    ),
             ),
           ),
           Padding(

@@ -42,7 +42,8 @@ void _validateEntryPoints(BridgeSpec spec, List<ValidationIssue> issues) {
           severity: ValidationSeverity.error,
           code: 'ENTRY_POINT_UNSUPPORTED_TYPE',
           message: '@NitroEntryPoint "${e.name}" — $why.',
-          hint: 'Pass data by value: primitives, String, DateTime, enums, @HybridRecord/@HybridStruct/@NitroVariant/@NitroTuple, lists, maps, typed data, NitroAnyMap, @NitroCustomType; handles/pointers by address; void callbacks with positional parameters.',
+          hint:
+              'Pass data by value: primitives, String, DateTime, enums, @HybridRecord/@HybridStruct/@NitroVariant/@NitroTuple, lists, maps, typed data, NitroAnyMap, @NitroCustomType; handles/pointers by address; void callbacks with positional parameters.',
         ),
       );
     }

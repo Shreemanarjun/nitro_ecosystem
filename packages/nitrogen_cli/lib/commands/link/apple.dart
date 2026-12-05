@@ -17,8 +17,9 @@ void _copySwiftBridgesToClasses(
     p.join(baseDir, 'lib', 'src', 'generated', 'swift'),
   );
   if (!swiftGenDir.existsSync()) return;
-  final bridgeFiles = swiftGenDir.listSync().whereType<File>().where((f) => p.basename(f.path).endsWith('.bridge.g.swift')).toList()
-    ..sort((a, b) => p.basename(a.path).compareTo(p.basename(b.path)));
+  final bridgeFiles =
+      swiftGenDir.listSync().whereType<File>().where((f) => p.basename(f.path).endsWith('.bridge.g.swift')).toList()
+        ..sort((a, b) => p.basename(a.path).compareTo(p.basename(b.path)));
   // Cumulative dedup: the shared preamble is emitted piecewise per spec (a
   // record-only spec has NitroRecordWriter/Reader but no NitroEncodable), so
   // track which declarations the module has already seen instead of assuming
@@ -42,8 +43,9 @@ void _copySwiftBridgesToClasses(
 void _syncSwiftBridgesToSpmSources(String baseDir) {
   final swiftGenDir = Directory(p.join(baseDir, 'lib', 'src', 'generated', 'swift'));
   if (!swiftGenDir.existsSync()) return;
-  final allBridges = swiftGenDir.listSync().whereType<File>().where((f) => p.basename(f.path).endsWith('.bridge.g.swift')).toList()
-    ..sort((a, b) => p.basename(a.path).compareTo(p.basename(b.path)));
+  final allBridges =
+      swiftGenDir.listSync().whereType<File>().where((f) => p.basename(f.path).endsWith('.bridge.g.swift')).toList()
+        ..sort((a, b) => p.basename(a.path).compareTo(p.basename(b.path)));
   if (allBridges.isEmpty) return;
 
   // NativeImpl.cpp bridge files omit the shared preamble (NitroEncodable,
@@ -86,9 +88,7 @@ void _syncSwiftBridgesToSpmSources(String baseDir) {
       // target POSITIVELY: it already contains a `.swift` source (the plugin's
       // own Swift and/or the bridge symlink). Check the extension on every
       // entry (not just Files) so a symlinked `.bridge.g.swift` counts too.
-      final isSwiftTarget = entry
-          .listSync(followLinks: false)
-          .any((e) => p.extension(e.path) == '.swift');
+      final isSwiftTarget = entry.listSync(followLinks: false).any((e) => p.extension(e.path) == '.swift');
       if (!isSwiftTarget) continue;
       // One dedup set per SPM target — each target is its own Swift module,
       // so shared declarations must appear exactly once per target.
@@ -412,12 +412,8 @@ void linkMacosSwiftPlugin(
 }) {
   final macosDir = Directory(p.join(baseDir, 'macos'));
   if (!macosDir.existsSync()) return;
-  final pluginFiles = macosDir
-      .listSync(recursive: true, followLinks: false)
-      .whereType<File>()
-      .where((f) => !f.path.contains('.symlinks'))
-      .where((f) => f.path.endsWith('Plugin.swift'))
-      .toList();
+  final pluginFiles =
+      macosDir.listSync(recursive: true, followLinks: false).whereType<File>().where((f) => !f.path.contains('.symlinks')).where((f) => f.path.endsWith('Plugin.swift')).toList();
 
   if (pluginFiles.isEmpty) {
     // Create default macOS plugin if missing
@@ -486,12 +482,13 @@ void purgeStaleCppSwiftRegistrations(
   if (cppModules.isEmpty) return;
   final platformDir = Directory(p.join(baseDir, platform));
   if (!platformDir.existsSync()) return;
-  final pluginFiles = platformDir
-      .listSync(recursive: true, followLinks: false)
-      .whereType<File>()
-      .where((f) => !f.path.contains('.symlinks'))
-      .where((f) => f.path.endsWith('Plugin.swift'))
-      .toList();
+  final pluginFiles =
+      platformDir
+          .listSync(recursive: true, followLinks: false)
+          .whereType<File>()
+          .where((f) => !f.path.contains('.symlinks'))
+          .where((f) => f.path.endsWith('Plugin.swift'))
+          .toList();
   if (pluginFiles.isEmpty) return;
   final pluginFile = pluginFiles.first;
   var content = pluginFile.readAsStringSync();
@@ -534,12 +531,8 @@ void linkSwiftPlugin(
 }) {
   final iosDir = Directory(p.join(baseDir, 'ios'));
   if (!iosDir.existsSync()) return;
-  final pluginFiles = iosDir
-      .listSync(recursive: true, followLinks: false)
-      .whereType<File>()
-      .where((f) => !f.path.contains('.symlinks'))
-      .where((f) => f.path.endsWith('Plugin.swift'))
-      .toList();
+  final pluginFiles =
+      iosDir.listSync(recursive: true, followLinks: false).whereType<File>().where((f) => !f.path.contains('.symlinks')).where((f) => f.path.endsWith('Plugin.swift')).toList();
 
   if (pluginFiles.isEmpty) {
     // Create default iOS plugin stub if missing (mirrors macOS behaviour).
@@ -1076,15 +1069,17 @@ void _spmSyncMainModuleCppForwarders(
   final libDir = Directory(p.join(baseDir, 'lib'));
   final specFiles = moduleSpecFiles(libDir);
   final platformCppFilter = platform == 'ios' ? isIosCppModule : isMacosCppModule;
-  final platformCppLibs = specFiles.where(platformCppFilter).map((f) {
-    final stem = p.basename(f.path).replaceAll(RegExp(r'\.native\.dart$'), '');
-    return extractLibNameFromSpec(f) ?? stem;
-  }).toSet();
+  final platformCppLibs =
+      specFiles.where(platformCppFilter).map((f) {
+        final stem = p.basename(f.path).replaceAll(RegExp(r'\.native\.dart$'), '');
+        return extractLibNameFromSpec(f) ?? stem;
+      }).toSet();
   // All lib names that have any spec file (used to detect "spec exists but not Apple").
-  final knownLibs = specFiles.map((f) {
-    final stem = p.basename(f.path).replaceAll(RegExp(r'\.native\.dart$'), '');
-    return extractLibNameFromSpec(f) ?? stem;
-  }).toSet();
+  final knownLibs =
+      specFiles.map((f) {
+        final stem = p.basename(f.path).replaceAll(RegExp(r'\.native\.dart$'), '');
+        return extractLibNameFromSpec(f) ?? stem;
+      }).toSet();
 
   // Only the MAIN module's C++ sources still live in the plugin-level
   // target — every other module was routed to its own <ModuleClass>Cpp
@@ -1131,7 +1126,6 @@ void _spmSyncMainModuleCppForwarders(
         final relPath = p.relative(implSrc.path, from: cppTargetDir.path).replaceAll(r'\', '/');
         implForwarder.writeAsStringSync(managedCppForwarder(relPath));
       }
-
     } else {
       // ── Remove stale impl forwarder for non-Apple-C++ modules ─────────────
       // e.g. a module with `windows: WindowsNativeImpl.cpp, ios: NativeImpl.swift`
@@ -1310,10 +1304,11 @@ void _writeAppleModuleForwarders(
     // Discover specs for iOS-cpp filtering (per-platform, not broad Apple check).
     final libDir = Directory(p.join(baseDir, 'lib'));
     final specFiles = moduleSpecFiles(libDir);
-    final appleCppLibs = specFiles.where(platformFilter).map((f) {
-      final stem = p.basename(f.path).replaceAll(RegExp(r'\.native\.dart$'), '');
-      return extractLibNameFromSpec(f) ?? stem;
-    }).toSet();
+    final appleCppLibs =
+        specFiles.where(platformFilter).map((f) {
+          final stem = p.basename(f.path).replaceAll(RegExp(r'\.native\.dart$'), '');
+          return extractLibNameFromSpec(f) ?? stem;
+        }).toSet();
 
     // Write forwarders only for Apple cpp modules.
     for (final m in moduleInfos.where((m) => m.isCpp)) {

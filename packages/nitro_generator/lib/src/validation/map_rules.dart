@@ -36,9 +36,10 @@ ValidationIssue? _nullableMapValueIssue(BridgeType t, String where) {
     return ValidationIssue(
       severity: ValidationSeverity.error,
       code: 'E018',
-      message: intKey
-          ? '$where — an int-keyed map cannot have a nullable value type ("$v"); its values carry no type tag.'
-          : '$where — Map value type "$v" is nullable, which only ${nullableMapValueTypes.join('/')} values support.',
+      message:
+          intKey
+              ? '$where — an int-keyed map cannot have a nullable value type ("$v"); its values carry no type tag.'
+              : '$where — Map value type "$v" is nullable, which only ${nullableMapValueTypes.join('/')} values support.',
       hint:
           'Use NitroAnyMap, whose wire format tags each value and already carries nulls; '
           'or Map<..., $bare> omitting absent keys; or a @HybridRecord with a nullable field.',

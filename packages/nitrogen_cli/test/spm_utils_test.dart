@@ -918,12 +918,14 @@ void _healDanglingLinks() {
     setUp(() => root = Directory.systemTemp.createTempSync('nitro_heal_'));
     tearDown(() => root.deleteSync(recursive: true));
 
-    File touch(String rel) => File(p.join(root.path, rel))
-      ..createSync(recursive: true)
-      ..writeAsStringSync('// $rel');
-    Link link(String rel, String target) => Link(p.join(root.path, rel))
-      ..parent.createSync(recursive: true)
-      ..createSync(target);
+    File touch(String rel) =>
+        File(p.join(root.path, rel))
+          ..createSync(recursive: true)
+          ..writeAsStringSync('// $rel');
+    Link link(String rel, String target) =>
+        Link(p.join(root.path, rel))
+          ..parent.createSync(recursive: true)
+          ..createSync(target);
 
     test('repoints a flat-layout link whose Classes copy was removed (nitro_battery)', () {
       touch('lib/src/generated/swift/demo.bridge.g.swift');

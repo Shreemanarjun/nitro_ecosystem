@@ -11,8 +11,7 @@ import '../../../code_writer.dart';
 /// `[4B keyLen][key][1B tag][value]`; tag 0 is a null value.
 class SwiftMapEmitter {
   /// Whether [spec] needs the helpers (and the reader/writer they build on).
-  static bool usesMaps(BridgeSpec spec) =>
-      spec.functions.any((f) => f.returnType.isMap || f.params.any((p) => p.type.isMap)) || spec.properties.any((p) => p.type.isMap);
+  static bool usesMaps(BridgeSpec spec) => spec.functions.any((f) => f.returnType.isMap || f.params.any((p) => p.type.isMap)) || spec.properties.any((p) => p.type.isMap);
 
   /// The four generic helpers. One reader and one writer pass each, with no
   /// `[String: Any]` boxing in between.

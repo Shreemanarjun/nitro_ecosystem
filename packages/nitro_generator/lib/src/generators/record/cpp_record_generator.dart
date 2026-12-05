@@ -282,9 +282,7 @@ void _cppEmitFieldRead(CodeWriter s, BridgeRecordField f, Set<String> enumNames,
         // 8-byte little-endian items are the vector's own storage: one copy.
         const fill = 'size_t _n = _r.readCount(); _target.resize(_n); if (_n) std::memcpy(_target.data(), _r.readSpan(_n * 8), _n * 8);';
         s.writeln(
-          f.isNullable
-              ? '        { bool _null = _r.readNullTag(); if (!_null) { auto& _target = _obj.${f.name}.emplace(); $fill } }'
-              : '        { auto& _target = _obj.${f.name}; $fill }',
+          f.isNullable ? '        { bool _null = _r.readNullTag(); if (!_null) { auto& _target = _obj.${f.name}.emplace(); $fill } }' : '        { auto& _target = _obj.${f.name}; $fill }',
         );
         break;
       }
@@ -328,13 +326,14 @@ void _cppEmitFieldWrite(CodeWriter s, BridgeRecordField f, Set<String> enumNames
   switch (f.kind) {
     case RecordFieldKind.primitive:
       final base = bareTypeName(f.dartType);
-      core = base == 'String'
-          ? 'w.writeString($v);'
-          : base == 'double'
-          ? 'w.writeDouble($v);'
-          : base == 'bool'
-          ? 'w.writeBool($v);'
-          : 'w.writeInt($v);';
+      core =
+          base == 'String'
+              ? 'w.writeString($v);'
+              : base == 'double'
+              ? 'w.writeDouble($v);'
+              : base == 'bool'
+              ? 'w.writeBool($v);'
+              : 'w.writeInt($v);';
       break;
     case RecordFieldKind.enumValue:
       final base = bareTypeName(f.dartType);
@@ -348,12 +347,13 @@ void _cppEmitFieldWrite(CodeWriter s, BridgeRecordField f, Set<String> enumNames
     case RecordFieldKind.listPrimitive:
       final item = f.itemTypeName ?? 'int';
       final itemWrite = item == 'String' ? 'w.writeString(_e);' : 'w.writeInt(_e);';
-      core = _cppBulkListItem(item)
-          ? '{ w.writeInt32((int32_t)$v.size()); w.writeBytes(reinterpret_cast<const uint8_t*>($v.data()), $v.size() * 8); }'
-          : item == 'bool'
-          // Unpacked 256 at a time: one append per chunk, not one per bit.
-          ? '{ const size_t _n = $v.size(); w.writeInt32((int32_t)_n); uint8_t _c[256]; for (size_t _i = 0; _i < _n;) { size_t _k = 0; for (; _k < sizeof(_c) && _i < _n; _k++, _i++) { _c[_k] = $v[_i] ? 1 : 0; } w.writeBytes(_c, _k); } }'
-          : '{ w.writeInt32((int32_t)$v.size()); for (const auto& _e : $v) { $itemWrite } }';
+      core =
+          _cppBulkListItem(item)
+              ? '{ w.writeInt32((int32_t)$v.size()); w.writeBytes(reinterpret_cast<const uint8_t*>($v.data()), $v.size() * 8); }'
+              : item == 'bool'
+              // Unpacked 256 at a time: one append per chunk, not one per bit.
+              ? '{ const size_t _n = $v.size(); w.writeInt32((int32_t)_n); uint8_t _c[256]; for (size_t _i = 0; _i < _n;) { size_t _k = 0; for (; _k < sizeof(_c) && _i < _n; _k++, _i++) { _c[_k] = $v[_i] ? 1 : 0; } w.writeBytes(_c, _k); } }'
+              : '{ w.writeInt32((int32_t)$v.size()); for (const auto& _e : $v) { $itemWrite } }';
       break;
     case RecordFieldKind.listEnumValue:
       final item = f.itemTypeName ?? 'int64_t';

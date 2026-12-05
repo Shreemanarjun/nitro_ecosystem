@@ -21,7 +21,9 @@ BridgeSpec _spec({bool allCpp = false, bool web = false, List<BridgeField>? fiel
   androidImpl: allCpp ? NativeImpl.cpp : NativeImpl.kotlin,
   webImpl: web ? NativeImpl.wasm : null,
   sourceUri: 'geo.native.dart',
-  structs: [BridgeStruct(name: 'Point', packed: false, fields: fields ?? [_field('x', 'double'), _field('label', 'String')])],
+  structs: [
+    BridgeStruct(name: 'Point', packed: false, fields: fields ?? [_field('x', 'double'), _field('label', 'String')]),
+  ],
   recordTypes: [
     BridgeRecordType(name: 'Config', fields: [BridgeRecordField(name: 'name', dartType: 'String', kind: RecordFieldKind.primitive)]),
   ],

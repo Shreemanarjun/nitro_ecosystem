@@ -24,11 +24,12 @@ String _toNativeType(BridgeFunction func, BridgeSpec spec) {
   // NativeAsync: C function returns void and takes an extra Int64 dart_port.
   // @NitroResult: C function always returns Pointer<Uint8> (tagged buffer).
   // Nullable prims: C returns uint8_t* pointer (malloc'd); Dart receives Pointer<NitroOptXxx>.
-  final ret = spec.bridgeAsync(func)
-      ? 'Void'
-      : func.isResult
-      ? 'Pointer<Uint8>'
-      : _typeToFFI(func.returnType, spec);
+  final ret =
+      spec.bridgeAsync(func)
+          ? 'Void'
+          : func.isResult
+          ? 'Pointer<Uint8>'
+          : _typeToFFI(func.returnType, spec);
   final effectiveRet = func.returnType.isTypedData ? 'Pointer<Uint8>' : ret;
   final params = [
     'Int64', // instanceId (Point 13 per-instance dispatch)
@@ -53,11 +54,12 @@ String _toDartType(BridgeFunction func, BridgeSpec spec) {
   // NativeAsync: Dart callable returns void and takes an extra int dart_port.
   // @NitroResult: Dart callable returns Pointer<Uint8> (tagged result buffer).
   // Nullable prims: C returns uint8_t* pointer; Dart receives Pointer<NitroOptXxx>.
-  final ret = spec.bridgeAsync(func)
-      ? 'void'
-      : func.isResult
-      ? 'Pointer<Uint8>'
-      : _typeToDartFFI(func.returnType, spec);
+  final ret =
+      spec.bridgeAsync(func)
+          ? 'void'
+          : func.isResult
+          ? 'Pointer<Uint8>'
+          : _typeToDartFFI(func.returnType, spec);
   final effectiveRet = func.returnType.isTypedData ? 'Pointer<Uint8>' : ret;
   final params = [
     'int', // instanceId (Point 13 per-instance dispatch)

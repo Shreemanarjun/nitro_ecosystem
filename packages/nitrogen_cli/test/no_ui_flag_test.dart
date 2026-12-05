@@ -231,16 +231,17 @@ void main() {
 
     test('all commands can be registered in a CommandRunner without conflict', () {
       expect(
-        () => CommandRunner<void>('nitrogen', 'test')
-          ..addCommand(CleanCommand())
-          ..addCommand(DoctorCommand())
-          ..addCommand(GenerateCommand())
-          ..addCommand(InitCommand())
-          ..addCommand(LinkCommand())
-          ..addCommand(MigrateCommand())
-          ..addCommand(OpenCommand())
-          ..addCommand(UpdateCommand())
-          ..addCommand(WatchCommand()),
+        () =>
+            CommandRunner<void>('nitrogen', 'test')
+              ..addCommand(CleanCommand())
+              ..addCommand(DoctorCommand())
+              ..addCommand(GenerateCommand())
+              ..addCommand(InitCommand())
+              ..addCommand(LinkCommand())
+              ..addCommand(MigrateCommand())
+              ..addCommand(OpenCommand())
+              ..addCommand(UpdateCommand())
+              ..addCommand(WatchCommand()),
         returnsNormally,
       );
     });

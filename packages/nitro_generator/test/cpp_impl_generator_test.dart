@@ -40,7 +40,6 @@ void main() {
     });
   });
 
-
   group('§39 CppImplGenerator — basic', () {
     test('§39.1 generates concrete class extending HybridMath', () {
       final out = CppImplGenerator.generate(cppSpec());

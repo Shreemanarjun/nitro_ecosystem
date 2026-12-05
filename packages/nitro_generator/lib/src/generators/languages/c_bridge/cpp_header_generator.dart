@@ -5,7 +5,6 @@ import '../../code_writer.dart';
 import '../../generator_metadata.dart';
 
 class CppHeaderGenerator {
-
   /// C return type of the synchronous export of [func] — the single source the
   /// worker-dispatch wrapper mirrors.
   static String syncReturnCType(BridgeSpec spec, BridgeFunction func) {

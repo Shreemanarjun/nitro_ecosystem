@@ -38,7 +38,8 @@ BridgeSpec _asyncVoidSpec() => BridgeSpec(
     BridgeFunction(
       dartName: 'flush',
       cSymbol: 'mod_flush',
-      isAsync: true, asyncTimeout: 1000,
+      isAsync: true,
+      asyncTimeout: 1000,
       returnType: BridgeType(name: 'void', isFuture: false),
       params: [],
     ),
@@ -174,7 +175,8 @@ BridgeSpec _nonNullableBoolParamSpec() => BridgeSpec(
     BridgeFunction(
       dartName: 'setActive',
       cSymbol: 'mod_set_active',
-      isAsync: true, asyncTimeout: 1000,
+      isAsync: true,
+      asyncTimeout: 1000,
       returnType: BridgeType(name: 'void', isFuture: false),
       params: [
         BridgeParam(
@@ -246,7 +248,8 @@ BridgeSpec _paramlessAsyncSpec() => BridgeSpec(
     BridgeFunction(
       dartName: 'ping',
       cSymbol: 'mod_ping',
-      isAsync: true, asyncTimeout: 1000,
+      isAsync: true,
+      asyncTimeout: 1000,
       returnType: BridgeType(name: 'bool', isFuture: true),
       params: [],
     ),
@@ -645,7 +648,8 @@ void main() {
         BridgeFunction(
           dartName: 'warmup',
           cSymbol: 'mod_warmup',
-          isAsync: true, asyncTimeout: 1000,
+          isAsync: true,
+          asyncTimeout: 1000,
           returnType: BridgeType(name: 'void', isFuture: false),
           params: [],
         ),

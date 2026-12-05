@@ -252,11 +252,12 @@ class _NitroDashboardState extends State<NitroDashboard> {
                     project: _projects[i],
                     selected: i == _selectedProjectIndex,
                     focused: !_focusMenu && i == _selectedProjectIndex,
-                    onSelected: () => setState(() {
-                      _selectedProjectIndex = i;
-                      _focusMenu = false;
-                      _syncProject();
-                    }),
+                    onSelected:
+                        () => setState(() {
+                          _selectedProjectIndex = i;
+                          _focusMenu = false;
+                          _syncProject();
+                        }),
                   ),
               ],
             ),
@@ -293,10 +294,11 @@ class _NitroDashboardState extends State<NitroDashboard> {
                       command: menuCommands[i],
                       selected: i == _selectedIndex,
                       focused: _focusMenu && i == _selectedIndex,
-                      onSelected: () => setState(() {
-                        _selectedIndex = i;
-                        _focusMenu = true;
-                      }),
+                      onSelected:
+                          () => setState(() {
+                            _selectedIndex = i;
+                            _focusMenu = true;
+                          }),
                       onTap: () {
                         final cmd = menuCommands[i];
                         if (cmd == NitroCommand.exit) {

@@ -552,9 +552,10 @@ void main() {
 
   group(
     'nitrogen generate — testing_project generated output',
-    skip: _fixture.existsSync() && File(p.join(_fixture.path, 'lib', 'src', 'testing_project.g.dart')).existsSync()
-        ? null
-        : 'generated output not found — run `nitrogen generate` first',
+    skip:
+        _fixture.existsSync() && File(p.join(_fixture.path, 'lib', 'src', 'testing_project.g.dart')).existsSync()
+            ? null
+            : 'generated output not found — run `nitrogen generate` first',
     () {
       test('lib/src/testing_project.g.dart — Dart FFI binding exists', () {
         final gen = File(p.join(_fixture.path, 'lib', 'src', 'testing_project.g.dart'));
@@ -825,9 +826,8 @@ void main() {
 
   group(
     'nitrogen generate — testing_mixed spec (Swift iOS / Kotlin Android / C++ macOS)',
-    skip: _fixture.existsSync() && File(p.join(_fixture.path, 'lib', 'src', 'generated', 'swift', 'testing_mixed.bridge.g.swift')).existsSync()
-        ? null
-        : 'generated output not found',
+    skip:
+        _fixture.existsSync() && File(p.join(_fixture.path, 'lib', 'src', 'generated', 'swift', 'testing_mixed.bridge.g.swift')).existsSync() ? null : 'generated output not found',
     () {
       // ── Swift bridge (iOS = NativeImpl.swift) ──────────────────────────────────
       test('Swift bridge: @_cdecl stubs for iOS (NativeImpl.swift)', () {
@@ -1117,7 +1117,11 @@ class TestingProjectPlugin : FlutterPlugin {
         );
         expect(mm.existsSync(), isTrue, reason: '$platform bridge.g.mm forwarder must exist so the C bridge symbols are compiled under SPM');
         final content = mm.readAsStringSync();
-        expect(content, isNot(contains('Foundation/Foundation.h')), reason: 'the bridge imports Foundation itself, renaming the names its own types clash with; an import here would come first and undo that');
+        expect(
+          content,
+          isNot(contains('Foundation/Foundation.h')),
+          reason: 'the bridge imports Foundation itself, renaming the names its own types clash with; an import here would come first and undo that',
+        );
         expect(content, contains('testing_project.bridge.g.cpp'), reason: 'forwarder must include the generated bridge .cpp');
       }
     });
@@ -1336,7 +1340,11 @@ class TestingProjectPlugin : FlutterPlugin {
       );
       expect(mm.existsSync(), isTrue, reason: 'nitrogen init must create bridge.g.mm in SPM C++ target');
       final content = mm.readAsStringSync();
-      expect(content, isNot(contains('Foundation/Foundation.h')), reason: 'the bridge imports Foundation itself; an import here would come first and undo its rename of clashing names');
+      expect(
+        content,
+        isNot(contains('Foundation/Foundation.h')),
+        reason: 'the bridge imports Foundation itself; an import here would come first and undo its rename of clashing names',
+      );
       expect(content, contains('my_plugin.bridge.g.cpp'), reason: 'forwarder must reference the generated bridge .cpp');
     });
 
@@ -1677,7 +1685,8 @@ class TestingProjectPlugin : FlutterPlugin {
         );
       });
       // And the plugin-level target must not also compile the module bridges.
-      final pluginMm = Directory(p.join(sources, 'TestingProjectCpp')).listSync().whereType<File>().where((f) => f.path.endsWith('.bridge.g.mm')).map((f) => p.basename(f.path)).toSet();
+      final pluginMm =
+          Directory(p.join(sources, 'TestingProjectCpp')).listSync().whereType<File>().where((f) => f.path.endsWith('.bridge.g.mm')).map((f) => p.basename(f.path)).toSet();
       expect(pluginMm, equals({'testing_project.bridge.g.mm'}));
     });
 

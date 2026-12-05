@@ -50,17 +50,30 @@ void main() {
 
   test('@zeroCopy fields stay borrowed (Dart never frees them); an explicit <field>Length companion supplies the count', () {
     final spec = BridgeSpec(
-      dartClassName: 'Demo', lib: 'demo', namespace: 'demo', sourceUri: 'demo.native.dart',
-      iosImpl: NativeImpl.cpp, androidImpl: NativeImpl.cpp, macosImpl: NativeImpl.cpp, linuxImpl: NativeImpl.cpp, windowsImpl: NativeImpl.cpp,
+      dartClassName: 'Demo',
+      lib: 'demo',
+      namespace: 'demo',
+      sourceUri: 'demo.native.dart',
+      iosImpl: NativeImpl.cpp,
+      androidImpl: NativeImpl.cpp,
+      macosImpl: NativeImpl.cpp,
+      linuxImpl: NativeImpl.cpp,
+      windowsImpl: NativeImpl.cpp,
       structs: [
-        BridgeStruct(name: 'Frame', packed: false, fields: [
-          BridgeField(name: 'data', type: BridgeType(name: 'Uint8List'), zeroCopy: true),
-          BridgeField(name: 'pcm', type: BridgeType(name: 'Float32List')),
-          BridgeField(name: 'pcmLength', type: BridgeType(name: 'int')),
-          BridgeField(name: 'width', type: BridgeType(name: 'int')),
-        ]),
+        BridgeStruct(
+          name: 'Frame',
+          packed: false,
+          fields: [
+            BridgeField(name: 'data', type: BridgeType(name: 'Uint8List'), zeroCopy: true),
+            BridgeField(name: 'pcm', type: BridgeType(name: 'Float32List')),
+            BridgeField(name: 'pcmLength', type: BridgeType(name: 'int')),
+            BridgeField(name: 'width', type: BridgeType(name: 'int')),
+          ],
+        ),
       ],
-      functions: [BridgeFunction(dartName: 'echoFrame', cSymbol: 'demo_echo_frame', isAsync: false, returnType: BridgeType(name: 'Frame'), params: [BridgeParam(name: 'f', type: BridgeType(name: 'Frame'))])],
+      functions: [
+        BridgeFunction(dartName: 'echoFrame', cSymbol: 'demo_echo_frame', isAsync: false, returnType: BridgeType(name: 'Frame'), params: [BridgeParam(name: 'f', type: BridgeType(name: 'Frame'))]),
+      ],
     );
     final out = CppBridgeGenerator.generate(spec);
     final clone = out.substring(out.indexOf('static Frame _nitro_clone_Frame(const Frame& _s) {'));

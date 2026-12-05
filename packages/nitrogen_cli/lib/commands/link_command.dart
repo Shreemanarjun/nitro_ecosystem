@@ -422,10 +422,11 @@ class _LinkViewState extends State<LinkView> {
       // First: every later step writes through the Sources/ links, and a
       // dangling one makes those writes throw.
       final links = spm.healDanglingSpmLinks(Directory.current.path);
-      _linkNote = [
-        if (links.healed.isNotEmpty) 'repaired ${links.healed.length} broken symlink(s)',
-        if (links.unresolved.isNotEmpty) 'broken symlink(s) with no target: ${links.unresolved.join(', ')}',
-      ].map((n) => ', $n').join();
+      _linkNote =
+          [
+            if (links.healed.isNotEmpty) 'repaired ${links.healed.length} broken symlink(s)',
+            if (links.unresolved.isNotEmpty) 'broken symlink(s) with no target: ${links.unresolved.join(', ')}',
+          ].map((n) => ', $n').join();
       final moduleInfos = discoverModuleInfos(
         pluginName,
         baseDir: Directory.current.path,
@@ -614,10 +615,11 @@ class _LinkViewState extends State<LinkView> {
       // at all (macOS-only, desktop-only), has no JniBridge to register.
       final libDir = Directory(p.join(Directory.current.path, 'lib'));
       final specFiles = moduleSpecFiles(libDir);
-      final androidCppLibs = specFiles.where((f) => !isAndroidKotlinModule(f)).map((f) {
-        final stem = p.basename(f.path).replaceAll(RegExp(r'\.native\.dart$'), '');
-        return extractLibNameFromSpec(f) ?? stem;
-      }).toSet();
+      final androidCppLibs =
+          specFiles.where((f) => !isAndroidKotlinModule(f)).map((f) {
+            final stem = p.basename(f.path).replaceAll(RegExp(r'\.native\.dart$'), '');
+            return extractLibNameFromSpec(f) ?? stem;
+          }).toSet();
 
       final kotlinModules = linkAndroidModules(pluginName, moduleInfos, androidCppLibs, Directory.current.path);
       await _setDone(
@@ -729,10 +731,11 @@ class _LinkViewState extends State<LinkView> {
       // Ensure the FlutterFramework symlink resolves for each Package.swift.
       // Flutter places FlutterFramework in the example app's ephemeral dir;
       // the symlink lets Xcode open the plugin project independently.
-      for (final pkgPath in [
-        spmDetected.iosPackageSwiftPath,
-        spmDetected.macosPackageSwiftPath,
-      ].whereType<String>()) {
+      for (final pkgPath
+          in [
+            spmDetected.iosPackageSwiftPath,
+            spmDetected.macosPackageSwiftPath,
+          ].whereType<String>()) {
         spm.ensureFlutterFrameworkSymlink(pkgPath, Directory.current.path);
       }
 
@@ -838,40 +841,41 @@ class _LinkViewState extends State<LinkView> {
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 1),
-              child: _errorMessage != null
-                  ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 2,
-                              vertical: 1,
-                            ),
-                            decoration: BoxDecoration(
-                              border: BoxBorder.all(color: Colors.red),
-                            ),
-                            child: const Text(
-                              ' ✘ ERROR ',
-                              style: TextStyle(
-                                color: Colors.red,
-                                fontWeight: FontWeight.bold,
+              child:
+                  _errorMessage != null
+                      ? Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 2,
+                                vertical: 1,
+                              ),
+                              decoration: BoxDecoration(
+                                border: BoxBorder.all(color: Colors.red),
+                              ),
+                              child: const Text(
+                                ' ✘ ERROR ',
+                                style: TextStyle(
+                                  color: Colors.red,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
                             ),
-                          ),
-                          const SizedBox(height: 1),
-                          Text(_errorMessage!),
-                        ],
+                            const SizedBox(height: 1),
+                            Text(_errorMessage!),
+                          ],
+                        ),
+                      )
+                      : Container(
+                        decoration: BoxDecoration(
+                          border: BoxBorder.all(color: Colors.brightBlack),
+                        ),
+                        child: ListView(
+                          children: _steps.map(LinkStepRow.new).toList(),
+                        ),
                       ),
-                    )
-                  : Container(
-                      decoration: BoxDecoration(
-                        border: BoxBorder.all(color: Colors.brightBlack),
-                      ),
-                      child: ListView(
-                        children: _steps.map(LinkStepRow.new).toList(),
-                      ),
-                    ),
             ),
           ),
           if (_finished)
@@ -1008,13 +1012,14 @@ List<ManagedContentIssue> detectManagedContentIssues({String baseDir = '.'}) {
   // ── iOS: Plugin.swift ─────────────────────────────────────────────────────
   final iosDir = Directory(p.join(baseDir, 'ios'));
   if (iosDir.existsSync()) {
-    final swiftFiles = iosDir
-        .listSync(recursive: true, followLinks: false)
-        .whereType<File>()
-        .where(
-          (f) => !f.path.contains('.symlinks') && f.path.endsWith('Plugin.swift'),
-        )
-        .toList();
+    final swiftFiles =
+        iosDir
+            .listSync(recursive: true, followLinks: false)
+            .whereType<File>()
+            .where(
+              (f) => !f.path.contains('.symlinks') && f.path.endsWith('Plugin.swift'),
+            )
+            .toList();
     if (swiftFiles.isNotEmpty) {
       final swift = swiftFiles.first.readAsStringSync();
       final swiftPath = p.relative(swiftFiles.first.path, from: baseDir);

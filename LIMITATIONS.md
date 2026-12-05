@@ -295,33 +295,6 @@ abstract class Counter {
 
 ---
 
-## Validator Error Code Reference
-
-| Code | Condition | Blocks |
-|------|-----------|--------|
-| E001 | Map key must be `String` | Non-string map keys |
-| E002 | `@nitroAsync` requires `Future<T>` or `void` return | Wrong return type |
-| E003 | Nested maps forbidden | `Map<String, Map<...>>` |
-| E004 | Stream cannot be a property | `@NitroProperty Stream<T>` |
-| E005 | `Backpressure.batch` limited to primitives + `@HybridEnum` | Complex batch items (L3) |
-| E006 | `batchMaxSize` must be > 0 | Invalid batch config |
-| E008 | Map values must be primitives, `@HybridEnum`, `@HybridRecord`, `@NitroVariant`, or a flat `@HybridStruct` | A `@HybridStruct` value with a nullable, typed-data, enum or nested-struct field |
-| E010 | Unknown type reference | Unrecognised param/return type (L16: custom types) |
-| E011 | Unknown stream item type | `@HybridRecord` streams (L1) |
-| E012 | Unknown property type | Unrecognised property type |
-| E013 | Unknown `@HybridRecord` field type | Unresolved field reference |
-| E014 | `@NitroVariant` case count 1–255 | 0 cases or > 255 cases |
-| E015 | `@NitroResult` + `@NitroNativeAsync` conflict, `void`, or an unsupported value type (a list with nullable items, …) | Incompatible annotations / no encoding |
-| W007 | (retired in 0.7.0 — streams/native-async work on web) | — |
-| W008 | Web impl + `@nitroAsync` | Runs inline on the main thread on web |
-| W009 | Web impl + `@zeroCopy` | One bulk copy (snapshot) on web |
-| E017 | Web impl + struct field with no wasm32 layout (record/variant/map) | Use `@HybridRecord` for the whole type |
-| E018 | Nullable Map value that cannot carry a null | `Map<String, T?>` works for `int`/`double`/`bool`/`String` (tag 0). An int-keyed map's values are untagged, and enum/record/variant values are dropped by Swift's `compactMapValues` — use `NitroAnyMap` there |
-| E021 | `@HybridStruct` / `@HybridEnum` named `Protocol` or `Nil`, names built into Objective-C, with an iOS or macOS target | Rename the type |
-| E022 | A method, parameter, property, field, enum value or variant case named with a word the Swift bridge cannot declare (`where`, `func`, `init`, …; a variant case class `ModeDefault` becomes `default`), in a module that gets a Swift bridge | Rename it |
-
----
-
 ## Open Limitations Summary
 
 | # | Limitation | RN Nitro parity? | Priority |

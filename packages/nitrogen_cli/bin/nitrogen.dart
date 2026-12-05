@@ -71,10 +71,11 @@ Future<void> _runTui() async {
           route<CommandRoute>(
             path: '/init',
             parse: (_) => const CommandRoute(NitroCommand.init),
-            builder: (context, _) => NitrogenInitApp(
-              result: InitResult(),
-              onExit: () => context.unrouterAs<NitroRoute>().go(const RootRoute()),
-            ),
+            builder:
+                (context, _) => NitrogenInitApp(
+                  result: InitResult(),
+                  onExit: () => context.unrouterAs<NitroRoute>().go(const RootRoute()),
+                ),
           ),
 
           // DOCTOR

@@ -114,8 +114,7 @@ class NitroGeneratorBuilder implements Builder {
       if (module == null) continue;
       final imports = [
         for (final m in RegExp(r"""^import\s+['"]([^'"]+)['"]""", multiLine: true).allMatches(src))
-          if (Uri.parse(m.group(1)!) case final uri when uri.scheme == 'package' || !uri.hasScheme)
-            uri.scheme == 'package' ? AssetId.resolve(uri) : AssetId.resolve(uri, from: id),
+          if (Uri.parse(m.group(1)!) case final uri when uri.scheme == 'package' || !uri.hasScheme) uri.scheme == 'package' ? AssetId.resolve(uri) : AssetId.resolve(uri, from: id),
       ];
       if (!imports.contains(self)) continue;
       (RegExp(r'\bweb\s*:').hasMatch(module.group(1)!) ? web : nativeOnly).add(id.path);
@@ -132,4 +131,3 @@ class NitroGeneratorBuilder implements Builder {
     return true;
   }
 }
-

@@ -216,7 +216,10 @@ void main() {
 
       // The shape 0.8.7 and earlier left behind.
       podFile.writeAsStringSync(
-        podFile.readAsStringSync().replaceFirst('  s.pod_target_xcconfig', "  s.dependency 'nitro'\n  s.pod_target_xcconfig").replaceFirst(r'"${PODS_TARGET_SRCROOT}/../src/native"', r'"${PODS_ROOT}/../.symlinks/plugins/nitro/src/native"'),
+        podFile
+            .readAsStringSync()
+            .replaceFirst('  s.pod_target_xcconfig', "  s.dependency 'nitro'\n  s.pod_target_xcconfig")
+            .replaceFirst(r'"${PODS_TARGET_SRCROOT}/../src/native"', r'"${PODS_ROOT}/../.symlinks/plugins/nitro/src/native"'),
       );
       expect(podFile.readAsStringSync(), contains("s.dependency 'nitro'"));
       linkPodspec('my_plugin', ['my_plugin'], baseDir: root.path);
@@ -407,7 +410,10 @@ void main() {
 
       // The shape 0.8.7 and earlier left behind; macOS spelled the symlink path differently.
       podFile.writeAsStringSync(
-        podFile.readAsStringSync().replaceFirst('  s.pod_target_xcconfig', "  s.dependency 'nitro'\n  s.pod_target_xcconfig").replaceFirst(r'"${PODS_TARGET_SRCROOT}/../src/native"', r'"${PODS_ROOT}/../Flutter/ephemeral/.symlinks/plugins/nitro/src/native"'),
+        podFile
+            .readAsStringSync()
+            .replaceFirst('  s.pod_target_xcconfig', "  s.dependency 'nitro'\n  s.pod_target_xcconfig")
+            .replaceFirst(r'"${PODS_TARGET_SRCROOT}/../src/native"', r'"${PODS_ROOT}/../Flutter/ephemeral/.symlinks/plugins/nitro/src/native"'),
       );
       linkMacosPodspec('my_plugin', ['my_plugin'], baseDir: root.path);
       final pod = podFile.readAsStringSync();

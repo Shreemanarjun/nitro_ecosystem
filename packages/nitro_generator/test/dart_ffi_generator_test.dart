@@ -300,7 +300,8 @@ void main() {
           BridgeFunction(
             dartName: 'print',
             cSymbol: 'printer_print',
-            isAsync: true, asyncTimeout: 1000,
+            isAsync: true,
+            asyncTimeout: 1000,
             returnType: BridgeType(name: 'bool'),
             params: [
               BridgeParam(
@@ -666,7 +667,8 @@ void main() {
           BridgeFunction(
             dartName: 'getTags',
             cSymbol: 'foo_get_tags',
-            isAsync: true, asyncTimeout: 1000,
+            isAsync: true,
+            asyncTimeout: 1000,
             returnType: BridgeType(
               name: 'List<String>',
               isRecord: true,
@@ -695,7 +697,8 @@ void main() {
           BridgeFunction(
             dartName: 'getCounts',
             cSymbol: 'foo_get_counts',
-            isAsync: true, asyncTimeout: 1000,
+            isAsync: true,
+            asyncTimeout: 1000,
             returnType: BridgeType(
               name: 'List<int>',
               isRecord: true,
@@ -723,7 +726,8 @@ void main() {
           BridgeFunction(
             dartName: 'getScores',
             cSymbol: 'foo_get_scores',
-            isAsync: true, asyncTimeout: 1000,
+            isAsync: true,
+            asyncTimeout: 1000,
             returnType: BridgeType(
               name: 'List<double>',
               isRecord: true,
@@ -843,7 +847,8 @@ void main() {
           BridgeFunction(
             dartName: 'getMetadata',
             cSymbol: 'foo_get_metadata',
-            isAsync: true, asyncTimeout: 1000,
+            isAsync: true,
+            asyncTimeout: 1000,
             returnType: BridgeType(
               name: 'Map<String, dynamic>',
               isRecord: true,
@@ -1023,14 +1028,16 @@ void main() {
             BridgeFunction(
               dartName: 'getConfig',
               cSymbol: 'hybrid_get_config',
-              isAsync: true, asyncTimeout: 1000,
+              isAsync: true,
+              asyncTimeout: 1000,
               returnType: BridgeType(name: 'Config', isRecord: true, isFuture: true),
               params: [],
             ),
             BridgeFunction(
               dartName: 'processFrame',
               cSymbol: 'hybrid_process_frame',
-              isAsync: true, asyncTimeout: 1000,
+              isAsync: true,
+              asyncTimeout: 1000,
               returnType: BridgeType(name: 'Frame', isFuture: true),
               params: [],
             ),

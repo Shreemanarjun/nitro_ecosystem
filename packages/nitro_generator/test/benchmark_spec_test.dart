@@ -134,7 +134,8 @@ BridgeSpec _benchmarkSpec() => BridgeSpec(
     BridgeFunction(
       dartName: 'computeStats',
       cSymbol: 'benchmark_compute_stats',
-      isAsync: true, asyncTimeout: 1000,
+      isAsync: true,
+      asyncTimeout: 1000,
       returnType: BridgeType(name: 'BenchmarkStats', isRecord: true),
       params: [
         BridgeParam(
@@ -293,7 +294,8 @@ BridgeSpec _benchmarkCppSpec() => BridgeSpec(
     BridgeFunction(
       dartName: 'computeStats',
       cSymbol: 'benchmark_cpp_compute_stats',
-      isAsync: true, asyncTimeout: 1000,
+      isAsync: true,
+      asyncTimeout: 1000,
       returnType: BridgeType(name: 'BenchmarkStats', isRecord: true),
       params: [
         BridgeParam(

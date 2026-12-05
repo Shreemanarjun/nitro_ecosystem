@@ -14,17 +14,43 @@ import 'package:test/test.dart';
 
 /// (layout, CMake after `project()`, targets expected to hide libc++)
 const _layouts = <(String, String, List<String>)>[
-  ('two independent libraries', 'add_library(a SHARED s.c)\ntarget_link_libraries(a PRIVATE android log)\nadd_library(b SHARED s.c)\ntarget_link_libraries(b PRIVATE android log)', ['a', 'b']),
+  (
+    'two independent libraries',
+    'add_library(a SHARED s.c)\ntarget_link_libraries(a PRIVATE android log)\nadd_library(b SHARED s.c)\ntarget_link_libraries(b PRIVATE android log)',
+    ['a', 'b'],
+  ),
   ('a library that links nothing', 'add_library(a SHARED s.c)', ['a']),
   ('one library links another', 'add_library(a SHARED s.c)\nadd_library(b SHARED s.c)\ntarget_link_libraries(b PRIVATE a log)', []),
-  ('a static engine built here', 'add_library(eng STATIC s.c)\ntarget_link_libraries(eng PRIVATE m)\nadd_library(a SHARED s.c)\ntarget_link_libraries(a PRIVATE eng android log)', ['a']),
-  ('a static engine that pulls in a shared library', 'add_library(x SHARED s.c)\nadd_library(eng STATIC s.c)\ntarget_link_libraries(eng PUBLIC x)\nadd_library(a SHARED s.c)\ntarget_link_libraries(a PRIVATE eng)', []),
-  ('object and interface libraries', 'add_library(o OBJECT s.c)\nadd_library(i INTERFACE)\ntarget_link_libraries(i INTERFACE log)\nadd_library(a SHARED s.c)\ntarget_link_libraries(a PRIVATE o i)', ['a']),
+  (
+    'a static engine built here',
+    'add_library(eng STATIC s.c)\ntarget_link_libraries(eng PRIVATE m)\nadd_library(a SHARED s.c)\ntarget_link_libraries(a PRIVATE eng android log)',
+    ['a'],
+  ),
+  (
+    'a static engine that pulls in a shared library',
+    'add_library(x SHARED s.c)\nadd_library(eng STATIC s.c)\ntarget_link_libraries(eng PUBLIC x)\nadd_library(a SHARED s.c)\ntarget_link_libraries(a PRIVATE eng)',
+    [],
+  ),
+  (
+    'object and interface libraries',
+    'add_library(o OBJECT s.c)\nadd_library(i INTERFACE)\ntarget_link_libraries(i INTERFACE log)\nadd_library(a SHARED s.c)\ntarget_link_libraries(a PRIVATE o i)',
+    ['a'],
+  ),
   ('a library name this file does not know', 'add_library(a SHARED s.c)\ntarget_link_libraries(a PRIVATE engine)', []),
   ('prebuilt static archives by path', 'add_library(a SHARED s.c)\ntarget_link_libraries(a PRIVATE /opt/x/libcurl.a /opt/x/libssl.a z log)', ['a']),
   ('a path to a prebuilt .so', 'add_library(a SHARED s.c)\ntarget_link_libraries(a PRIVATE /opt/x/libengine.so)', []),
-  ('an imported shared library', 'add_library(imp SHARED IMPORTED)\nset_target_properties(imp PROPERTIES IMPORTED_LOCATION /opt/x/libimp.so)\nadd_library(a SHARED s.c)\ntarget_link_libraries(a PRIVATE imp)', []),
-  ('a generator expression', r'add_library(a SHARED s.c)' '\n' r'target_link_libraries(a PRIVATE $<$<CONFIG:Debug>:log>)', []),
+  (
+    'an imported shared library',
+    'add_library(imp SHARED IMPORTED)\nset_target_properties(imp PROPERTIES IMPORTED_LOCATION /opt/x/libimp.so)\nadd_library(a SHARED s.c)\ntarget_link_libraries(a PRIVATE imp)',
+    [],
+  ),
+  (
+    'a generator expression',
+    r'add_library(a SHARED s.c)'
+        '\n'
+        r'target_link_libraries(a PRIVATE $<$<CONFIG:Debug>:log>)',
+    [],
+  ),
   ('a raw linker flag', 'add_library(a SHARED s.c)\ntarget_link_libraries(a PRIVATE -Wl,--as-needed log)', []),
   ('an executable that links the library', 'add_library(a SHARED s.c)\nadd_executable(e s.c)\ntarget_link_libraries(e PRIVATE a)', []),
   ('a subdirectory library that links it', 'add_library(a SHARED s.c)\nadd_subdirectory(dependent)', []),

@@ -164,7 +164,10 @@ void main() {
       // Kotlin to the plugin and warn that the plugin applies KGP. (The
       // patterns are kgpRegexGroovy in Flutter's FlutterPluginUtils.kt.)
       final applyLine = RegExp(r'''^[ \t]*apply[ \t]+plugin[ \t]*:[ \t]*(['"])(?:kotlin-android|org\.jetbrains\.kotlin\.android)\1''', multiLine: true);
-      final pluginsBlockId = RegExp(r'''^[ \t]*plugins[ \t]*\{[^{}]*?(?<=[\n{])[ \t]*(?:id|alias)(?:[ \t]*\(\s*|[ \t]+)['"](?:kotlin-android|org\.jetbrains\.kotlin\.android)['"]''', multiLine: true);
+      final pluginsBlockId = RegExp(
+        r'''^[ \t]*plugins[ \t]*\{[^{}]*?(?<=[\n{])[ \t]*(?:id|alias)(?:[ \t]*\(\s*|[ \t]+)['"](?:kotlin-android|org\.jetbrains\.kotlin\.android)['"]''',
+        multiLine: true,
+      );
       expect(applyLine.hasMatch(gradle), isFalse);
       expect(pluginsBlockId.hasMatch(gradle), isFalse);
       // The same patterns do catch the shapes Flutter warns about.
@@ -195,7 +198,6 @@ void main() {
         expect('CameraRegistry.register('.allMatches(plugin), hasLength(1));
       }
     });
-
 
     test('link templates use centralized CMake, Swift, and podspec versions', () {
       final linkCmake = cmake.generateCMakeContent('camera', ['camera'], '/nitro/native');

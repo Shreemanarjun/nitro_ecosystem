@@ -546,7 +546,12 @@ class TestPlugin {
     });
 
     test('the last load in the init block can go and the block stays valid', () {
-      final f = plugin(eagerAll.replaceFirst('System.loadLibrary("fast_cpp")\n            System.loadLibrary("extra") }', 'System.loadLibrary("extra")\n            System.loadLibrary("fast_cpp") }'));
+      final f = plugin(
+        eagerAll.replaceFirst(
+          'System.loadLibrary("fast_cpp")\n            System.loadLibrary("extra") }',
+          'System.loadLibrary("extra")\n            System.loadLibrary("fast_cpp") }',
+        ),
+      );
       linkAndroidLoads(modules, {'fast_cpp'}, tmp.path);
       expect(f.readAsStringSync(), contains('System.loadLibrary("extra")\n            }'));
     });
@@ -557,7 +562,10 @@ class TestPlugin {
         ('android/src/main/cpp/onload.cc', 'jint JNI_OnLoad(JavaVM* vm, void*) { return JNI_VERSION_1_6; }'),
         ('src/natives.cpp', 'env->RegisterNatives(cls, methods, 1);'),
       ]) {
-        final src = File(p.join(tmp.path, file))..createSync(recursive: true)..writeAsStringSync(jni);
+        final src =
+            File(p.join(tmp.path, file))
+              ..createSync(recursive: true)
+              ..writeAsStringSync(jni);
         final f = plugin(eagerAll);
         expect(androidEagerLibs(modules, {'fast_cpp'}, baseDir: tmp.path), ['core', 'fast_cpp', 'extra'], reason: file);
         linkAndroidLoads(modules, {'fast_cpp'}, tmp.path);
@@ -568,7 +576,13 @@ class TestPlugin {
     });
 
     test('JNI code in vendored examples, tests or build outputs does not count', () {
-      for (final file in ['src/third_party/whisper/examples/android/jni/jni.c', 'src/vendor/example/jni.cpp', 'src/tests/jni_test.cpp', 'android/.cxx/x/jni.c', 'android/build/gen/jni.c']) {
+      for (final file in [
+        'src/third_party/whisper/examples/android/jni/jni.c',
+        'src/vendor/example/jni.cpp',
+        'src/tests/jni_test.cpp',
+        'android/.cxx/x/jni.c',
+        'android/build/gen/jni.c',
+      ]) {
         File(p.join(tmp.path, file))
           ..createSync(recursive: true)
           ..writeAsStringSync('JNIEXPORT void JNICALL Java_x_y(JNIEnv*, jclass) {}');
@@ -670,7 +684,10 @@ private object ActivityWatcher : Application.ActivityLifecycleCallbacks {
           expect('${m}JniBridge.onActivityDetached()'.allMatches(out), hasLength(1), reason: '$m run $run');
           expect('${m}JniBridge.registerFactory('.allMatches(out), hasLength(1), reason: '$m run $run');
         }
-        expect(out, contains('        CoreJniBridge.onActivityAttached(activity)\n        ExtraJniBridge.onActivityAttached(activity)\n        MoreJniBridge.onActivityAttached(activity)\n'));
+        expect(
+          out,
+          contains('        CoreJniBridge.onActivityAttached(activity)\n        ExtraJniBridge.onActivityAttached(activity)\n        MoreJniBridge.onActivityAttached(activity)\n'),
+        );
       }
     });
 
@@ -715,7 +732,12 @@ class TestPlugin : FlutterPlugin, ActivityAware {
       linkKotlinPlugin('test', mods.take(2).toList(), baseDir: tmp.path);
       final out = f.readAsStringSync();
       expect('ExtraJniBridge.onActivityAttached(binding.activity)'.allMatches(out), hasLength(2));
-      expect(out, contains('    override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) {\n        CoreJniBridge.onActivityAttached(binding.activity)\n        ExtraJniBridge.onActivityAttached(binding.activity)\n    }'));
+      expect(
+        out,
+        contains(
+          '    override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) {\n        CoreJniBridge.onActivityAttached(binding.activity)\n        ExtraJniBridge.onActivityAttached(binding.activity)\n    }',
+        ),
+      );
     });
 
     test('a module whose name is a suffix of another still gets forwarded', () {
@@ -730,7 +752,10 @@ class TestPlugin : FlutterPlugin {
     }
 }
 ''');
-      linkKotlinPlugin('test', [{'module': 'WebgpuPresent', 'lib': 'webgpu_present'}, {'module': 'Present', 'lib': 'present'}], baseDir: tmp.path);
+      linkKotlinPlugin('test', [
+        {'module': 'WebgpuPresent', 'lib': 'webgpu_present'},
+        {'module': 'Present', 'lib': 'present'},
+      ], baseDir: tmp.path);
       final out = f.readAsStringSync();
       expect(RegExp(r'(?<![A-Za-z])PresentJniBridge\.onActivityAttached\(activity\)').allMatches(out), hasLength(1));
       expect('WebgpuPresentJniBridge.onActivityAttached(activity)'.allMatches(out), hasLength(1));
@@ -762,8 +787,16 @@ class TestPlugin : FlutterPlugin {
     test('a type declared in two specs is reported with both files', () {
       final lib = _libDir(tmp);
       _writeSpec(lib, 'a.native.dart', '@HybridStruct()\nclass Point { final int x; }\n@NitroModule(ios: NativeImpl.swift)\nabstract class A extends HybridObject {}\n');
-      _writeSpec(lib, 'b.native.dart', '@HybridStruct(packed: true)\nfinal class Point { final int x; }\n@HybridEnum()\nenum Mode { a }\n@NitroModule(android: NativeImpl.kotlin)\nabstract class B extends HybridObject {}\n');
-      _writeSpec(lib, 'c.native.dart', '@NitroVariant()\nsealed class Mode {}\n// @HybridRecord() class Point — a comment is no declaration\n@NitroModule(ios: NativeImpl.cpp)\nabstract class C extends HybridObject {}\n');
+      _writeSpec(
+        lib,
+        'b.native.dart',
+        '@HybridStruct(packed: true)\nfinal class Point { final int x; }\n@HybridEnum()\nenum Mode { a }\n@NitroModule(android: NativeImpl.kotlin)\nabstract class B extends HybridObject {}\n',
+      );
+      _writeSpec(
+        lib,
+        'c.native.dart',
+        '@NitroVariant()\nsealed class Mode {}\n// @HybridRecord() class Point — a comment is no declaration\n@NitroModule(ios: NativeImpl.cpp)\nabstract class C extends HybridObject {}\n',
+      );
       final dups = duplicateSpecTypes(Directory(p.join(tmp.path, 'lib')));
       expect(dups.keys.toSet(), {'Point', 'Mode'});
       expect(describeDuplicateSpecTypes(dups, tmp.path), [
@@ -774,8 +807,16 @@ class TestPlugin : FlutterPlugin {
 
     test('annotations with complex arguments still name the type; comments do not count', () {
       final lib = _libDir(tmp);
-      _writeSpec(lib, 'a.native.dart', "@HybridStruct()\n@Deprecated('use (Point2) instead')\n@Meta(f(g(1)))\nclass Point { final int x; }\n@NitroModule(ios: NativeImpl.swift)\nabstract class A extends HybridObject {}\n");
-      _writeSpec(lib, 'b.native.dart', "/*\n@HybridStruct()\nclass Point { final int x; }\n*/\n/// @HybridEnum() enum Mode { a }\n@HybridStruct()\nclass Point { final int x; }\n@NitroModule(android: NativeImpl.kotlin)\nabstract class B extends HybridObject {}\n");
+      _writeSpec(
+        lib,
+        'a.native.dart',
+        "@HybridStruct()\n@Deprecated('use (Point2) instead')\n@Meta(f(g(1)))\nclass Point { final int x; }\n@NitroModule(ios: NativeImpl.swift)\nabstract class A extends HybridObject {}\n",
+      );
+      _writeSpec(
+        lib,
+        'b.native.dart',
+        "/*\n@HybridStruct()\nclass Point { final int x; }\n*/\n/// @HybridEnum() enum Mode { a }\n@HybridStruct()\nclass Point { final int x; }\n@NitroModule(android: NativeImpl.kotlin)\nabstract class B extends HybridObject {}\n",
+      );
       _writeSpec(lib, 'c.native.dart', "/* @HybridEnum()\nenum Mode { a } */\n@NitroModule(ios: NativeImpl.cpp)\nabstract class C extends HybridObject {}\n");
       final dups = duplicateSpecTypes(Directory(p.join(tmp.path, 'lib')));
       expect(dups.keys, ['Point']);
@@ -1167,15 +1208,16 @@ end
         moduleInfos: [const ModuleInfo(lib: 'my_cpp_mod', module: 'MyCppMod', isCpp: true)],
       );
 
-      final content = File(
-        p.join(
-          tmp.path,
-          'ios',
-          'Sources',
-          'MyCppModCpp',
-          'my_cpp_mod.bridge.g.mm',
-        ),
-      ).readAsStringSync();
+      final content =
+          File(
+            p.join(
+              tmp.path,
+              'ios',
+              'Sources',
+              'MyCppModCpp',
+              'my_cpp_mod.bridge.g.mm',
+            ),
+          ).readAsStringSync();
       expect(content, contains('my_cpp_mod.bridge.g.cpp'));
     });
 
@@ -1351,9 +1393,10 @@ end
         moduleInfos: [const ModuleInfo(lib: 'my_cpp_mod', module: 'MyCppMod', isCpp: true)],
       );
 
-      final content = File(
-        p.join(tmp.path, 'ios', 'Sources', 'MyCppModCpp', 'my_cpp_mod.bridge.g.mm'),
-      ).readAsStringSync();
+      final content =
+          File(
+            p.join(tmp.path, 'ios', 'Sources', 'MyCppModCpp', 'my_cpp_mod.bridge.g.mm'),
+          ).readAsStringSync();
       // Must use a relative path (starts with ../) not an absolute path.
       expect(
         content,
@@ -1468,9 +1511,10 @@ end
         ],
       );
 
-      final content = File(
-        p.join(tmp.path, 'ios', 'Sources', 'NitroUiCpp', 'nitro_ui.bridge.g.mm'),
-      ).readAsStringSync();
+      final content =
+          File(
+            p.join(tmp.path, 'ios', 'Sources', 'NitroUiCpp', 'nitro_ui.bridge.g.mm'),
+          ).readAsStringSync();
       expect(content, contains('nitro_ui.bridge.g.cpp'), reason: 'must reference the correct bridge file');
       expect(content, contains('../'), reason: 'path must be relative, not absolute');
       expect(content, isNot(contains(tmp.path)), reason: 'must not embed absolute filesystem path');
@@ -1529,10 +1573,11 @@ end
     test('inserts the guard once into an existing src/CMakeLists.txt and is idempotent', () {
       scaffoldPodspec('my_plugin');
       final srcDir = Directory(p.join(tmp.path, 'src'))..createSync(recursive: true);
-      final cmake = File(p.join(srcDir.path, 'CMakeLists.txt'))
-        ..writeAsStringSync('cmake_minimum_required(VERSION 3.10)\n'
-            'project(my_plugin_library VERSION 0.0.1 LANGUAGES C CXX)\n'
-            'add_library(my_plugin SHARED "my_plugin.cpp")\n');
+      final cmake = File(p.join(srcDir.path, 'CMakeLists.txt'))..writeAsStringSync(
+        'cmake_minimum_required(VERSION 3.10)\n'
+        'project(my_plugin_library VERSION 0.0.1 LANGUAGES C CXX)\n'
+        'add_library(my_plugin SHARED "my_plugin.cpp")\n',
+      );
       linkCMake('my_plugin', ['my_plugin'], p.join(tmp.path, 'nitro_native'), baseDir: tmp.path);
       final once = cmake.readAsStringSync();
       expect(once, contains(r'string(TOUPPER "${CMAKE_BUILD_TYPE}" _NITRO_CFG)'));
@@ -1541,9 +1586,7 @@ end
       expect(once.indexOf('_NITRO_CFG'), greaterThan(once.indexOf('project(')));
       expect(once.indexOf('string(TOUPPER'), lessThan(once.indexOf('add_library')));
       linkCMake('my_plugin', ['my_plugin'], p.join(tmp.path, 'nitro_native'), baseDir: tmp.path);
-      expect('_NITRO_CFG'.allMatches(cmake.readAsStringSync()).length,
-          equals('_NITRO_CFG'.allMatches(once).length),
-          reason: 'second link must not duplicate the guard');
+      expect('_NITRO_CFG'.allMatches(cmake.readAsStringSync()).length, equals('_NITRO_CFG'.allMatches(once).length), reason: 'second link must not duplicate the guard');
     });
   });
 
@@ -1576,7 +1619,9 @@ end
 
     test('a missing src/CMakeLists.txt is generated without the include for a plugin that publishes its library', () {
       cmake.deleteSync();
-      File(p.join((Directory(p.join(tmp.path, 'android'))..createSync()).path, 'build.gradle.kts')).writeAsStringSync('android {\n  buildFeatures { prefabPublishing = true }\n}\n');
+      File(
+        p.join((Directory(p.join(tmp.path, 'android'))..createSync()).path, 'build.gradle.kts'),
+      ).writeAsStringSync('android {\n  buildFeatures { prefabPublishing = true }\n}\n');
       link();
       expect(cmake.readAsStringSync(), allOf(contains('add_library(my_plugin SHARED'), isNot(contains('nitro_libcxx.cmake'))));
 
@@ -2375,8 +2420,7 @@ set(my_plugin_bundled_libraries
 
     // Shape 2: multi-spec — shared src/ for module libs, PLUS its own
     // registrant target (mirrors benchmark/linux/CMakeLists.txt exactly).
-    String multiSpecCmake({bool withStaleIncludeBlock = false}) =>
-        '''cmake_minimum_required(VERSION 3.10)
+    String multiSpecCmake({bool withStaleIncludeBlock = false}) => '''cmake_minimum_required(VERSION 3.10)
 set(PROJECT_NAME "my_plugin")
 project(\${PROJECT_NAME} LANGUAGES C CXX)
 
@@ -2408,9 +2452,10 @@ set(my_plugin_bundled_libraries
     }
 
     for (final platform in ['linux', 'windows']) {
-      void link() => platform == 'linux'
-          ? linkLinux('my_plugin', ['my_plugin'], '/nitro/native', baseDir: tmp.path)
-          : linkWindows('my_plugin', ['my_plugin'], '/nitro/native', baseDir: tmp.path);
+      void link() =>
+          platform == 'linux'
+              ? linkLinux('my_plugin', ['my_plugin'], '/nitro/native', baseDir: tmp.path)
+              : linkWindows('my_plugin', ['my_plugin'], '/nitro/native', baseDir: tmp.path);
 
       group('($platform)', () {
         test('shape 1 (pure shared-src, no own target): never adds target_include_directories(\${PLUGIN_NAME})', () {
@@ -3404,7 +3449,11 @@ class TestPlugin {
         baseDir: tmp.path,
       );
       final content = plugin.readAsStringSync();
-      expect(content, contains('WebgpuPresentJniBridge.register(WebgpuPresentImpl(binding.applicationContext))'), reason: 'sibling module line must survive INTACT (no mid-line corruption)');
+      expect(
+        content,
+        contains('WebgpuPresentJniBridge.register(WebgpuPresentImpl(binding.applicationContext))'),
+        reason: 'sibling module line must survive INTACT (no mid-line corruption)',
+      );
       expect(content, contains('import nitro.webgpu_present_module.WebgpuPresentJniBridge'), reason: 'sibling module import must survive');
       expect(content, isNot(contains('PresentJniBridge.register(PresentImpl())')));
       expect(content, isNot(contains('import nitro.present_module.PresentJniBridge\n')), reason: 'Present import is genuinely orphaned after its register line is removed');
@@ -3429,7 +3478,11 @@ class TestPlugin {
         baseDir: tmp.path,
       );
       final content = plugin.readAsStringSync();
-      expect(content, isNot(contains('import nitro.present_module.PresentJniBridge')), reason: 'orphaned — the only remaining JniBridge mention belongs to the longer-named sibling');
+      expect(
+        content,
+        isNot(contains('import nitro.present_module.PresentJniBridge')),
+        reason: 'orphaned — the only remaining JniBridge mention belongs to the longer-named sibling',
+      );
       expect(content, contains('WebgpuPresentJniBridge.onActivityAttached(activity)'));
     });
 
@@ -3747,7 +3800,11 @@ android {
 ''');
       linkAndroid('math', ['math'], baseDir: tmp.path);
       final content = gradle.readAsStringSync();
-      expect(content, contains('    defaultConfig {\n        consumerProguardFiles "consumer-rules.pro"\n        minSdk = 24\n    }\n}'), reason: 'one statement per line, block closed on its own line (#68)');
+      expect(
+        content,
+        contains('    defaultConfig {\n        consumerProguardFiles "consumer-rules.pro"\n        minSdk = 24\n    }\n}'),
+        reason: 'one statement per line, block closed on its own line (#68)',
+      );
     });
 
     test('expands an empty single-line defaultConfig and keeps a multi-line one tidy', () {
@@ -4869,14 +4926,14 @@ end
       final f = writeRunner(
         'windows',
         'set(NITRO_NATIVE "/Users/someone/nitro_ecosystem/packages/nitro/src/native")\n'
-        '\n'
-        '$runnerBody'
-        '\n'
-        'target_include_directories(\${PLUGIN_NAME} PRIVATE\n'
-        '  "\${NITRO_NATIVE}"\n'
-        '  "\${CMAKE_CURRENT_SOURCE_DIR}/../lib/src/generated/cpp"\n'
-        '  "\${CMAKE_CURRENT_SOURCE_DIR}/../src"\n'
-        ')\n',
+            '\n'
+            '$runnerBody'
+            '\n'
+            'target_include_directories(\${PLUGIN_NAME} PRIVATE\n'
+            '  "\${NITRO_NATIVE}"\n'
+            '  "\${CMAKE_CURRENT_SOURCE_DIR}/../lib/src/generated/cpp"\n'
+            '  "\${CMAKE_CURRENT_SOURCE_DIR}/../src"\n'
+            ')\n',
       );
       linkWindows('printing_example', ['printing_example'], '/nitro/native', baseDir: tmp.path, moduleInfos: [module]);
       final out = f.readAsStringSync();
@@ -4897,11 +4954,11 @@ end
       final f = writeRunner(
         'windows',
         'cmake_minimum_required(VERSION 3.14)\n'
-        'project(printing_example LANGUAGES CXX)\n'
-        'set(PLUGIN_NAME "printing_example")\n'
-        'add_library(\${PLUGIN_NAME} SHARED\n'
-        '  "stub.cpp"\n'
-        ')\n',
+            'project(printing_example LANGUAGES CXX)\n'
+            'set(PLUGIN_NAME "printing_example")\n'
+            'add_library(\${PLUGIN_NAME} SHARED\n'
+            '  "stub.cpp"\n'
+            ')\n',
       );
       linkWindows('printing_example', ['printing_example'], '/nitro/native', baseDir: tmp.path, moduleInfos: [module]);
       final out = f.readAsStringSync();
@@ -4911,17 +4968,16 @@ end
 
     test('linkCMake repairs an absolute NITRO_NATIVE in an existing src/CMakeLists.txt', () {
       Directory(p.join(tmp.path, 'src')).createSync(recursive: true);
-      final f = File(p.join(tmp.path, 'src', 'CMakeLists.txt'))
-        ..writeAsStringSync(
-          'set(NITRO_NATIVE "/Users/someone/nitro_ecosystem/packages/nitro/src/native")\n'
-          'project(printing_example_library VERSION 0.0.1 LANGUAGES C CXX)\n'
-          'add_library(printing_example SHARED\n'
-          '  "dart_api_dl.c"\n'
-          ')\n'
-          'target_include_directories(printing_example PRIVATE\n'
-          '  "\${NITRO_NATIVE}"\n'
-          ')\n',
-        );
+      final f = File(p.join(tmp.path, 'src', 'CMakeLists.txt'))..writeAsStringSync(
+        'set(NITRO_NATIVE "/Users/someone/nitro_ecosystem/packages/nitro/src/native")\n'
+        'project(printing_example_library VERSION 0.0.1 LANGUAGES C CXX)\n'
+        'add_library(printing_example SHARED\n'
+        '  "dart_api_dl.c"\n'
+        ')\n'
+        'target_include_directories(printing_example PRIVATE\n'
+        '  "\${NITRO_NATIVE}"\n'
+        ')\n',
+      );
       linkCMake('printing_example', ['printing_example'], '/abs/nitro/native', baseDir: tmp.path, moduleInfos: [module]);
       final out = f.readAsStringSync();
       expect(out, isNot(contains('/Users/someone/')));
@@ -4973,9 +5029,10 @@ abstract class Printing extends HybridObject {}
       // real impl stranded in src/ while NITRO_IMPL_SRC pointed at the stub.
       writeSharedImpl();
       writeSpec(explicitMarkers: true);
-      final winStub = File(p.join(tmp.path, 'windows', 'src', 'HybridPrinting.cpp'))
-        ..createSync(recursive: true)
-        ..writeAsStringSync(todoStub);
+      final winStub =
+          File(p.join(tmp.path, 'windows', 'src', 'HybridPrinting.cpp'))
+            ..createSync(recursive: true)
+            ..writeAsStringSync(todoStub);
       linkWindowsCppImplStubs([separated()], baseDir: tmp.path);
       final out = winStub.readAsStringSync();
       expect(out, contains('addPrinter'));
@@ -4988,9 +5045,10 @@ abstract class Printing extends HybridObject {}
       writeSharedImpl();
       writeSpec(explicitMarkers: true);
       const userCode = '// my own windows impl\nint x() { return 1; }\n';
-      final winStub = File(p.join(tmp.path, 'windows', 'src', 'HybridPrinting.cpp'))
-        ..createSync(recursive: true)
-        ..writeAsStringSync(userCode);
+      final winStub =
+          File(p.join(tmp.path, 'windows', 'src', 'HybridPrinting.cpp'))
+            ..createSync(recursive: true)
+            ..writeAsStringSync(userCode);
       linkWindowsCppImplStubs([separated()], baseDir: tmp.path);
       expect(winStub.readAsStringSync(), userCode);
     });
@@ -4998,9 +5056,10 @@ abstract class Printing extends HybridObject {}
     test('without the explicit markers an untouched stub stays a stub', () {
       writeSharedImpl();
       writeSpec(explicitMarkers: false);
-      final linuxStub = File(p.join(tmp.path, 'linux', 'src', 'HybridPrinting.cpp'))
-        ..createSync(recursive: true)
-        ..writeAsStringSync(todoStub);
+      final linuxStub =
+          File(p.join(tmp.path, 'linux', 'src', 'HybridPrinting.cpp'))
+            ..createSync(recursive: true)
+            ..writeAsStringSync(todoStub);
       linkLinuxCppImplStubs([separated(windows: false, linux: false)], baseDir: tmp.path);
       expect(linuxStub.readAsStringSync(), todoStub);
     });
@@ -5008,19 +5067,18 @@ abstract class Printing extends HybridObject {}
     test('linkCMake retrofits the NITRO_IMPL_SRC guard onto an if(NOT ANDROID)-wrapped target_sources', () {
       writeSharedImpl();
       // Also mark separation active via an explicit request.
-      final cmake = File(p.join(tmp.path, 'src', 'CMakeLists.txt'))
-        ..writeAsStringSync(
-          'project(printing_library VERSION 0.0.1 LANGUAGES C CXX)\n'
-          'add_library(printing SHARED\n'
-          '  "dart_api_dl.c"\n'
-          ')\n'
-          'if(NOT ANDROID)\n'
-          '  target_sources(printing PRIVATE "HybridPrinting.cpp")\n'
-          'endif()\n'
-          'target_include_directories(printing PRIVATE\n'
-          '  "\${NITRO_NATIVE}"\n'
-          ')\n',
-        );
+      final cmake = File(p.join(tmp.path, 'src', 'CMakeLists.txt'))..writeAsStringSync(
+        'project(printing_library VERSION 0.0.1 LANGUAGES C CXX)\n'
+        'add_library(printing SHARED\n'
+        '  "dart_api_dl.c"\n'
+        ')\n'
+        'if(NOT ANDROID)\n'
+        '  target_sources(printing PRIVATE "HybridPrinting.cpp")\n'
+        'endif()\n'
+        'target_include_directories(printing PRIVATE\n'
+        '  "\${NITRO_NATIVE}"\n'
+        ')\n',
+      );
       linkCMake('printing', ['printing'], '/nitro/native', baseDir: tmp.path, moduleInfos: [separated()]);
       final out = cmake.readAsStringSync();
       expect(out, contains('if(DEFINED NITRO_IMPL_SRC_printing)'));
@@ -5032,17 +5090,16 @@ abstract class Printing extends HybridObject {}
 
     test('linkCMake retrofits a bare target_sources line too', () {
       writeSharedImpl();
-      final cmake = File(p.join(tmp.path, 'src', 'CMakeLists.txt'))
-        ..writeAsStringSync(
-          'project(printing_library VERSION 0.0.1 LANGUAGES C CXX)\n'
-          'add_library(printing SHARED\n'
-          '  "dart_api_dl.c"\n'
-          ')\n'
-          'target_sources(printing PRIVATE "HybridPrinting.cpp")\n'
-          'target_include_directories(printing PRIVATE\n'
-          '  "\${NITRO_NATIVE}"\n'
-          ')\n',
-        );
+      final cmake = File(p.join(tmp.path, 'src', 'CMakeLists.txt'))..writeAsStringSync(
+        'project(printing_library VERSION 0.0.1 LANGUAGES C CXX)\n'
+        'add_library(printing SHARED\n'
+        '  "dart_api_dl.c"\n'
+        ')\n'
+        'target_sources(printing PRIVATE "HybridPrinting.cpp")\n'
+        'target_include_directories(printing PRIVATE\n'
+        '  "\${NITRO_NATIVE}"\n'
+        ')\n',
+      );
       linkCMake('printing', ['printing'], '/nitro/native', baseDir: tmp.path, moduleInfos: [separated()]);
       expect(cmake.readAsStringSync(), contains('if(DEFINED NITRO_IMPL_SRC_printing)'));
     });
@@ -5158,5 +5215,4 @@ abstract class Printing extends HybridObject {}
       expect(analyzer.requiresCpp, isFalse);
     });
   });
-
 }

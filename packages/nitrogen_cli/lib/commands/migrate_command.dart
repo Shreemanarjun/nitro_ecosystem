@@ -534,81 +534,83 @@ class _MigrateViewState extends State<MigrateView> {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 1),
-                child: _errorMessage != null && _finished
-                    ? Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
-                              decoration: BoxDecoration(border: BoxBorder.all(color: Colors.red)),
-                              child: const Text(
-                                ' ✘  ERROR ',
-                                style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+                child:
+                    _errorMessage != null && _finished
+                        ? Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
+                                decoration: BoxDecoration(border: BoxBorder.all(color: Colors.red)),
+                                child: const Text(
+                                  ' ✘  ERROR ',
+                                  style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+                                ),
                               ),
+                              const SizedBox(height: 1),
+                              Text(_errorMessage!),
+                            ],
+                          ),
+                        )
+                        : Container(
+                          decoration: BoxDecoration(border: BoxBorder.all(color: Colors.brightBlack)),
+                          child: Padding(
+                            padding: const EdgeInsets.all(1),
+                            child: ListView(
+                              children: _steps.map(MigrationStepRow.new).toList(),
                             ),
-                            const SizedBox(height: 1),
-                            Text(_errorMessage!),
-                          ],
-                        ),
-                      )
-                    : Container(
-                        decoration: BoxDecoration(border: BoxBorder.all(color: Colors.brightBlack)),
-                        child: Padding(
-                          padding: const EdgeInsets.all(1),
-                          child: ListView(
-                            children: _steps.map(MigrationStepRow.new).toList(),
                           ),
                         ),
-                      ),
               ),
             ),
             if (_finished)
               Padding(
                 padding: const EdgeInsets.all(1),
-                child: _failed
-                    ? Text(
-                        '✘ Migration failed: ${_errorMessage ?? ""}',
-                        style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
-                      )
-                    : Column(
-                        children: [
-                          const Text(
-                            '✨ Migration complete!',
-                            style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold),
-                          ),
-                          if (component.result.migratedPlatforms.isNotEmpty)
-                            Text(
-                              'Migrated: ${component.result.migratedPlatforms.join(", ")}',
-                              style: const TextStyle(color: Colors.gray),
+                child:
+                    _failed
+                        ? Text(
+                          '✘ Migration failed: ${_errorMessage ?? ""}',
+                          style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+                        )
+                        : Column(
+                          children: [
+                            const Text(
+                              '✨ Migration complete!',
+                              style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold),
                             ),
-                          const SizedBox(height: 1),
-                          const Text(
-                            'Run: nitrogen link  to sync generated files',
-                            style: TextStyle(color: Colors.gray),
-                          ),
-                          const SizedBox(height: 1),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              if (component.onExit != null) ...[
-                                HoverButton(
-                                  label: '‹ Back',
-                                  onTap: component.onExit!,
-                                  color: Colors.cyan,
-                                ),
-                                const Text('  •  ', style: TextStyle(color: Colors.brightBlack)),
-                              ],
-                              CopyButton(getData: _stepsAsText),
-                              const Text('  •  ', style: TextStyle(color: Colors.brightBlack)),
+                            if (component.result.migratedPlatforms.isNotEmpty)
                               Text(
-                                'c copy   ${component.onExit != null ? 'ESC back' : 'ESC exit'}',
-                                style: const TextStyle(color: Colors.gray, fontWeight: FontWeight.dim),
+                                'Migrated: ${component.result.migratedPlatforms.join(", ")}',
+                                style: const TextStyle(color: Colors.gray),
                               ),
-                            ],
-                          ),
-                        ],
-                      ),
+                            const SizedBox(height: 1),
+                            const Text(
+                              'Run: nitrogen link  to sync generated files',
+                              style: TextStyle(color: Colors.gray),
+                            ),
+                            const SizedBox(height: 1),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                if (component.onExit != null) ...[
+                                  HoverButton(
+                                    label: '‹ Back',
+                                    onTap: component.onExit!,
+                                    color: Colors.cyan,
+                                  ),
+                                  const Text('  •  ', style: TextStyle(color: Colors.brightBlack)),
+                                ],
+                                CopyButton(getData: _stepsAsText),
+                                const Text('  •  ', style: TextStyle(color: Colors.brightBlack)),
+                                Text(
+                                  'c copy   ${component.onExit != null ? 'ESC back' : 'ESC exit'}',
+                                  style: const TextStyle(color: Colors.gray, fontWeight: FontWeight.dim),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
               ),
           ],
         ],

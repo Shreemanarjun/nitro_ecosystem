@@ -109,9 +109,7 @@ bool _cmakeCompilesSubclassOf(String cmake, String root, String base) {
     for (final m in RegExp(r'([\w./-]+\.cpp)\b').allMatches(cmake)) p.join(root, 'src', p.basename(m.group(1)!)),
     for (final platform in ['linux', 'windows'])
       if (File(p.join(root, platform, 'CMakeLists.txt')) case final f when f.existsSync())
-        for (final m in RegExp(r'NITRO_IMPL_SRC_\w+\s+"\$\{CMAKE_CURRENT_SOURCE_DIR\}/([^"]+)"').allMatches(f.readAsStringSync()))
-          p.join(root, platform, m.group(1)!),
+        for (final m in RegExp(r'NITRO_IMPL_SRC_\w+\s+"\$\{CMAKE_CURRENT_SOURCE_DIR\}/([^"]+)"').allMatches(f.readAsStringSync())) p.join(root, platform, m.group(1)!),
   ];
   return candidates.any((path) => File(path).existsSync() && derives.hasMatch(File(path).readAsStringSync()));
 }
-

@@ -6,13 +6,13 @@ import 'package:test/test.dart';
 import 'spec_from_source.dart';
 
 String gen(String body) => DartFfiGenerator.generate(
-      SpecFromSource.parse('''
+  SpecFromSource.parse('''
 import 'package:nitro_annotations/nitro_annotations.dart';
 import 'dart:typed_data';
 part 'n.g.dart';
 $body
-''', sourceUri: 'package:n/src/n.native.dart')
-        ..assetPackage = 'n');
+''', sourceUri: 'package:n/src/n.native.dart')..assetPackage = 'n',
+);
 
 const _mod = '''
 @NitroModule(ios: NativeImpl.cpp, android: NativeImpl.cpp)
@@ -32,8 +32,7 @@ import 'package:nitro_annotations/nitro_annotations.dart';
 import 'dart:typed_data';
 part 'n.g.dart';
 $_mod
-''', sourceUri: 'package:n/src/n.native.dart')
-        ..assetPackage = 'n';
+''', sourceUri: 'package:n/src/n.native.dart')..assetPackage = 'n';
       expect(SpecValidator.validate(spec).where((i) => i.severity == ValidationSeverity.error), isEmpty);
     });
 

@@ -443,82 +443,84 @@ class _InitViewState extends State<InitView> {
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 1),
-                child: _errorMessage != null && _finished
-                    ? Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
-                              decoration: BoxDecoration(border: BoxBorder.all(color: Colors.red)),
-                              child: const Text(
-                                ' ✘  ERROR ',
-                                style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+                child:
+                    _errorMessage != null && _finished
+                        ? Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
+                                decoration: BoxDecoration(border: BoxBorder.all(color: Colors.red)),
+                                child: const Text(
+                                  ' ✘  ERROR ',
+                                  style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+                                ),
                               ),
+                              const SizedBox(height: 1),
+                              Text(_errorMessage!, style: const TextStyle(color: Colors.white)),
+                              const SizedBox(height: 1),
+                              const Text(
+                                'Hint: Verify your Flutter/Dart installation and directory permissions.',
+                                style: TextStyle(color: Colors.gray, fontWeight: FontWeight.dim),
+                              ),
+                            ],
+                          ),
+                        )
+                        : Container(
+                          decoration: BoxDecoration(border: BoxBorder.all(color: Colors.brightBlack)),
+                          child: Padding(
+                            padding: const EdgeInsets.all(1),
+                            child: ListView(
+                              children: _steps.map(InitStepRow.new).toList(),
                             ),
-                            const SizedBox(height: 1),
-                            Text(_errorMessage!, style: const TextStyle(color: Colors.white)),
-                            const SizedBox(height: 1),
-                            const Text(
-                              'Hint: Verify your Flutter/Dart installation and directory permissions.',
-                              style: TextStyle(color: Colors.gray, fontWeight: FontWeight.dim),
-                            ),
-                          ],
-                        ),
-                      )
-                    : Container(
-                        decoration: BoxDecoration(border: BoxBorder.all(color: Colors.brightBlack)),
-                        child: Padding(
-                          padding: const EdgeInsets.all(1),
-                          child: ListView(
-                            children: _steps.map(InitStepRow.new).toList(),
                           ),
                         ),
-                      ),
               ),
             ),
             if (_finished)
               Padding(
                 padding: const EdgeInsets.all(1),
-                child: _failed
-                    ? Text(
-                        '✘ Scaffolding failed: ${_errorMessage ?? ""}',
-                        style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
-                      )
-                    : Column(
-                        children: [
-                          const Text(
-                            '✨ Done! Next steps:',
-                            style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold),
-                          ),
-                          Text(
-                            '  1. Edit lib/src/${component.pluginName}.native.dart\n'
-                            '  2. Run: nitrogen generate\n'
-                            '  3. Run: nitrogen link\n'
-                            '  4. Implement Hybrid${_toClassName(component.pluginName)}Spec in Kotlin & Swift',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(color: Colors.gray),
-                          ),
-                          const SizedBox(height: 1),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              if (component.onExit != null) ...[
-                                HoverButton(
-                                  label: '‹ Back',
-                                  onTap: component.onExit!,
-                                  color: Colors.cyan,
+                child:
+                    _failed
+                        ? Text(
+                          '✘ Scaffolding failed: ${_errorMessage ?? ""}',
+                          style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+                        )
+                        : Column(
+                          children: [
+                            const Text(
+                              '✨ Done! Next steps:',
+                              style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold),
+                            ),
+                            Text(
+                              '  1. Edit lib/src/${component.pluginName}.native.dart\n'
+                              '  2. Run: nitrogen generate\n'
+                              '  3. Run: nitrogen link\n'
+                              '  4. Implement Hybrid${_toClassName(component.pluginName)}Spec in Kotlin & Swift',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(color: Colors.gray),
+                            ),
+                            const SizedBox(height: 1),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                if (component.onExit != null) ...[
+                                  HoverButton(
+                                    label: '‹ Back',
+                                    onTap: component.onExit!,
+                                    color: Colors.cyan,
+                                  ),
+                                  const Text('  •  ', style: TextStyle(color: Colors.brightBlack)),
+                                ],
+                                Text(
+                                  component.onExit != null ? 'ESC back' : 'ESC exit',
+                                  style: const TextStyle(color: Colors.gray, fontWeight: FontWeight.dim),
                                 ),
-                                const Text('  •  ', style: TextStyle(color: Colors.brightBlack)),
                               ],
-                              Text(
-                                component.onExit != null ? 'ESC back' : 'ESC exit',
-                                style: const TextStyle(color: Colors.gray, fontWeight: FontWeight.dim),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
+                            ),
+                          ],
+                        ),
               ),
           ],
         ],
@@ -1050,10 +1052,11 @@ class _PluginNameFormState extends State<PluginNameForm> {
                       controller: _nameController,
                       focused: _focusIndex == 0,
                       placeholder: 'my_plugin',
-                      onSubmitted: (_) => setState(() {
-                        _focusIndex = 1;
-                        _error = null;
-                      }),
+                      onSubmitted:
+                          (_) => setState(() {
+                            _focusIndex = 1;
+                            _error = null;
+                          }),
                       style: const TextStyle(color: Colors.white),
                     ),
                   ),
@@ -1186,11 +1189,12 @@ class _NitrogenInitAppState extends State<NitrogenInitApp> {
       );
     }
     return PluginNameForm(
-      onSubmit: (name, org, dir) => setState(() {
-        _pluginName = name;
-        _org = org;
-        _targetDir = dir;
-      }),
+      onSubmit:
+          (name, org, dir) => setState(() {
+            _pluginName = name;
+            _org = org;
+            _targetDir = dir;
+          }),
       onExit: component.onExit,
     );
   }

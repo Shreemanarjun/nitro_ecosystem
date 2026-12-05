@@ -129,8 +129,8 @@ class VariantGenerator {
       s.line('    final writer = RecordWriter.acquire();');
       s.line('    writeFields(writer);');
       s.line('    final ptr = writer.toNative(alloc);');
-    s.line('    RecordWriter.release(writer);');
-    s.line('    return ptr;');
+      s.line('    RecordWriter.release(writer);');
+      s.line('    return ptr;');
       s.line('  }');
     }
 
@@ -147,8 +147,8 @@ class VariantGenerator {
       s.line('      value.writeFields(writer);');
       s.line('    }');
       s.line('    final ptr = writer.toNative(alloc);');
-    s.line('    RecordWriter.release(writer);');
-    s.line('    return ptr;');
+      s.line('    RecordWriter.release(writer);');
+      s.line('    return ptr;');
       s.line('  }');
     }
 
@@ -185,8 +185,8 @@ class VariantGenerator {
       s.line('      value.writeFields(writer);');
       s.line('    }');
       s.line('    final ptr = writer.toNative(alloc);');
-    s.line('    RecordWriter.release(writer);');
-    s.line('    return ptr;');
+      s.line('    RecordWriter.release(writer);');
+      s.line('    return ptr;');
       s.line('  }');
     }
     s.line('}');

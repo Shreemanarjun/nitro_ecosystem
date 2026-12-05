@@ -29,10 +29,12 @@ void _emitFunctionImpls(CodeWriter writer, BridgeSpec spec) {
           if (p.type.isTypedData && !p.type.name.endsWith('?') && !p.zeroCopy) p.name,
       ];
       if (copied.isNotEmpty) {
-        writer.line('  // native-assets: TypedData param(s) ${copied.join(', ')} are COPIED '
-            '(toPointer+memcpy), not zero-copy — this method is not leaf (a non-TypedData param/'
-            'return de-leafs it). Make the method leaf for `.address`, or mark the param @zeroCopy '
-            'and feed it a NitroBuffer to pass by pointer.');
+        writer.line(
+          '  // native-assets: TypedData param(s) ${copied.join(', ')} are COPIED '
+          '(toPointer+memcpy), not zero-copy — this method is not leaf (a non-TypedData param/'
+          'return de-leafs it). Make the method leaf for `.address`, or mark the param @zeroCopy '
+          'and feed it a NitroBuffer to pass by pointer.',
+        );
       }
     }
 
@@ -130,16 +132,20 @@ void _emitFunctionImpls(CodeWriter writer, BridgeSpec spec) {
     // but the FFI function pointer returns Pointer<Void>.
     final nativeHandleTypeParam = func.returnType.nativeHandleTypeParam ?? 'Void';
     final resultReturnType = _nitroResultInnerType(func.returnType);
-    final effectiveDartReturnName = func.isResult
-        ? 'NitroResultValue<${resultReturnType.name}>'
-        : func.returnType.isNativeHandle
-        ? 'NativeHandle<$nativeHandleTypeParam>'
-        : func.returnType.name;
+    final effectiveDartReturnName =
+        func.isResult
+            ? 'NitroResultValue<${resultReturnType.name}>'
+            : func.returnType.isNativeHandle
+            ? 'NativeHandle<$nativeHandleTypeParam>'
+            : func.returnType.name;
     final wrapper = func.returnsFutureOr ? 'FutureOr' : 'Future';
     // Fire-and-forget (issue #58): a bare `void` method — not Future-wrapped.
-    final returnType = spec.fireAndForget(func)
-        ? 'void'
-        : (func.isAsync || func.isNativeAsync || func.inlineFuture) ? '$wrapper<$effectiveDartReturnName>' : effectiveDartReturnName;
+    final returnType =
+        spec.fireAndForget(func)
+            ? 'void'
+            : (func.isAsync || func.isNativeAsync || func.inlineFuture)
+            ? '$wrapper<$effectiveDartReturnName>'
+            : effectiveDartReturnName;
     // inlineFuture: the sync body runs inside an `async` function; the future
     // completes inline (no port, no isolate wake). Measured: Future.sync,
     // Future.value and a sync Completer are no cheaper in a Flutter build —
@@ -198,9 +204,10 @@ void _emitFunctionImpls(CodeWriter writer, BridgeSpec spec) {
       // @NitroAsync(timeout: N) — Dart-side Future.timeout() is the safe cross-
       // platform mechanism. Swift NSException.raise() in a @_cdecl frame is unsafe
       // (escapes into C frames → abort()); Kotlin withTimeout is kept for Android.
-      final tox = func.asyncTimeout == null
-          ? ''
-          : ".timeout(const Duration(milliseconds: ${func.asyncTimeout!}), onTimeout: () => throw HybridException(name: 'NitroAsyncTimeout', message: '${func.dartName} timed out after ${func.asyncTimeout!}ms'))";
+      final tox =
+          func.asyncTimeout == null
+              ? ''
+              : ".timeout(const Duration(milliseconds: ${func.asyncTimeout!}), onTimeout: () => throw HybridException(name: 'NitroAsyncTimeout', message: '${func.dartName} timed out after ${func.asyncTimeout!}ms'))";
 
       // ── @NitroResult async: C returns Pointer<Uint8> tagged buffer ────────
       // The bridge always returns [1B tag: 0=ok, 1=err][payload]. We receive
@@ -311,6 +318,7 @@ void _emitFunctionImpls(CodeWriter writer, BridgeSpec spec) {
           optIsBorrowed: true,
         );
       }
+
       if (needsArena) {
         // The arena lives inside the instrumented span so timing covers it.
         _emitInstrumentedSync(writer, func.dartName, (indent) {

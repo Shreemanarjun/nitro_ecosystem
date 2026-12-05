@@ -271,10 +271,11 @@ void linkWindowsCppImplStubs(
 }) {
   final libDir = Directory(p.join(baseDir, 'lib'));
   final specFiles = moduleSpecFiles(libDir);
-  final windowsCppLibs = specFiles.where(isWindowsCppModule).map((f) {
-    final stem = p.basename(f.path).replaceAll(RegExp(r'\.native\.dart$'), '');
-    return extractLibNameFromSpec(f) ?? stem;
-  }).toSet();
+  final windowsCppLibs =
+      specFiles.where(isWindowsCppModule).map((f) {
+        final stem = p.basename(f.path).replaceAll(RegExp(r'\.native\.dart$'), '');
+        return extractLibNameFromSpec(f) ?? stem;
+      }).toSet();
 
   for (final m in moduleInfos.where(
     (m) => m.isCpp && windowsCppLibs.contains(m.lib),
@@ -356,13 +357,14 @@ void linkClangd(
   List<ModuleInfo>? moduleInfos,
   String baseDir = '.',
 }) {
-  final sb = StringBuffer()
-    ..writeln('CompileFlags:')
-    ..writeln('  Add:')
-    ..writeln('    - -I\${PWD}/src')
-    ..writeln('    - -I\${PWD}/src/native')
-    ..writeln('    - -I\${PWD}/lib/src/generated/cpp')
-    ..writeln('    - -I\${PWD}/src/native/internal');
+  final sb =
+      StringBuffer()
+        ..writeln('CompileFlags:')
+        ..writeln('  Add:')
+        ..writeln('    - -I\${PWD}/src')
+        ..writeln('    - -I\${PWD}/src/native')
+        ..writeln('    - -I\${PWD}/lib/src/generated/cpp')
+        ..writeln('    - -I\${PWD}/src/native/internal');
 
   // For C++ modules also expose the test/ directory so IDEs resolve mock headers
   if (moduleInfos != null && moduleInfos.any((m) => m.isCpp)) {

@@ -108,21 +108,23 @@ void _emitJniCallbackInvokers(
       final isRecordReturn = !isVoidReturn && !isStringReturn && (recordNames.contains(retBase) || spec.isFlatStruct(retBase));
       final isVariantReturn = !isVoidReturn && !isStringReturn && variantNames.contains(retBase);
       // JNI return: void, jstring (String), jbyteArray (record/variant), jlong (primitives)
-      final cRetType = isVoidReturn
-          ? 'void'
-          : isStringReturn
-          ? 'jstring'
-          : (isRecordReturn || isVariantReturn)
-          ? 'jbyteArray'
-          : 'jlong';
+      final cRetType =
+          isVoidReturn
+              ? 'void'
+              : isStringReturn
+              ? 'jstring'
+              : (isRecordReturn || isVariantReturn)
+              ? 'jbyteArray'
+              : 'jlong';
       // C typedef return: void, const char* (String), uint8_t* (record/variant bytes), int64_t (prims)
-      final cTypedefReturn = isVoidReturn
-          ? 'void'
-          : isStringReturn
-          ? 'const char*'
-          : (isRecordReturn || isVariantReturn)
-          ? 'uint8_t*'
-          : 'int64_t';
+      final cTypedefReturn =
+          isVoidReturn
+              ? 'void'
+              : isStringReturn
+              ? 'const char*'
+              : (isRecordReturn || isVariantReturn)
+              ? 'uint8_t*'
+              : 'int64_t';
 
       writer.line('JNIEXPORT $cRetType JNICALL $jniMethName($cParams) {');
       writer.line('    typedef $cTypedefReturn (*CB)(${typedefParams.isEmpty ? 'void' : typedefParams});');

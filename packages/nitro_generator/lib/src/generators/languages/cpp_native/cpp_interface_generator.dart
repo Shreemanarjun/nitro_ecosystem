@@ -902,13 +902,14 @@ class CppInterfaceGenerator {
     String core;
     switch (f.kind) {
       case RecordFieldKind.primitive:
-        core = base == 'String'
-            ? 'std::string'
-            : base == 'bool'
-            ? 'bool'
-            : base == 'double'
-            ? 'double'
-            : 'int64_t';
+        core =
+            base == 'String'
+                ? 'std::string'
+                : base == 'bool'
+                ? 'bool'
+                : base == 'double'
+                ? 'double'
+                : 'int64_t';
       case RecordFieldKind.enumValue:
         core = enumNames.contains(base) ? base : 'int64_t';
       case RecordFieldKind.recordObject:

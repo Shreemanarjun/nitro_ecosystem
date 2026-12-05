@@ -32,7 +32,16 @@ void createSharedHeaders(String nitroNativePath, {String baseDir = '.'}) {
   File(p.join(baseDir, 'src', 'nitro.h')).writeAsStringSync(nitroHContent);
   File(p.join(localNativeDir.path, 'nitro.h')).writeAsStringSync(nitroHContent);
   File(p.join(localNativeDir.path, ct.nitroLibcxxCmakeFile)).writeAsStringSync(ct.nitroLibcxxCmakeModule);
-  for (final headerName in ['dart_api_dl.h', 'dart_api.h', 'dart_native_api.h', 'dart_version.h', 'nitro_wasm_compat.h', 'nitro_background.h', 'nitro_completion_batch.h', 'nitro_worker_pool.h']) {
+  for (final headerName in [
+    'dart_api_dl.h',
+    'dart_api.h',
+    'dart_native_api.h',
+    'dart_version.h',
+    'nitro_wasm_compat.h',
+    'nitro_background.h',
+    'nitro_completion_batch.h',
+    'nitro_worker_pool.h',
+  ]) {
     final src = File(p.join(nitroNativePath, headerName));
     if (src.existsSync()) src.copySync(p.join(localNativeDir.path, headerName));
   }
@@ -224,9 +233,8 @@ void linkCMake(
 
 /// True when `android/build.gradle(.kts)` enables prefab publishing: another
 /// Gradle module may then link against this plugin's library and share its libc++.
-bool _androidPublishesPrefab(String baseDir) => ['build.gradle', 'build.gradle.kts']
-    .map((name) => File(p.join(baseDir, 'android', name)))
-    .any((f) => f.existsSync() && f.readAsStringSync().contains('prefabPublishing'));
+bool _androidPublishesPrefab(String baseDir) =>
+    ['build.gradle', 'build.gradle.kts'].map((name) => File(p.join(baseDir, 'android', name))).any((f) => f.existsSync() && f.readAsStringSync().contains('prefabPublishing'));
 
 /// Inserts the CMake optimization guard (after the `project()` line, else at
 /// the top) so non-standard `CMAKE_BUILD_TYPE`s (e.g. AGP's "profile") get
@@ -713,4 +721,3 @@ String _withBundledModuleLibs(String cmake, String pluginName, List<String> libs
   final at = cmake.lastIndexOf('\n', block.end - 'PARENT_SCOPE'.length) + 1;
   return cmake.substring(0, at) + missing.map((l) => '  \$<TARGET_FILE:$l>\n').join() + cmake.substring(at);
 }
-

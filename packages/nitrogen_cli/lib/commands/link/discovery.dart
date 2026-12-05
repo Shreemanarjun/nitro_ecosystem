@@ -178,9 +178,10 @@ bool hasCustomPlatformImpl(String baseDir, String platform, String className) {
 /// `.native.dart` files under [libDir] that declare a `@NitroModule`. Type-only
 /// files (shared @HybridStruct/@HybridEnum/@HybridRecord) are not modules: no
 /// registry, JNI bridge, SwiftPM target or CMake library of their own.
-List<File> moduleSpecFiles(Directory libDir) => libDir.existsSync()
-    ? libDir.listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.native.dart') && declaresNitroModule(f.readAsStringSync())).toList()
-    : <File>[];
+List<File> moduleSpecFiles(Directory libDir) =>
+    libDir.existsSync()
+        ? libDir.listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.native.dart') && declaresNitroModule(f.readAsStringSync())).toList()
+        : <File>[];
 
 /// Generated C headers of type-only spec files. Every module bridge that uses
 /// their shared types `#include`s them, so each C++ include dir needs a copy.
@@ -210,14 +211,16 @@ Map<String, List<File>> duplicateSpecTypes(Directory libDir) {
   // Comments are no declarations: `/* … */`, then `//` and `///` lines.
   final comments = RegExp(r'/\*[\s\S]*?\*/|//[^\n]*');
   final byName = <String, List<File>>{};
-  final specs = libDir.listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.native.dart')).toList()
-    ..sort((a, b) => a.path.compareTo(b.path));
+  final specs = libDir.listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.native.dart')).toList()..sort((a, b) => a.path.compareTo(b.path));
   for (final f in specs) {
     for (final m in decl.allMatches(f.readAsStringSync().replaceAll(comments, ''))) {
       byName.putIfAbsent(m.group(1)!, () => []).add(f);
     }
   }
-  return {for (final e in byName.entries) if (e.value.length > 1) e.key: e.value};
+  return {
+    for (final e in byName.entries)
+      if (e.value.length > 1) e.key: e.value,
+  };
 }
 
 /// One line per duplicated type, paths relative to [baseDir].
@@ -284,8 +287,9 @@ String computeLinkSpecChecksum({String baseDir = '.'}) {
   final libDir = Directory(p.join(baseDir, 'lib'));
   if (!libDir.existsSync()) return _fnv64Hex('no-lib');
 
-  final specs = libDir.listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.native.dart')).toList()
-    ..sort((a, b) => p.relative(a.path, from: baseDir).compareTo(p.relative(b.path, from: baseDir)));
+  final specs =
+      libDir.listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.native.dart')).toList()
+        ..sort((a, b) => p.relative(a.path, from: baseDir).compareTo(p.relative(b.path, from: baseDir)));
 
   if (specs.isEmpty) return _fnv64Hex('no-specs');
 

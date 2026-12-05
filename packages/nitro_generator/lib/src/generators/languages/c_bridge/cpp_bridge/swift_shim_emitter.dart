@@ -78,25 +78,26 @@ void _emitSwiftBridgeSection(
     }
 
     // Nullable prim returns: raw byte pointer (matches Swift UnsafeMutablePointer<UInt8>? @_cdecl return).
-    final cReturnType = func.isResult
-        ? 'uint8_t*'
-        : isVariantRet
-        ? 'uint8_t*'
-        : func.returnType.name == 'int?'
-        ? 'uint8_t*'
-        : func.returnType.name == 'uint64?'
-        ? 'uint8_t*'
-        : func.returnType.name == 'double?'
-        ? 'uint8_t*'
-        : func.returnType.name == 'bool?'
-        ? 'uint8_t*'
-        : func.returnType.name == 'DateTime?'
-        ? 'uint8_t*'
-        : isEnum
-        ? 'int64_t'
-        : func.returnType.isTypedData
-        ? 'uint8_t*'
-        : _typeToC(func.returnType.name);
+    final cReturnType =
+        func.isResult
+            ? 'uint8_t*'
+            : isVariantRet
+            ? 'uint8_t*'
+            : func.returnType.name == 'int?'
+            ? 'uint8_t*'
+            : func.returnType.name == 'uint64?'
+            ? 'uint8_t*'
+            : func.returnType.name == 'double?'
+            ? 'uint8_t*'
+            : func.returnType.name == 'bool?'
+            ? 'uint8_t*'
+            : func.returnType.name == 'DateTime?'
+            ? 'uint8_t*'
+            : isEnum
+            ? 'int64_t'
+            : func.returnType.isTypedData
+            ? 'uint8_t*'
+            : _typeToC(func.returnType.name);
     // S8: add NitroError* out-param; the Swift @_cdecl stub does not use it,
     // but the C wrapper must accept and propagate it.
     final paramsWithErr = func.isAsync ? paramParts.join(', ') : [...paramParts, 'NitroError* _nitro_err'].join(', ');

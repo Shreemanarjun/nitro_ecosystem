@@ -10,8 +10,7 @@ import 'cmake_templates.dart' show localNitroNativeCmakePath, nitroHideLibcxxBlo
 
 // ── C / C++ / CMake templates ─────────────────────────────────────────────────
 
-String pluginCppTemplate(String pluginName) =>
-    '''
+String pluginCppTemplate(String pluginName) => '''
 #include <stdint.h>
 #include <stdbool.h>
 #include "nitro.h"
@@ -22,8 +21,7 @@ extern "C" {
 }
 ''';
 
-String cmakeListsTemplate(String pluginName) =>
-    '''
+String cmakeListsTemplate(String pluginName) => '''
 cmake_minimum_required(VERSION ${BuildVersions.cmakeMinimum})
 project(${pluginName}_library VERSION 0.0.1 LANGUAGES C CXX)
 
@@ -69,8 +67,7 @@ endif()
 
 // ── iOS templates ─────────────────────────────────────────────────────────────
 
-String iosSwiftPluginTemplate(String className) =>
-    '''
+String iosSwiftPluginTemplate(String className) => '''
 import Flutter
 import UIKit
 
@@ -87,8 +84,7 @@ public class Swift${className}Plugin: NSObject, FlutterPlugin, ${className}Imple
 }
 ''';
 
-String iosSwiftImplTemplate(String className) =>
-    '''
+String iosSwiftImplTemplate(String className) => '''
 import Foundation
 
 /// Native implementation of Hybrid${className}Protocol.
@@ -107,8 +103,7 @@ public class ${className}Impl: NSObject, Hybrid${className}Protocol {
 
 // ── macOS templates ───────────────────────────────────────────────────────────
 
-String macosSwiftPluginTemplate(String className) =>
-    '''
+String macosSwiftPluginTemplate(String className) => '''
 import FlutterMacOS
 import AppKit
 
@@ -125,8 +120,7 @@ public class Swift${className}Plugin: NSObject, FlutterPlugin, ${className}Imple
 }
 ''';
 
-String macosSwiftImplTemplate(String className) =>
-    '''
+String macosSwiftImplTemplate(String className) => '''
 import Foundation
 
 /// Native implementation of Hybrid${className}Protocol on macOS.
@@ -201,8 +195,7 @@ let package = Package(
 ///
 /// Uses [plugins {}] at the very top as required by Gradle 7+ — no legacy
 /// `buildscript {}` or `apply plugin` blocks which break AGP 8/9+.
-String androidBuildGradleTemplate(String org, String pluginName) =>
-    '''
+String androidBuildGradleTemplate(String org, String pluginName) => '''
 plugins {
     id "com.android.library"
     // Flutter's build infrastructure applies KGP automatically (built-in Kotlin).
@@ -272,8 +265,7 @@ String androidPluginKtTemplate(
   String pluginName,
   String className,
   String moduleName,
-) =>
-    '''
+) => '''
 package $org.$pluginName
 
 import android.app.Activity
@@ -342,8 +334,7 @@ String androidImplKtTemplate(
   String pluginName,
   String className,
   String moduleName,
-) =>
-    '''
+) => '''
 package $org.$pluginName
 
 import nitro.$moduleName.Hybrid${className}Spec
@@ -363,15 +354,13 @@ class ${className}Impl : Hybrid${className}Spec {
 
 /// The sample module's C++ impl class (desktop platforms), matching the
 /// Swift/Kotlin sample impls.
-String cppSampleImplClass(String className) =>
-    '''class Hybrid${className}Impl final : public Hybrid$className {
+String cppSampleImplClass(String className) => '''class Hybrid${className}Impl final : public Hybrid$className {
 public:
     double add(double a, double b) override { return a + b; }
     std::string getGreeting(const std::string& name) override { return "Hello, " + name + "!"; }
 };''';
 
-String nativeDartTemplate(String pluginName, String className, String annotation, {bool web = false}) =>
-    '''
+String nativeDartTemplate(String pluginName, String className, String annotation, {bool web = false}) => '''
 import 'package:nitro/nitro.dart';
 ${web ? "\nimport '$pluginName.platform.g.dart';\n" : ''}
 part '$pluginName.g.dart';
@@ -387,8 +376,7 @@ abstract class $className extends HybridObject {
 }
 ''';
 
-String exampleMainDartTemplate(String pluginName, String className) =>
-    '''
+String exampleMainDartTemplate(String pluginName, String className) => '''
 import 'dart:async';
 
 import 'package:flutter/material.dart';

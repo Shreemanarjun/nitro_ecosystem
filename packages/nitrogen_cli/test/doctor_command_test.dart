@@ -1287,11 +1287,12 @@ $macosPlatformEntry
           Directory(p.join(platDir.path, 'include', 'my_plugin')).createSync(recursive: true);
         }
 
-        final cmake = StringBuffer()
-          ..writeln('set(NITRO_NATIVE "/some/path")')
-          ..writeln('set(PLUGIN_NAME "my_plugin_plugin")')
-          ..writeln('add_subdirectory("\${CMAKE_CURRENT_SOURCE_DIR}/../src" nitro_modules)')
-          ..writeln('add_library(\${PLUGIN_NAME} SHARED "my_plugin_plugin.cc")');
+        final cmake =
+            StringBuffer()
+              ..writeln('set(NITRO_NATIVE "/some/path")')
+              ..writeln('set(PLUGIN_NAME "my_plugin_plugin")')
+              ..writeln('add_subdirectory("\${CMAKE_CURRENT_SOURCE_DIR}/../src" nitro_modules)')
+              ..writeln('add_library(\${PLUGIN_NAME} SHARED "my_plugin_plugin.cc")');
         if (withInterfaceIncludeBlock) {
           cmake.writeln('target_include_directories(\${PLUGIN_NAME} INTERFACE "\${CMAKE_CURRENT_SOURCE_DIR}/include")');
         }
@@ -1884,8 +1885,9 @@ end
 ''');
     // SPM Package.swift
     final pkgDir = Directory(p.join(tmp.path, 'ios', 'my_plugin'))..createSync(recursive: true);
-    final defaultPkg = pkgSwiftContent.isEmpty
-        ? '''
+    final defaultPkg =
+        pkgSwiftContent.isEmpty
+            ? '''
 // swift-tools-version: 5.9
 import PackageDescription
 let package = Package(name: "my_plugin", targets: [
@@ -1895,7 +1897,7 @@ let package = Package(name: "my_plugin", targets: [
   .target(name: "my_plugin", dependencies: ["MyPluginCpp"], path: "Sources/MyPlugin"),
 ])
 '''
-        : pkgSwiftContent;
+            : pkgSwiftContent;
     File(p.join(pkgDir.path, 'Package.swift')).writeAsStringSync(defaultPkg);
     // Sources/MyPluginCpp/
     final cppDir = Directory(p.join(pkgDir.path, 'Sources', 'MyPluginCpp'))..createSync(recursive: true);
@@ -2460,11 +2462,13 @@ let package = Package(name: "my_plugin", targets: [
     test('downgrades to info when build.yaml carries sources excludes (issue #20)', () {
       final root = _scaffold();
       Directory(p.join(root.path, 'example', 'ios', '.symlinks')).createSync(recursive: true);
-      File(p.join(root.path, 'build.yaml')).writeAsStringSync('targets:\n'
-          '  \$default:\n'
-          '    sources:\n'
-          '      include: [lib/**, \$package\$, pubspec.yaml]\n'
-          '      exclude: [example/**, "**/.symlinks/**", "**/ephemeral/**"]\n');
+      File(p.join(root.path, 'build.yaml')).writeAsStringSync(
+        'targets:\n'
+        '  \$default:\n'
+        '    sources:\n'
+        '      include: [lib/**, \$package\$, pubspec.yaml]\n'
+        '      exclude: [example/**, "**/.symlinks/**", "**/ephemeral/**"]\n',
+      );
       addTearDown(() => root.deleteSync(recursive: true));
       final result = _run(root);
       final sec = result.sections.firstWhere((s) => s.title == 'build_runner');
@@ -2526,8 +2530,7 @@ let package = Package(name: "my_plugin", targets: [
       final sec = result.sections.firstWhere((s) => s.title == 'pubspec.yaml');
       final warn = sec.checks.where((c) => c.status == DoctorStatus.warn && c.label.contains('double-bundle'));
       expect(warn, isNotEmpty, reason: 'hand-written code-asset hook → warn');
-      expect(sec.checks.any((c) => c.status == DoctorStatus.error && c.label.contains('double-bundle')), isFalse,
-          reason: 'must NOT error for a hand-written hook');
+      expect(sec.checks.any((c) => c.status == DoctorStatus.error && c.label.contains('double-bundle')), isFalse, reason: 'must NOT error for a hand-written hook');
     });
   });
 
@@ -2704,7 +2707,11 @@ void _write(Directory root, String rel, String content) =>
 /// A C++ module `demo` with one pure-virtual method, built for linux.
 Directory _cppDesktopPlugin({required String linuxCmake, required Map<String, String> files}) {
   final root = _scaffold(withIos: false);
-  _write(root, 'lib/src/demo.native.dart', '@NitroModule(lib: "demo", ios: NativeImpl.cpp, android: NativeImpl.cpp, linux: NativeImpl.cpp)\nabstract class Demo extends HybridObject {}\n');
+  _write(
+    root,
+    'lib/src/demo.native.dart',
+    '@NitroModule(lib: "demo", ios: NativeImpl.cpp, android: NativeImpl.cpp, linux: NativeImpl.cpp)\nabstract class Demo extends HybridObject {}\n',
+  );
   _write(root, 'lib/src/generated/cpp/demo.native.g.h', 'class HybridDemo {\n    virtual int64_t ping() = 0;\n};\n');
   _write(root, 'linux/CMakeLists.txt', linuxCmake);
   files.forEach((rel, content) => _write(root, rel, content));
@@ -2745,7 +2752,11 @@ void _falsePositives() {
     test('CMake impl check: set() target variables, impl file named differently from the class', () {
       final root = _cppDesktopPlugin(linuxCmake: '', files: {'src/HybridDemoCore.cpp': _fullImpl});
       addTearDown(() => root.deleteSync(recursive: true));
-      _write(root, 'src/CMakeLists.txt', 'set(NITRO_NATIVE "\${CMAKE_CURRENT_SOURCE_DIR}/native")\nset(LIB_NAME demo)\nadd_library(\${LIB_NAME} SHARED dart_api_dl.c)\ntarget_sources(demo PRIVATE "HybridDemoCore.cpp")\n');
+      _write(
+        root,
+        'src/CMakeLists.txt',
+        'set(NITRO_NATIVE "\${CMAKE_CURRENT_SOURCE_DIR}/native")\nset(LIB_NAME demo)\nadd_library(\${LIB_NAME} SHARED dart_api_dl.c)\ntarget_sources(demo PRIVATE "HybridDemoCore.cpp")\n',
+      );
       final errors = _errors(_run(root));
       expect(errors.where((e) => e.contains('add_library(demo) missing') || e.contains('implements HybridDemo')), isEmpty);
     });
@@ -2798,7 +2809,10 @@ void _falsePositives() {
       addTearDown(() => root.deleteSync(recursive: true));
       final pubspec = File(p.join(root.path, 'pubspec.yaml'));
       pubspec.writeAsStringSync('platforms:\n  android:\n  macos:\n  windows:\n  linux:\n\n${pubspec.readAsStringSync()}');
-      final labels = [for (final s in _run(root).sections) for (final c in s.checks) c.label];
+      final labels = [
+        for (final s in _run(root).sections)
+          for (final c in s.checks) c.label,
+      ];
       expect(labels.where((l) => l.startsWith('macos ') || l.startsWith('windows ') || l.startsWith('linux ')), isEmpty, reason: '$labels');
     });
 
@@ -2814,17 +2828,21 @@ void _falsePositives() {
       final root = _scaffold(withIos: false);
       addTearDown(() => root.deleteSync(recursive: true));
       for (final (lib, cls) in [('demo_audio', 'DemoAudio'), ('demo_speech', 'DemoSpeech')]) {
-        _write(root, 'lib/src/$lib.native.dart', '@NitroModule(lib: "$lib", ios: NativeImpl.swift, android: NativeImpl.kotlin, linux: NativeImpl.cpp)\nabstract class $cls extends HybridObject {}\n');
+        _write(
+          root,
+          'lib/src/$lib.native.dart',
+          '@NitroModule(lib: "$lib", ios: NativeImpl.swift, android: NativeImpl.kotlin, linux: NativeImpl.cpp)\nabstract class $cls extends HybridObject {}\n',
+        );
         _write(root, 'ios/my_plugin/Sources/MyPlugin/$lib.bridge.g.swift', '//');
       }
       _write(
         root,
         'ios/my_plugin/Package.swift',
         'let package = Package(name: "my_plugin", targets: [\n'
-        '  .target(name: "DemoAudioCpp", path: "Sources/DemoAudioCpp", publicHeadersPath: "include", cxxSettings: [.unsafeFlags(["-std=c++17"])]),\n'
-        '  .target(name: "DemoSpeechCpp", path: "Sources/DemoSpeechCpp", publicHeadersPath: "include"),\n'
-        '  .target(name: "my_plugin", dependencies: ["DemoAudioCpp", "DemoSpeechCpp"]),\n'
-        '])\n',
+            '  .target(name: "DemoAudioCpp", path: "Sources/DemoAudioCpp", publicHeadersPath: "include", cxxSettings: [.unsafeFlags(["-std=c++17"])]),\n'
+            '  .target(name: "DemoSpeechCpp", path: "Sources/DemoSpeechCpp", publicHeadersPath: "include"),\n'
+            '  .target(name: "my_plugin", dependencies: ["DemoAudioCpp", "DemoSpeechCpp"]),\n'
+            '])\n',
       );
       _write(root, 'ios/my_plugin/Sources/MyPluginCpp/dart_api_dl.c', 'Dart_InitializeApiDL');
       _write(root, 'ios/my_plugin/Sources/MyPluginCpp/include/nitro.h', '//');
@@ -2832,9 +2850,15 @@ void _falsePositives() {
       final r = _run(root);
       final ios = r.sections.where((s) => s.title == 'iOS').expand((s) => s.checks).toList();
       expect(ios, isNotEmpty, reason: 'iOS section ran');
-      final problems = [for (final c in ios) if (c.status == DoctorStatus.error || c.status == DoctorStatus.warn) c.label];
+      final problems = [
+        for (final c in ios)
+          if (c.status == DoctorStatus.error || c.status == DoctorStatus.warn) c.label,
+      ];
       expect(problems.where((e) => e.contains('bridge.g.swift') || e.contains('forwarder missing') || e.contains('Cpp target missing')), isEmpty, reason: '$problems');
-      expect(ios.where((c) => c.status == DoctorStatus.ok).map((c) => c.label), containsAll(['SPM Sources/MyPlugin/demo_audio.bridge.g.swift present', 'SPM Sources/MyPlugin/demo_speech.bridge.g.swift present']));
+      expect(
+        ios.where((c) => c.status == DoctorStatus.ok).map((c) => c.label),
+        containsAll(['SPM Sources/MyPlugin/demo_audio.bridge.g.swift present', 'SPM Sources/MyPlugin/demo_speech.bridge.g.swift present']),
+      );
     });
   });
 }

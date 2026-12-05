@@ -309,7 +309,9 @@ BridgeSpec _allCppResultSpec() {
         ],
       ),
     ],
-    enums: [BridgeEnum(name: 'Mode', startValue: 0, values: ['a', 'b'])],
+    enums: [
+      BridgeEnum(name: 'Mode', startValue: 0, values: ['a', 'b']),
+    ],
     structs: [
       BridgeStruct(
         name: 'Pt',
@@ -452,8 +454,7 @@ BridgeSpec _typedDataReturnSpec({required bool allCpp}) {
 /// converted by value or did not compile; it now uses the mixed-module adapter.
 /// Also: `Map<String, @HybridStruct>`.
 BridgeSpec _callbackAndStructSpec({required bool allCpp}) {
-  BridgeType fnType(String ret, List<String> params) =>
-      BridgeType(name: '$ret Function(${params.join(', ')})', isFunction: true, functionReturnType: ret, functionParams: [for (final p in params) BridgeType(name: p)]);
+  BridgeType fnType(String ret, List<String> params) => BridgeType(name: '$ret Function(${params.join(', ')})', isFunction: true, functionReturnType: ret, functionParams: [for (final p in params) BridgeType(name: p)]);
   BridgeFunction taking(String name, BridgeType callback) => BridgeFunction(
     dartName: name,
     cSymbol: 'cb_$name',
@@ -475,7 +476,9 @@ BridgeSpec _callbackAndStructSpec({required bool allCpp}) {
     // The web adapter has its own ABI (natural types, pointer returns).
     webImpl: allCpp ? NativeImpl.wasm : null,
     sourceUri: 'cb.native.dart',
-    enums: [BridgeEnum(name: 'Mode', startValue: 0, values: ['a', 'b'])],
+    enums: [
+      BridgeEnum(name: 'Mode', startValue: 0, values: ['a', 'b']),
+    ],
     structs: [
       BridgeStruct(
         name: 'Point',
@@ -507,9 +510,7 @@ BridgeSpec _callbackAndStructSpec({required bool allCpp}) {
 // a failed compile leaves the CI step green.
 Future<void> main() async {
   final cc = Platform.environment['CXX'] ?? 'clang++';
-  final dartApiDl = Directory('benchmark/src/native').existsSync()
-      ? 'benchmark/src/native'
-      : '../../benchmark/src/native';
+  final dartApiDl = Directory('benchmark/src/native').existsSync() ? 'benchmark/src/native' : '../../benchmark/src/native';
 
   final cases = <String, BridgeSpec>{
     'zero_copy_all_cpp (#40)': _zeroCopyCppSpec(),
@@ -533,9 +534,7 @@ Future<void> main() async {
     exitCode = 1;
     return;
   }
-  final nitroNative = Directory('../nitro/src/native').existsSync()
-      ? '../nitro/src/native'
-      : 'packages/nitro/src/native';
+  final nitroNative = Directory('../nitro/src/native').existsSync() ? '../nitro/src/native' : 'packages/nitro/src/native';
 
   var failures = 0;
   for (final entry in cases.entries) {
@@ -544,8 +543,7 @@ Future<void> main() async {
       final spec = entry.value;
       File('${dir.path}/${spec.lib}.bridge.g.h').writeAsStringSync(CppHeaderGenerator.generate(spec));
       File('${dir.path}/${spec.lib}.native.g.h').writeAsStringSync(CppInterfaceGenerator.generate(spec));
-      final src = File('${dir.path}/${spec.lib}.bridge.g.cpp')
-        ..writeAsStringSync(CppBridgeGenerator.generate(spec));
+      final src = File('${dir.path}/${spec.lib}.bridge.g.cpp')..writeAsStringSync(CppBridgeGenerator.generate(spec));
 
       // No -I for jni.h: an all-cpp bridge must not need it. Android defines
       // __ANDROID__, so compile with it set to reach any guarded block.
@@ -560,8 +558,14 @@ Future<void> main() async {
         continue;
       }
       final r = Process.runSync(cc, [
-        '-fsyntax-only', '-std=c++17', if (!desktopBlockOnly) '-D__ANDROID__',
-        '-I', dir.path, '-I', dartApiDl, src.path,
+        '-fsyntax-only',
+        '-std=c++17',
+        if (!desktopBlockOnly) '-D__ANDROID__',
+        '-I',
+        dir.path,
+        '-I',
+        dartApiDl,
+        src.path,
       ]);
       if (r.exitCode == 0) {
         stdout.writeln('PASS  ${entry.key}');
@@ -585,8 +589,13 @@ Future<void> main() async {
       // Web seam: compile the same bridge with em++ (defines __EMSCRIPTEN__).
       if (spec.webIsWasm && emcc) {
         final w = Process.runSync('em++', [
-          '-fsyntax-only', '-std=c++17',
-          '-I', dir.path, '-I', nitroNative, src.path,
+          '-fsyntax-only',
+          '-std=c++17',
+          '-I',
+          dir.path,
+          '-I',
+          nitroNative,
+          src.path,
         ]);
         if (w.exitCode == 0) {
           stdout.writeln('PASS  ${entry.key} (em++)');

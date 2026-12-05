@@ -66,7 +66,14 @@ void main() {
     test('a spec without entry points has none — and generates no background code at all', () {
       final spec = SpecFromSource.parse(_spec(''), sourceUri: 'package:demo/src/demo.native.dart');
       expect(spec.entryPoints, isEmpty);
-      for (final out in [DartFfiGenerator.generateFfiLibrary(spec), CppBridgeGenerator.generate(spec), KotlinGenerator.generate(spec), SwiftGenerator.generate(spec), WebBridgeGenerator.generate(spec), CppHeaderGenerator.generate(spec)]) {
+      for (final out in [
+        DartFfiGenerator.generateFfiLibrary(spec),
+        CppBridgeGenerator.generate(spec),
+        KotlinGenerator.generate(spec),
+        SwiftGenerator.generate(spec),
+        WebBridgeGenerator.generate(spec),
+        CppHeaderGenerator.generate(spec),
+      ]) {
         expect(out, isNot(contains('_bg_submit')));
         expect(out, isNot(contains('nitro_background.h')));
         expect(out, isNot(contains('vm:entry-point')));
@@ -85,7 +92,13 @@ void main() {
 
   group('validation', () {
     BridgeSpec direct(List<BridgeEntryPoint> entries, {NativeImpl? ios = NativeImpl.swift, NativeImpl? android = NativeImpl.kotlin, NativeImpl? web}) => BridgeSpec(
-      dartClassName: 'Demo', lib: 'demo', namespace: 'demo', iosImpl: ios, androidImpl: android, webImpl: web, sourceUri: 'demo.native.dart',
+      dartClassName: 'Demo',
+      lib: 'demo',
+      namespace: 'demo',
+      iosImpl: ios,
+      androidImpl: android,
+      webImpl: web,
+      sourceUri: 'demo.native.dart',
       functions: [BridgeFunction(dartName: 'add', cSymbol: 'demo_add', isAsync: false, returnType: BridgeType(name: 'int'), params: const [])],
       entryPoints: entries,
     );
@@ -100,7 +113,15 @@ void main() {
 
     test('streams-as-parameters, nested futures and non-void or named callbacks are rejected with the reason', () {
       expect(codes(direct([ep('a', BridgeType(name: 'Stream<int>', isStream: true))])), contains('ENTRY_POINT_UNSUPPORTED_TYPE'), reason: 'stream PARAM rejected');
-      expect(codes(direct([BridgeEntryPoint(name: 's', isAsync: false, isStream: true, params: [BridgeParam(name: 'p', type: BridgeType(name: 'int'))], returnType: BridgeType(name: 'int'))])), isNot(contains('ENTRY_POINT_UNSUPPORTED_TYPE')), reason: 'stream RETURN is the stream entry shape');
+      expect(
+        codes(
+          direct([
+            BridgeEntryPoint(name: 's', isAsync: false, isStream: true, params: [BridgeParam(name: 'p', type: BridgeType(name: 'int'))], returnType: BridgeType(name: 'int')),
+          ]),
+        ),
+        isNot(contains('ENTRY_POINT_UNSUPPORTED_TYPE')),
+        reason: 'stream RETURN is the stream entry shape',
+      );
       expect(codes(direct([ep('a', BridgeType(name: 'Future<int>', isFuture: true))])), contains('ENTRY_POINT_UNSUPPORTED_TYPE'));
       expect(codes(direct([ep('a', BridgeType(name: 'int Function(int)', isFunction: true, functionReturnType: 'int'))])), contains('ENTRY_POINT_UNSUPPORTED_TYPE'));
       expect(codes(direct([ep('a', BridgeType(name: 'void Function({int a})', isFunction: true, functionReturnType: 'void'))])), contains('ENTRY_POINT_UNSUPPORTED_TYPE'));
@@ -150,7 +171,12 @@ void main() {
         expect(out, contains('NitroBackground.runStreamEntry('));
         expect(out, contains('return watch(mode, count).map((item) {'));
         expect(out, contains("NitroBackground.openStream<R>("));
-        expect(out, contains('Future<Job> runProcessInBackground(Job job, Mode mode, List<Job> events, Map<String, List<int?>> counts, DateTime at, Uint8List raw, Float64List samples, (int, String) pair, {required int retries, String? tag, bool verbose = false})'));
+        expect(
+          out,
+          contains(
+            'Future<Job> runProcessInBackground(Job job, Mode mode, List<Job> events, Map<String, List<int?>> counts, DateTime at, Uint8List raw, Float64List samples, (int, String) pair, {required int retries, String? tag, bool verbose = false})',
+          ),
+        );
         expect(out, contains('Future<Mode> runFlipInBackground(Mode e)'));
         expect(out, contains('Future<void> runPingInBackground(int n, [double scale = 1.0])'));
         expect(out, contains('bool hasDemoBackgroundHost()'));
@@ -210,11 +236,11 @@ void main() {
       expect(kt, contains('"package:demo/src/generated/native/demo.ffi.g.dart", "nitroEntry_" + entry'));
       expect(kt, contains('@JvmStatic external fun nitroBgFail(jobId: Long, error: String)'));
       expect(kt, contains('fun nitroBgDone(jobId: Long, error: String?)'));
-        expect(kt, contains('FlutterEngineGroup.Options(applicationContext)'), reason: 'engines spawn from one group');
-        expect(kt, contains('.setDartEntrypointArgs(listOf(jobId.toString()))'), reason: 'job id travels as the entrypoint argument');
-        expect(kt, contains('fun runInBackground(context: Context, entry: String, text: String, onDone: ((jobId: Long, error: String?) -> Unit)? = null): Long'));
-        expect(kt, contains('fun runInBackgroundAndWait(context: Context, entry: String, text: String, timeoutMs: Long = 30_000L): String?'));
-        expect(kt, contains('fun activeBackgroundEngines(): Int'));
+      expect(kt, contains('FlutterEngineGroup.Options(applicationContext)'), reason: 'engines spawn from one group');
+      expect(kt, contains('.setDartEntrypointArgs(listOf(jobId.toString()))'), reason: 'job id travels as the entrypoint argument');
+      expect(kt, contains('fun runInBackground(context: Context, entry: String, text: String, onDone: ((jobId: Long, error: String?) -> Unit)? = null): Long'));
+      expect(kt, contains('fun runInBackgroundAndWait(context: Context, entry: String, text: String, timeoutMs: Long = 30_000L): String?'));
+      expect(kt, contains('fun activeBackgroundEngines(): Int'));
       expect(kt, contains('@JvmStatic @JvmOverloads fun runInBackground(context: Context, entry: String, text: String, onDone: ((jobId: Long, error: String?) -> Unit)? = null): Long'));
       expect(kt, contains('System.loadLibrary("demo")'));
     });
@@ -223,11 +249,11 @@ void main() {
       expect(sw, contains('#if os(iOS)\nimport Flutter\n#endif'));
       expect(sw, contains('@_cdecl("_demo_bg_start")'));
       expect(sw, contains('options.libraryURI = "package:demo/src/generated/native/demo.ffi.g.dart"'));
-        expect(sw, contains('options.entrypointArgs = [String(jobId)]'), reason: 'job id travels as the entrypoint argument');
-        expect(sw, contains('FlutterEngineGroup(name: "nitro_bg_demo", project: nil)'));
-        expect(sw, contains('public static func run(entry: String, text: String, onDone: ((Int64, String?) -> Void)? = nil) -> Int64'));
-        expect(sw, contains('public static func run(entry: String, text: String) async -> String?'));
-        expect(sw, contains('public func _demo_bg_done(_ jobId: Int64, _ error: UnsafePointer<CChar>?)'));
+      expect(sw, contains('options.entrypointArgs = [String(jobId)]'), reason: 'job id travels as the entrypoint argument');
+      expect(sw, contains('FlutterEngineGroup(name: "nitro_bg_demo", project: nil)'));
+      expect(sw, contains('public static func run(entry: String, text: String, onDone: ((Int64, String?) -> Void)? = nil) -> Int64'));
+      expect(sw, contains('public static func run(entry: String, text: String) async -> String?'));
+      expect(sw, contains('public func _demo_bg_done(_ jobId: Int64, _ error: UnsafePointer<CChar>?)'));
       expect(sw, contains('@_cdecl("_demo_bg_done")'));
       expect(sw, contains('@_silgen_name("demo_bg_run_string")'), reason: 'symbol-bound, not header-bound');
       expect(sw, contains('public enum DemoBackground {'));
@@ -292,7 +318,12 @@ Stream<int> ticks(int n, void Function(int) onTick) async* {}
     test('background side: the callback becomes a closure posting its arguments to the proxy port', () {
       expect(dart, contains("final _nitroBgPost = _nitroBgDylib.lookupFunction<Void Function(Int64, Pointer<Uint8>, Int64), void Function(int, Pointer<Uint8>, int)>('demo_bg_post');"));
       expect(dart, contains('void _nitroBgPostBlob(int port, Uint8List blob) => using((arena) {'));
-      expect(dart, contains('final onStep = (() { final port = r.readInt(); return (int a0, String a1) { final w = RecordWriter(); w.writeInt(a0);\nw.writeString(a1);\n _nitroBgPostBlob(port, Uint8List.fromList(w.payloadView())); }; })();'));
+      expect(
+        dart,
+        contains(
+          'final onStep = (() { final port = r.readInt(); return (int a0, String a1) { final w = RecordWriter(); w.writeInt(a0);\nw.writeString(a1);\n _nitroBgPostBlob(port, Uint8List.fromList(w.payloadView())); }; })();',
+        ),
+      );
       expect(dart, contains('final onDone = (r.readNullTag() ? null : (() { final port = r.readInt(); return () { final w = RecordWriter();  _nitroBgPostBlob(port, Uint8List.fromList(w.payloadView())); }; })());'));
       expect(dart, contains('final result = await progress(n, onStep, onDone: onDone);'));
     });
@@ -318,10 +349,17 @@ Stream<int> ticks(int n, void Function(int) onTick) async* {}
 
     test('custom types go through their codec', () {
       final spec = BridgeSpec(
-        dartClassName: 'Demo', lib: 'demo', namespace: 'demo', iosImpl: NativeImpl.swift, androidImpl: NativeImpl.kotlin, sourceUri: 'demo.native.dart',
+        dartClassName: 'Demo',
+        lib: 'demo',
+        namespace: 'demo',
+        iosImpl: NativeImpl.swift,
+        androidImpl: NativeImpl.kotlin,
+        sourceUri: 'demo.native.dart',
         functions: [BridgeFunction(dartName: 'add', cSymbol: 'demo_add', isAsync: false, returnType: BridgeType(name: 'int'), params: const [])],
         customTypes: const [BridgeCustomType(name: 'Color', codecClass: 'ColorCodec', encodedSize: 5)],
-        entryPoints: [BridgeEntryPoint(name: 'tint', isAsync: true, params: [BridgeParam(name: 'c', type: BridgeType(name: 'Color'))], returnType: BridgeType(name: 'Color?', isNullable: true))],
+        entryPoints: [
+          BridgeEntryPoint(name: 'tint', isAsync: true, params: [BridgeParam(name: 'c', type: BridgeType(name: 'Color'))], returnType: BridgeType(name: 'Color?', isNullable: true)),
+        ],
       );
       expect(SpecValidator.validate(spec).where((i) => i.code.startsWith('ENTRY_POINT')), isEmpty);
       final out = DartFfiGenerator.generate(spec);

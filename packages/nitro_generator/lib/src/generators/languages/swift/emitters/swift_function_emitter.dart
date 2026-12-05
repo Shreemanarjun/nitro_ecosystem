@@ -162,7 +162,6 @@ class SwiftFunctionEmitter {
   // ── @NitroResult encode helper selector ──────────────────────────────────────
 
   // ── shared return helpers ─────────────────────────────────────────────────
-
 }
 
 /// C symbol prefix of this library (`lib` with dashes as underscores).

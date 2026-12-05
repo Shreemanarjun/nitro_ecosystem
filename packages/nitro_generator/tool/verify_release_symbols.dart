@@ -248,15 +248,14 @@ List<String> _directories(String path) => Directory(path).existsSync() ? [for (f
 /// The newest installed `dexdump` (build-tools) or `llvm-nm` (NDK).
 String _androidTool(String name) {
   final home = Platform.environment['HOME'] ?? '';
-  final sdk =
-      Platform.environment['ANDROID_HOME'] ??
-      Platform.environment['ANDROID_SDK_ROOT'] ??
-      (Platform.isMacOS ? p.join(home, 'Library', 'Android', 'sdk') : p.join(home, 'Android', 'Sdk'));
-  final installed = [
-    for (final version in _directories(p.join(sdk, 'build-tools'))) p.join(version, name),
-    for (final version in _directories(p.join(sdk, 'ndk')))
-      for (final host in _directories(p.join(version, 'toolchains', 'llvm', 'prebuilt'))) p.join(host, 'bin', name),
-  ].where((path) => File(path).existsSync()).toList()..sort();
+  final sdk = Platform.environment['ANDROID_HOME'] ?? Platform.environment['ANDROID_SDK_ROOT'] ?? (Platform.isMacOS ? p.join(home, 'Library', 'Android', 'sdk') : p.join(home, 'Android', 'Sdk'));
+  final installed =
+      [
+          for (final version in _directories(p.join(sdk, 'build-tools'))) p.join(version, name),
+          for (final version in _directories(p.join(sdk, 'ndk')))
+            for (final host in _directories(p.join(version, 'toolchains', 'llvm', 'prebuilt'))) p.join(host, 'bin', name),
+        ].where((path) => File(path).existsSync()).toList()
+        ..sort();
   if (installed.isEmpty) _die('$name was not found under $sdk — set ANDROID_HOME to an SDK that has build-tools and an NDK');
   return installed.last;
 }
@@ -344,10 +343,8 @@ bool _checkApple(String app, List<_Module> modules, bool allowUnstripped) {
   // exports marked REFERENCED_DYNAMICALLY and its weak definitions, which dyld
   // binds by name. If any other is still there, this build was not stripped
   // that way and proves nothing about one that is.
-  final unmarked = const LineSplitter()
-      .convert(_run('nm', ['-m', '-g', '-U', main]))
-      .where((line) => line.contains(' external ') && !line.contains(' weak external ') && !line.contains('[referenced dynamically]'))
-      .length;
+  final unmarked =
+      const LineSplitter().convert(_run('nm', ['-m', '-g', '-U', main])).where((line) => line.contains(' external ') && !line.contains(' weak external ') && !line.contains('[referenced dynamically]')).length;
   print('${p.basename(app)}  ($platform)  executable ${unmarked == 0 ? 'is archive-stripped' : 'is NOT archive-stripped: $unmarked unmarked exports remain'}');
   var ok = unmarked == 0 || allowUnstripped;
   if (!ok) print('  ✗  not a release archive — build one, or pass --allow-unstripped to check this build anyway');
@@ -410,8 +407,7 @@ class _Dex {
     return null;
   }
 
-  bool anyClassHas(String package, String key, {required bool isStatic}) =>
-      members.entries.any((cls) => cls.key.startsWith('L$package/') && cls.value[key]?.contains('STATIC') == isStatic);
+  bool anyClassHas(String package, String key, {required bool isStatic}) => members.entries.any((cls) => cls.key.startsWith('L$package/') && cls.value[key]?.contains('STATIC') == isStatic);
 }
 
 _Dex _readDex(List<String> dexFiles) {
@@ -460,10 +456,14 @@ bool _checkAndroid(String artifact, List<_Module> modules, bool allowUnstripped)
   try {
     // unzip exits 11 for a pattern with no match: an .apk has no base/, an .aab no top-level lib/.
     Process.runSync('unzip', [
-      '-q', '-o', artifact,
+      '-q',
+      '-o',
+      artifact,
       for (final prefix in ['', 'base/']) ...['${prefix}lib/*', '${prefix}assets/flutter_assets/NativeAssetsManifest.json'],
-      'classes*.dex', 'base/dex/*',
-      '-d', tmp.path,
+      'classes*.dex',
+      'base/dex/*',
+      '-d',
+      tmp.path,
     ]);
     final files = tmp.listSync(recursive: true).whereType<File>().map((f) => f.path).toList();
     final dexFiles = files.where((f) => f.endsWith('.dex')).toList()..sort();
@@ -554,8 +554,7 @@ bool _checkAndroid(String artifact, List<_Module> modules, bool allowUnstripped)
       final lostMembers = [
         for (final member in members)
           if (member.cls == _objectClass) ...[
-            if (!dex.anyClassHas(module.kotlinPackage, '${member.name}:${member.type}', isStatic: member.isStatic))
-              '<any class of ${module.kotlinPackage}>.${show(member)}',
+            if (!dex.anyClassHas(module.kotlinPackage, '${member.name}:${member.type}', isStatic: member.isStatic)) '<any class of ${module.kotlinPackage}>.${show(member)}',
           ] else if (dex.member(member.cls!, '${member.name}:${member.type}')?.contains('STATIC') != member.isStatic)
             '${p.basename(member.cls!)}.${show(member)}',
       ];

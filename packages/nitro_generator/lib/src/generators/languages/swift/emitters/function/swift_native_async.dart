@@ -269,7 +269,9 @@ void _emitNativeAsync(
           writer.line('        let _result = try await impl.${func.dartName}($callArgs)');
           writer.line('        let _out_ndt = UnsafeMutablePointer<UInt8>.allocate(capacity: 9)');
           writer.line('        _out_ndt[0] = _result != nil ? 1 : 0');
-          writer.line('        if let _v = _result { Swift.withUnsafeBytes(of: Int64((_v.timeIntervalSince1970 * 1000).rounded())) { UnsafeMutableRawPointer(_out_ndt + 1).copyMemory(from: \$0.baseAddress!, byteCount: 8) } }');
+          writer.line(
+            '        if let _v = _result { Swift.withUnsafeBytes(of: Int64((_v.timeIntervalSince1970 * 1000).rounded())) { UnsafeMutableRawPointer(_out_ndt + 1).copyMemory(from: \$0.baseAddress!, byteCount: 8) } }',
+          );
           writer.line('        var _obj = Dart_CObject()');
           writer.line('        _obj.type = Dart_CObject_kInt64');
           writer.line('        _obj.value.as_int64 = Int64(bitPattern: UInt64(UInt(bitPattern: _out_ndt)))');

@@ -23,8 +23,7 @@ import 'package:test/test.dart';
 // A bridge in the shape nitro_generator emits for an Apple-targeting spec:
 // dlsym-only C exports plus the `.desc` keep-block. Self-contained so the
 // toolchain test can compile it without the nitro headers.
-String _bridge(String lib) =>
-    '''
+String _bridge(String lib) => '''
 #include <cstdint>
 #define NITRO_EXPORT __attribute__((visibility("default"))) __attribute__((used))
 struct Hybrid_$lib { virtual int answer() = 0; virtual ~Hybrid_$lib() {} };
@@ -45,8 +44,7 @@ __asm__(
 
 // A user impl in the shape of nitrogen's stub: it registers itself ONLY from a
 // static constructor, so nothing references this translation unit.
-String _impl(String lib) =>
-    '''
+String _impl(String lib) => '''
 struct Hybrid_$lib { virtual int answer() = 0; virtual ~Hybrid_$lib() {} };
 extern "C" void ${lib}_register_impl(Hybrid_$lib*);
 class Hybrid_${lib}_Impl final : public Hybrid_$lib { public: int answer() override { return 42; } };

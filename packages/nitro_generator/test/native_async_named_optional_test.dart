@@ -9,28 +9,40 @@ import 'package:test/test.dart';
 import 'test_utils.dart';
 
 BridgeSpec _spec({required bool nativeAsync, required bool async}) => BridgeSpec(
-  dartClassName: 'Printer', lib: 'printer', namespace: 'printer',
-  iosImpl: NativeImpl.swift, androidImpl: NativeImpl.kotlin,
+  dartClassName: 'Printer',
+  lib: 'printer',
+  namespace: 'printer',
+  iosImpl: NativeImpl.swift,
+  androidImpl: NativeImpl.kotlin,
   sourceUri: 'printer.native.dart',
   recordTypes: [
-    BridgeRecordType(name: 'PrintResult', fields: [
-      BridgeRecordField(name: 'ok', dartType: 'bool', kind: RecordFieldKind.primitive),
-    ]),
-    BridgeRecordType(name: 'PrintSettings', fields: [
-      BridgeRecordField(name: 'copies', dartType: 'int', kind: RecordFieldKind.primitive),
-    ]),
+    BridgeRecordType(
+      name: 'PrintResult',
+      fields: [
+        BridgeRecordField(name: 'ok', dartType: 'bool', kind: RecordFieldKind.primitive),
+      ],
+    ),
+    BridgeRecordType(
+      name: 'PrintSettings',
+      fields: [
+        BridgeRecordField(name: 'copies', dartType: 'int', kind: RecordFieldKind.primitive),
+      ],
+    ),
   ],
   functions: [
     BridgeFunction(
-      dartName: 'printText', cSymbol: 'printer_print_text',
-      isAsync: async, isNativeAsync: nativeAsync,
+      dartName: 'printText',
+      cSymbol: 'printer_print_text',
+      isAsync: async,
+      isNativeAsync: nativeAsync,
       returnType: BridgeType(name: 'PrintResult', isRecord: true, isFuture: async || nativeAsync),
       params: [
         BridgeParam(name: 'text', type: BridgeType(name: 'String')),
         BridgeParam(
           name: 'settings',
           type: BridgeType(name: 'PrintSettings?', isRecord: true, isNullable: true),
-          isNamed: true, isOptional: true,
+          isNamed: true,
+          isOptional: true,
         ),
       ],
     ),
@@ -53,8 +65,7 @@ void main() {
   });
 
   test('the hint no longer claims records are JSON-serialized', () {
-    final issue = SpecValidator.validate(_spec(nativeAsync: false, async: false))
-        .firstWhere((i) => i.code == 'SYNC_RECORD_RETURN');
+    final issue = SpecValidator.validate(_spec(nativeAsync: false, async: false)).firstWhere((i) => i.code == 'SYNC_RECORD_RETURN');
     expect(issue.hint, isNot(contains('JSON')));
     expect(issue.hint, contains('@NitroNativeAsync'));
   });
@@ -81,9 +92,15 @@ void main() {
     BridgeSpec webSpec() {
       final base = _spec(nativeAsync: true, async: false);
       return BridgeSpec(
-        dartClassName: base.dartClassName, lib: base.lib, namespace: base.namespace,
-        iosImpl: NativeImpl.cpp, androidImpl: NativeImpl.cpp, webImpl: NativeImpl.wasm,
-        sourceUri: base.sourceUri, recordTypes: base.recordTypes, functions: base.functions,
+        dartClassName: base.dartClassName,
+        lib: base.lib,
+        namespace: base.namespace,
+        iosImpl: NativeImpl.cpp,
+        androidImpl: NativeImpl.cpp,
+        webImpl: NativeImpl.wasm,
+        sourceUri: base.sourceUri,
+        recordTypes: base.recordTypes,
+        functions: base.functions,
       );
     }
 
@@ -105,5 +122,4 @@ void main() {
       expect(ffi, contains(sig));
     });
   });
-
 }

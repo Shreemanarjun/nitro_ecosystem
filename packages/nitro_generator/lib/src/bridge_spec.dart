@@ -133,10 +133,8 @@ class BridgeSpec {
     if (!f.isAsync || f.isNativeAsync || f.isResult || f.zeroCopyReturn || f.asyncTimeout != null || f.mainThread) return false;
     final rt = f.returnType;
     final base = rt.baseName;
-    final retOk = rt.name == 'void' ||
-        const {'int', 'double', 'bool', 'String', 'DateTime', 'uint64'}.contains(base) ||
-        isEnumName(base) || isStructName(base) || isVariantName(base) || rt.isAnyMap ||
-        (rt.isRecord && !rt.isMap);
+    final retOk =
+        rt.name == 'void' || const {'int', 'double', 'bool', 'String', 'DateTime', 'uint64'}.contains(base) || isEnumName(base) || isStructName(base) || isVariantName(base) || rt.isAnyMap || (rt.isRecord && !rt.isMap);
     if (!retOk) return false;
     return f.params.every((p) {
       final t = p.type;
@@ -154,7 +152,11 @@ class BridgeSpec {
 
   /// The C symbol the Dart FFI part binds for [f] on native targets.
   String nativeSymbol(BridgeFunction f) =>
-      fireAndForget(f) ? '${f.cSymbol}_fnf' : dispatchesAsync(f) ? '${f.cSymbol}_dispatch' : f.cSymbol;
+      fireAndForget(f)
+          ? '${f.cSymbol}_fnf'
+          : dispatchesAsync(f)
+          ? '${f.cSymbol}_dispatch'
+          : f.cSymbol;
 
   /// True when the iOS platform uses a direct C++ implementation.
   bool get iosIsCpp => iosImpl is CppImpl;
@@ -293,9 +295,7 @@ class BridgeSpec {
     };
     if (!wraps) return null;
     final method = f.dartName[0].toUpperCase() + f.dartName.substring(1);
-    final wireField = wire == WrappedWire.asIs
-        ? field
-        : BridgeRecordField(name: field.name, dartType: field.isNullable ? 'int?' : 'int', kind: RecordFieldKind.primitive, isNullable: field.isNullable);
+    final wireField = wire == WrappedWire.asIs ? field : BridgeRecordField(name: field.name, dartType: field.isNullable ? 'int?' : 'int', kind: RecordFieldKind.primitive, isNullable: field.isNullable);
     return WrappedCarrier(BridgeRecordType(name: '$dartClassName${method}Ok', fields: [wireField]), wire: wire);
   }
 
@@ -308,7 +308,10 @@ class BridgeSpec {
 
   /// This module's result wrappers (see [resultWrapper]), one per method that
   /// needs one.
-  late final List<BridgeRecordType> resultWrappers = [for (final f in functions) if (resultWrapper(f) case final w?) w];
+  late final List<BridgeRecordType> resultWrappers = [
+    for (final f in functions)
+      if (resultWrapper(f) case final w?) w,
+  ];
 
   /// Every record the native codecs declare: this module's own, then its
   /// result wrappers.
@@ -344,6 +347,7 @@ class BridgeSpec {
       },
     );
   }
+
   /// True when any record of this module can lend its buffer: the bridge then
   /// exports `<lib>_nitro_adopt` and Dart routes frees through `keptAlive`.
   late final bool lendsRecordBuffers = recordTypes.any((r) => recordLendsBytes(r.name));
@@ -365,8 +369,7 @@ class BridgeSpec {
   /// each field is a non-null `int`, `double`, `bool` or `String`. Such a
   /// struct can be a map value or a callback's return value; the C++ inline
   /// codec reads no other field kind.
-  bool isFlatStruct(String name) =>
-      _structIndex[name]?.fields.every((f) => !f.type.isNullable && const {'int', 'double', 'bool', 'String'}.contains(f.type.name)) ?? false;
+  bool isFlatStruct(String name) => _structIndex[name]?.fields.every((f) => !f.type.isNullable && const {'int', 'double', 'bool', 'String'}.contains(f.type.name)) ?? false;
 
   /// The `@HybridStruct` value types of the String-key maps this module's
   /// methods and properties carry.
@@ -1216,6 +1219,5 @@ typedef ImportedSpec = ({String uri, String lib, bool isTypeOnly, bool targetsWe
 extension ImportedSpecImports on ImportedSpec {
   /// Its dart:ffi library when it uses the web-split layout (a type-only file
   /// imported by a web module always does), else null — the part has it all.
-  String? ffiLibraryUriFor(BridgeSpec importer) =>
-      isTypeOnly && importer.targetsWeb || targetsWeb ? uri.replaceFirstMapped(RegExp(r'([^/]+)\.native\.dart$'), (m) => 'generated/native/${m[1]}.ffi.g.dart') : null;
+  String? ffiLibraryUriFor(BridgeSpec importer) => isTypeOnly && importer.targetsWeb || targetsWeb ? uri.replaceFirstMapped(RegExp(r'([^/]+)\.native\.dart$'), (m) => 'generated/native/${m[1]}.ffi.g.dart') : null;
 }

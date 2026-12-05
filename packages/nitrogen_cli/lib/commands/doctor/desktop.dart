@@ -134,10 +134,7 @@ extension _DoctorDesktopChecks on DoctorCommand {
     final override = RegExp(r'^\s*[\w:<>&,\s\*]+?\b(\w+)\s*\([^;{]*\)\s*(?:const\s+)?override\b', multiLine: true);
     Set<String> names(RegExp re, File f) => re.allMatches(_withCppIncludes(f)).map((m) => m.group(1)!).toSet();
 
-    for (final header in generatedCpp
-        .listSync()
-        .whereType<File>()
-        .where((f) => f.path.endsWith('.native.g.h'))) {
+    for (final header in generatedCpp.listSync().whereType<File>().where((f) => f.path.endsWith('.native.g.h'))) {
       final required = names(pureVirtual, header);
       if (required.isEmpty) continue;
       final stem = p.basename(header.path).replaceAll('.native.g.h', '');
@@ -178,7 +175,11 @@ extension _DoctorDesktopChecks on DoctorCommand {
 
       // User C++ impl files (anything not generated or dart_api_dl) in src/
       // and in every desktop impl dir CMake actually compiles.
-      final implDirs = {'src', for (final d in ['linux', 'windows']) if (Directory(p.join(ctx.root.path, d)).existsSync()) _compiledImplDir(ctx.root.path, d)};
+      final implDirs = {
+        'src',
+        for (final d in ['linux', 'windows'])
+          if (Directory(p.join(ctx.root.path, d)).existsSync()) _compiledImplDir(ctx.root.path, d),
+      };
       final cppImplFiles = [
         for (final d in implDirs)
           if (Directory(p.join(ctx.root.path, d)) case final dir when dir.existsSync())
@@ -210,10 +211,11 @@ extension _DoctorDesktopChecks on DoctorCommand {
   }
 
   void _checkCocoaPodsPermissions(_DoctorCtx ctx) {
-    final podfiles = [
-      File(p.join(ctx.root.path, 'ios', 'Podfile')),
-      File(p.join(ctx.root.path, 'macos', 'Podfile')),
-    ].where((f) => f.existsSync()).toList();
+    final podfiles =
+        [
+          File(p.join(ctx.root.path, 'ios', 'Podfile')),
+          File(p.join(ctx.root.path, 'macos', 'Podfile')),
+        ].where((f) => f.existsSync()).toList();
     if (podfiles.isNotEmpty) {
       final podsSec = DoctorSection('CocoaPods Permissions');
       ctx.sections.add(podsSec);
@@ -268,9 +270,10 @@ extension _DoctorDesktopChecks on DoctorCommand {
             ctx.err(
               exSec,
               'example/$platform/: project.pbxproj references Pods_Runner.framework but Podfile is missing',
-              hint: hasPodfileLock
-                  ? 'Podfile.lock exists but Podfile was deleted. Recreate it then run: cd example/$platform && pod install'
-                  : 'Run: flutter pub get  (regenerates Podfile), then: cd example/$platform && pod install',
+              hint:
+                  hasPodfileLock
+                      ? 'Podfile.lock exists but Podfile was deleted. Recreate it then run: cd example/$platform && pod install'
+                      : 'Run: flutter pub get  (regenerates Podfile), then: cd example/$platform && pod install',
             );
           } else {
             // Podfile exists — check if Pods have been installed (framework built)
@@ -309,9 +312,7 @@ String _withCppIncludes(File f, [Set<String>? seen]) {
   if (!seen.add(p.canonicalize(f.path)) || !f.existsSync()) return '';
   final src = f.readAsStringSync();
   final included = [
-    for (final m in RegExp(r'^\s*#include\s+"([^"]+\.cpp)"', multiLine: true).allMatches(src))
-      _withCppIncludes(File(p.join(f.parent.path, m.group(1)!)), seen),
+    for (final m in RegExp(r'^\s*#include\s+"([^"]+\.cpp)"', multiLine: true).allMatches(src)) _withCppIncludes(File(p.join(f.parent.path, m.group(1)!)), seen),
   ];
   return [src, ...included].join('\n');
 }
-

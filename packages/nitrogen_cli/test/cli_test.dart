@@ -15,15 +15,16 @@ void main() {
     late CommandRunner runner;
 
     setUp(() {
-      runner = CommandRunner('nitrogen', 'test')
-        ..addCommand(InitCommand())
-        ..addCommand(GenerateCommand())
-        ..addCommand(LinkCommand())
-        ..addCommand(DoctorCommand())
-        ..addCommand(MigrateCommand())
-        ..addCommand(UpdateCommand())
-        ..addCommand(OpenCommand())
-        ..addCommand(WatchCommand());
+      runner =
+          CommandRunner('nitrogen', 'test')
+            ..addCommand(InitCommand())
+            ..addCommand(GenerateCommand())
+            ..addCommand(LinkCommand())
+            ..addCommand(DoctorCommand())
+            ..addCommand(MigrateCommand())
+            ..addCommand(UpdateCommand())
+            ..addCommand(OpenCommand())
+            ..addCommand(WatchCommand());
     });
 
     test('all commands are registered', () {

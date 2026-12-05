@@ -88,7 +88,8 @@ BridgeSpec _asyncStructListReturnSpec() => BridgeSpec(
     BridgeFunction(
       dartName: 'fetchPrinters',
       cSymbol: 'print_module_fetch_printers',
-      isAsync: true, asyncTimeout: 1000,
+      isAsync: true,
+      asyncTimeout: 1000,
       returnType: BridgeType(
         name: 'List<Printer>',
         isRecord: true,

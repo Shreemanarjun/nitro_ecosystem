@@ -53,21 +53,22 @@ class SwiftPropertyEmitter {
 
     if (prop.hasGetter) {
       final isEnumProp = spec.isEnumName(propTypeBase);
-      final getRetType = isVariantProp
-          ? 'UnsafeMutablePointer<UInt8>?'
-          : isString
-          ? 'UnsafeMutablePointer<CChar>?'
-          : isBool && isNullableProp
-          ? 'UnsafeMutablePointer<UInt8>?'
-          : isBool
-          ? 'Int8'
-          : isEnumProp
-          ? 'Int64'
-          : (isNullableProp && isDouble)
-          ? 'UnsafeMutablePointer<UInt8>?'
-          : (isNullableProp && isInt)
-          ? 'UnsafeMutablePointer<UInt8>?'
-          : swiftType;
+      final getRetType =
+          isVariantProp
+              ? 'UnsafeMutablePointer<UInt8>?'
+              : isString
+              ? 'UnsafeMutablePointer<CChar>?'
+              : isBool && isNullableProp
+              ? 'UnsafeMutablePointer<UInt8>?'
+              : isBool
+              ? 'Int8'
+              : isEnumProp
+              ? 'Int64'
+              : (isNullableProp && isDouble)
+              ? 'UnsafeMutablePointer<UInt8>?'
+              : (isNullableProp && isInt)
+              ? 'UnsafeMutablePointer<UInt8>?'
+              : swiftType;
       writer.line('@_cdecl("_${spec.namespace}_call_get_${prop.dartName}")');
       writer.line('public func _${spec.namespace}_call_get_${prop.dartName}() -> $getRetType {');
       if (isVariantProp) {
@@ -114,23 +115,24 @@ class SwiftPropertyEmitter {
     if (prop.hasSetter) {
       final isEnumProp = spec.isEnumName(propTypeBase);
       final isStructProp = spec.isStructName(propTypeBase);
-      final setParamType = isVariantProp
-          ? 'UnsafePointer<UInt8>?'
-          : isBool && isNullableProp
-          ? 'UnsafeMutablePointer<UInt8>?'
-          : isBool
-          ? 'Int8'
-          : isString
-          ? 'UnsafePointer<CChar>?'
-          : isEnumProp
-          ? 'Int64'
-          : isStructProp
-          ? 'UnsafeRawPointer?'
-          : (isNullableProp && isDouble)
-          ? 'UnsafeMutablePointer<UInt8>?'
-          : (isNullableProp && isInt)
-          ? 'UnsafeMutablePointer<UInt8>?'
-          : swiftType;
+      final setParamType =
+          isVariantProp
+              ? 'UnsafePointer<UInt8>?'
+              : isBool && isNullableProp
+              ? 'UnsafeMutablePointer<UInt8>?'
+              : isBool
+              ? 'Int8'
+              : isString
+              ? 'UnsafePointer<CChar>?'
+              : isEnumProp
+              ? 'Int64'
+              : isStructProp
+              ? 'UnsafeRawPointer?'
+              : (isNullableProp && isDouble)
+              ? 'UnsafeMutablePointer<UInt8>?'
+              : (isNullableProp && isInt)
+              ? 'UnsafeMutablePointer<UInt8>?'
+              : swiftType;
       writer.line('@_cdecl("_${spec.namespace}_call_set_${prop.dartName}")');
       writer.line('public func _${spec.namespace}_call_set_${prop.dartName}(_ value: $setParamType) {');
       if (isVariantProp) {

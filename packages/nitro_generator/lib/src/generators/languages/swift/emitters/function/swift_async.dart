@@ -6,8 +6,7 @@ part of '../swift_function_emitter.dart';
 /// `guard let impl` for a method stub: with no implementation registered the
 /// call raises NotRegistered (the Obj-C++ shim reports it to Dart); [ret] is
 /// the placeholder the stub returns after the raise, empty for void.
-String _implGuard(BridgeSpec spec, String ret) =>
-    '    guard let impl = ${spec.dartClassName}Registry.impl else { ${spec.dartClassName}Registry.raiseNotRegistered(); return${ret.isEmpty ? '' : ' $ret'} }';
+String _implGuard(BridgeSpec spec, String ret) => '    guard let impl = ${spec.dartClassName}Registry.impl else { ${spec.dartClassName}Registry.raiseNotRegistered(); return${ret.isEmpty ? '' : ' $ret'} }';
 
 /// Surfaces `_thrownError`, caught inside the Task, to Dart: the Obj-C++
 /// shim around this stub catches the NSException and reports it.
@@ -201,7 +200,9 @@ void _emitAsync(
       case 'DateTime?':
         writer.line('    let _out_ndt = UnsafeMutablePointer<UInt8>.allocate(capacity: 9)');
         writer.line('    _out_ndt[0] = result != nil ? 1 : 0');
-        writer.line('    if let _v = result ?? nil { Swift.withUnsafeBytes(of: Int64((_v.timeIntervalSince1970 * 1000).rounded())) { UnsafeMutableRawPointer(_out_ndt + 1).copyMemory(from: \$0.baseAddress!, byteCount: 8) } }');
+        writer.line(
+          '    if let _v = result ?? nil { Swift.withUnsafeBytes(of: Int64((_v.timeIntervalSince1970 * 1000).rounded())) { UnsafeMutableRawPointer(_out_ndt + 1).copyMemory(from: \$0.baseAddress!, byteCount: 8) } }',
+        );
         writer.line('    return _out_ndt');
       case _ when isEnumRet:
         writer.line('    return result?.rawValue ?? $defaultVal');
@@ -228,11 +229,12 @@ void _emitAsync(
         writer.line('    return _out_nu');
       case _ when func.returnType.isNullable:
         final base = bareTypeName(func.returnType.name);
-        final nullSentinel = base == 'int'
-            ? 'Int64.min'
-            : base == 'double'
-            ? 'Double.nan'
-            : defaultVal;
+        final nullSentinel =
+            base == 'int'
+                ? 'Int64.min'
+                : base == 'double'
+                ? 'Double.nan'
+                : defaultVal;
         writer.line('    return result ?? $nullSentinel');
       default:
         writer.line('    return result ?? $defaultVal');

@@ -103,34 +103,36 @@ List<BridgeFunction> _extractFunctions(
       mainThread: mainThreadChecker.hasAnnotationOf(m),
       asyncTimeout: asyncTimeout,
       isResult: isResult,
-      resultField: isResult
-          ? BridgeRecordField(
-              name: 'value',
-              dartType: returnDartType.getDisplayString(),
-              kind: _recordFieldKind(returnDartType, recordTypeNames, structTypeNames, enumTypeNames),
-              itemTypeName: _listItemTypeName(returnDartType),
-              isNullable: returnDartType.nullabilitySuffix == NullabilitySuffix.question,
-            )
-          : null,
+      resultField:
+          isResult
+              ? BridgeRecordField(
+                name: 'value',
+                dartType: returnDartType.getDisplayString(),
+                kind: _recordFieldKind(returnDartType, recordTypeNames, structTypeNames, enumTypeNames),
+                itemTypeName: _listItemTypeName(returnDartType),
+                isNullable: returnDartType.nullabilitySuffix == NullabilitySuffix.question,
+              )
+              : null,
       isGetter: m is PropertyAccessorElement,
-      params: m.formalParameters.map((p) {
-        return BridgeParam(
-          name: p.name!,
-          type: _makeBridgeType(
-            p.type,
-            recordTypeNames,
-            knownTypeNames: knownTypeNames,
-            structTypeNames: structTypeNames,
-            enumTypeNames: enumTypeNames,
-            variantTypeNames: variantTypeNames,
-            tupleTypeNames: tupleTypeNames,
-          ),
-          zeroCopy: zeroCopyChecker.hasAnnotationOf(p),
-          isNamed: p.isNamed,
-          isOptional: p.isOptional,
-          defaultLiteral: p.defaultValueCode,
-        );
-      }).toList(),
+      params:
+          m.formalParameters.map((p) {
+            return BridgeParam(
+              name: p.name!,
+              type: _makeBridgeType(
+                p.type,
+                recordTypeNames,
+                knownTypeNames: knownTypeNames,
+                structTypeNames: structTypeNames,
+                enumTypeNames: enumTypeNames,
+                variantTypeNames: variantTypeNames,
+                tupleTypeNames: tupleTypeNames,
+              ),
+              zeroCopy: zeroCopyChecker.hasAnnotationOf(p),
+              isNamed: p.isNamed,
+              isOptional: p.isOptional,
+              defaultLiteral: p.defaultValueCode,
+            );
+          }).toList(),
       lineNumber: _lineOf(m),
     );
   }).toList();
@@ -177,17 +179,18 @@ List<BridgeEntryPoint> _extractEntryPoints(
         isAsync: isAsync,
         isStream: isStream,
         returnType: ret is VoidType ? BridgeType(name: 'void') : make(ret),
-        params: el.formalParameters
-            .map(
-              (p) => BridgeParam(
-                name: p.name!,
-                type: make(p.type),
-                isNamed: p.isNamed,
-                isOptional: p.isOptional,
-                defaultLiteral: p.defaultValueCode,
-              ),
-            )
-            .toList(),
+        params:
+            el.formalParameters
+                .map(
+                  (p) => BridgeParam(
+                    name: p.name!,
+                    type: make(p.type),
+                    isNamed: p.isNamed,
+                    isOptional: p.isOptional,
+                    defaultLiteral: p.defaultValueCode,
+                  ),
+                )
+                .toList(),
       ),
     );
   }
@@ -231,17 +234,18 @@ List<BridgeEntryPoint> _extractEntryPoints(
         dartName: name,
         registerSymbol: '${ns}_register_${_toSnakeCase(name)}_stream',
         releaseSymbol: '${ns}_release_${_toSnakeCase(name)}_stream',
-        itemType: itemDartType != null
-            ? _makeBridgeType(
-                itemDartType,
-                recordTypeNames,
-                knownTypeNames: knownTypeNames,
-                structTypeNames: structTypeNames,
-                enumTypeNames: enumTypeNames,
-                variantTypeNames: variantTypeNames,
-                tupleTypeNames: tupleTypeNames,
-              )
-            : BridgeType(name: 'dynamic'),
+        itemType:
+            itemDartType != null
+                ? _makeBridgeType(
+                  itemDartType,
+                  recordTypeNames,
+                  knownTypeNames: knownTypeNames,
+                  structTypeNames: structTypeNames,
+                  enumTypeNames: enumTypeNames,
+                  variantTypeNames: variantTypeNames,
+                  tupleTypeNames: tupleTypeNames,
+                )
+                : BridgeType(name: 'dynamic'),
         backpressure: backpressure,
         batchMaxSize: batchMaxSize,
         isMethodStyle: true,
@@ -271,17 +275,18 @@ List<BridgeEntryPoint> _extractEntryPoints(
         dartName: name,
         registerSymbol: '${ns}_register_${_toSnakeCase(name)}_stream',
         releaseSymbol: '${ns}_release_${_toSnakeCase(name)}_stream',
-        itemType: itemDartType != null
-            ? _makeBridgeType(
-                itemDartType,
-                recordTypeNames,
-                knownTypeNames: knownTypeNames,
-                structTypeNames: structTypeNames,
-                enumTypeNames: enumTypeNames,
-                variantTypeNames: variantTypeNames,
-                tupleTypeNames: tupleTypeNames,
-              )
-            : BridgeType(name: 'dynamic'),
+        itemType:
+            itemDartType != null
+                ? _makeBridgeType(
+                  itemDartType,
+                  recordTypeNames,
+                  knownTypeNames: knownTypeNames,
+                  structTypeNames: structTypeNames,
+                  enumTypeNames: enumTypeNames,
+                  variantTypeNames: variantTypeNames,
+                  tupleTypeNames: tupleTypeNames,
+                )
+                : BridgeType(name: 'dynamic'),
         backpressure: backpressure,
         batchMaxSize: batchMaxSizeGetter,
         isAnnotated: ann != null,
@@ -313,30 +318,31 @@ List<BridgeEntryPoint> _extractEntryPoints(
     entry['setMainThread'] = _hasAnnotation(ac, 'MainThread');
   }
 
-  final properties = propMap.values.where((e) => e['dartType'] != null).map((e) {
-    final name = e['name'] as String;
-    final dartType = e['dartType'] as DartType;
-    return BridgeProperty(
-      dartName: name,
-      type: _makeBridgeType(
-        dartType,
-        recordTypeNames,
-        knownTypeNames: knownTypeNames,
-        structTypeNames: structTypeNames,
-        enumTypeNames: enumTypeNames,
-        variantTypeNames: variantTypeNames,
-        tupleTypeNames: tupleTypeNames,
-      ),
-      getSymbol: '${ns}_get_${_toSnakeCase(name)}',
-      setSymbol: '${ns}_set_${_toSnakeCase(name)}',
-      hasGetter: e['getter'] as bool,
-      hasSetter: e['setter'] as bool,
-      getFast: e['getFast'] == true,
-      setFast: e['setFast'] == true,
-      getMainThread: e['getMainThread'] == true,
-      setMainThread: e['setMainThread'] == true,
-    );
-  }).toList();
+  final properties =
+      propMap.values.where((e) => e['dartType'] != null).map((e) {
+        final name = e['name'] as String;
+        final dartType = e['dartType'] as DartType;
+        return BridgeProperty(
+          dartName: name,
+          type: _makeBridgeType(
+            dartType,
+            recordTypeNames,
+            knownTypeNames: knownTypeNames,
+            structTypeNames: structTypeNames,
+            enumTypeNames: enumTypeNames,
+            variantTypeNames: variantTypeNames,
+            tupleTypeNames: tupleTypeNames,
+          ),
+          getSymbol: '${ns}_get_${_toSnakeCase(name)}',
+          setSymbol: '${ns}_set_${_toSnakeCase(name)}',
+          hasGetter: e['getter'] as bool,
+          hasSetter: e['setter'] as bool,
+          getFast: e['getFast'] == true,
+          setFast: e['setFast'] == true,
+          getMainThread: e['getMainThread'] == true,
+          setMainThread: e['setMainThread'] == true,
+        );
+      }).toList();
 
   return (properties: properties, streams: streams);
 }

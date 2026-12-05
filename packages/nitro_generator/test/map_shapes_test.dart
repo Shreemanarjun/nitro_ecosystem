@@ -207,7 +207,9 @@ void main() {
           ],
         ),
       ],
-      functions: [_fn('echo', _map('Point'), [('points', _map('Point'))])],
+      functions: [
+        _fn('echo', _map('Point'), [('points', _map('Point'))]),
+      ],
     );
 
     test('Kotlin reads through the struct decoder and writes both lengths', () {

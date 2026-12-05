@@ -20,8 +20,7 @@ import 'package:nitro_generator/src/generators/languages/c_bridge/cpp_header_gen
 import 'package:nitro_generator/src/generators/languages/cpp_native/cpp_interface_generator.dart';
 import 'package:nitro_generator/src/generators/record_generator.dart';
 
-BridgeRecordField _f(String name, String type, RecordFieldKind kind, [String? item]) =>
-    BridgeRecordField(name: name, dartType: type, kind: kind, itemTypeName: item, isNullable: type.endsWith('?'));
+BridgeRecordField _f(String name, String type, RecordFieldKind kind, [String? item]) => BridgeRecordField(name: name, dartType: type, kind: kind, itemTypeName: item, isNullable: type.endsWith('?'));
 
 const _p = RecordFieldKind.primitive, _lp = RecordFieldKind.listPrimitive, _td = RecordFieldKind.typedData;
 
@@ -85,9 +84,10 @@ BridgeSpec _spec() => BridgeSpec(
 
 void _blob(RecordWriter w, TypedData d) => w.writeBlob(d.buffer.asUint8List(d.offsetInBytes, d.lengthInBytes));
 
-void _point(RecordWriter w, int i) => w
-  ..writeDouble(i * 1.5)
-  ..writeDouble(-i / 3);
+void _point(RecordWriter w, int i) =>
+    w
+      ..writeDouble(i * 1.5)
+      ..writeDouble(-i / 3);
 
 /// Framed bytes for every case: `<record>.<case>` -> `[4B len][payload]`.
 Map<String, Uint8List> _cases() {
@@ -101,9 +101,25 @@ Map<String, Uint8List> _cases() {
   // 64 / 65 chars and a late non-ASCII char: the Kotlin writer copies ASCII
   // strings of up to 64 chars itself and backs out on the first other char.
   for (final s in ['', 'ascii only', 'ünïcødé ✓ 日本語', '\u{FEFF}leading bom', 'x' * 5000, 'y' * 64, 'y' * 65, '${'z' * 63}é']) {
-    add('Scalars.${out.length}', (w) => w..writeInt(-42)..writeDouble(1e300)..writeBool(true)..writeString(s));
+    add(
+      'Scalars.${out.length}',
+      (w) =>
+          w
+            ..writeInt(-42)
+            ..writeDouble(1e300)
+            ..writeBool(true)
+            ..writeString(s),
+    );
   }
-  add('Scalars.limits', (w) => w..writeInt(-9223372036854775808)..writeDouble(double.negativeInfinity)..writeBool(false)..writeString('a'));
+  add(
+    'Scalars.limits',
+    (w) =>
+        w
+          ..writeInt(-9223372036854775808)
+          ..writeDouble(double.negativeInfinity)
+          ..writeBool(false)
+          ..writeString('a'),
+  );
 
   // Every nullable field absent, then every one present.
   add('Opt.absent', (w) {
@@ -112,14 +128,26 @@ Map<String, Uint8List> _cases() {
     }
   });
   add('Opt.present', (w) {
-    w..writeNullTag(false)..writeInt(7);
-    w..writeNullTag(false)..writeDouble(2.5);
-    w..writeNullTag(false)..writeString('présent');
-    w..writeNullTag(false)..writeBool(true);
-    w..writeNullTag(false)..writeBlob(Uint8List.fromList(List.generate(300, (i) => i & 0xff)));
+    w
+      ..writeNullTag(false)
+      ..writeInt(7);
+    w
+      ..writeNullTag(false)
+      ..writeDouble(2.5);
+    w
+      ..writeNullTag(false)
+      ..writeString('présent');
+    w
+      ..writeNullTag(false)
+      ..writeBool(true);
+    w
+      ..writeNullTag(false)
+      ..writeBlob(Uint8List.fromList(List.generate(300, (i) => i & 0xff)));
     w.writeNullTag(false);
     _blob(w, Float32List.fromList(List.generate(33, (i) => i * 0.25)));
-    w..writeNullTag(false)..writeIntList(List.generate(5, (i) => i - 2));
+    w
+      ..writeNullTag(false)
+      ..writeIntList(List.generate(5, (i) => i - 2));
     w.writeNullTag(false);
     _point(w, 9);
   });

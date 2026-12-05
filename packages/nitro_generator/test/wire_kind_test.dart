@@ -91,13 +91,22 @@ void main() {
   test('every WireKind is reachable — none is dead', () {
     final reached = {
       for (final t in [
-        _t('void'), _t('int'), _t('double'), _t('bool'), _t('String'), _t('MyEnum'),
-        _t('Uint8List'), _t('Pointer<Void>', isPointer: true), _t('MyStruct'),
-        _t('MyRecord', isRecord: true), _t('MyVariant'),
+        _t('void'),
+        _t('int'),
+        _t('double'),
+        _t('bool'),
+        _t('String'),
+        _t('MyEnum'),
+        _t('Uint8List'),
+        _t('Pointer<Void>', isPointer: true),
+        _t('MyStruct'),
+        _t('MyRecord', isRecord: true),
+        _t('MyVariant'),
         _t('List<int>', isRecord: true, recordListItemType: 'int'),
         _t('Map<String, int>', isRecord: true, isMap: true),
         _t('NitroAnyMap', isRecord: true, isMap: true, isAnyMap: true),
-        _t('void Function()', isFunction: true), _t('NativeHandle', isNativeHandle: true),
+        _t('void Function()', isFunction: true),
+        _t('NativeHandle', isNativeHandle: true),
         _t('SomeCustomType'),
       ])
         _k(t),

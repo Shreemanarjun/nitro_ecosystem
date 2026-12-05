@@ -79,11 +79,13 @@ String _swiftStarter(String module, String cls, List<String> members) {
     final prop = RegExp(r'^var (.+) \{ (get(?: async throws)?)( set)? \}$').firstMatch(m);
     if (prop != null) {
       final accessor = prop.group(2)!;
-      body.writeln(prop.group(3) != null
-          ? '    public var ${prop.group(1)} {\n        get { $todo }\n        set { $todo }\n    }'
-          : accessor == 'get'
-              ? '    public var ${prop.group(1)} { $todo }'
-              : '    public var ${prop.group(1)} { $accessor { $todo } }');
+      body.writeln(
+        prop.group(3) != null
+            ? '    public var ${prop.group(1)} {\n        get { $todo }\n        set { $todo }\n    }'
+            : accessor == 'get'
+            ? '    public var ${prop.group(1)} { $todo }'
+            : '    public var ${prop.group(1)} { $accessor { $todo } }',
+      );
     } else if (m.startsWith('func ')) {
       body.writeln('    public $m { $todo }');
     }
@@ -158,4 +160,3 @@ String? _abstractKotlinMember(String m) {
   if (tail.contains('=') || tail.contains('{')) return null;
   return m.substring(0, open) + params.toString().replaceAll(RegExp(r'\s+,'), ',').replaceAll(RegExp(r'\s+\)'), ')') + tail;
 }
-

@@ -48,8 +48,7 @@ void main() {
 
   for (final n in _packages) {
     test('$n: CHANGELOG top heading matches pubspec version ($expected)', () {
-      expect(_changelogTop(dirs[n]!), expected,
-          reason: '$n pubspec is ${versions[n]} but its CHANGELOG top is ${_changelogTop(dirs[n]!)}');
+      expect(_changelogTop(dirs[n]!), expected, reason: '$n pubspec is ${versions[n]} but its CHANGELOG top is ${_changelogTop(dirs[n]!)}');
     });
   }
 
@@ -70,8 +69,7 @@ void main() {
     for (final n in _packages) {
       final pubspec = File(p.join(dirs[n]!, 'pubspec.yaml')).readAsStringSync();
       for (final m in caretDep.allMatches(pubspec)) {
-        expect(m.group(2), expected,
-            reason: '$n depends on ${m.group(1)}: ^${m.group(2)} but the release is $expected');
+        expect(m.group(2), expected, reason: '$n depends on ${m.group(1)}: ^${m.group(2)} but the release is $expected');
       }
     }
   });

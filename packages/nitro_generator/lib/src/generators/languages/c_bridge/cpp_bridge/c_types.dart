@@ -515,18 +515,19 @@ String _jniNativeAsyncSig(
   Set<String> variantNames = const {},
   Set<String> customTypeNames = const {},
 }) {
-  final paramSig = params
-      .map(
-        (p) => _jniParamSig(
-          p,
-          enumNames,
-          structNames,
-          libPkg,
-          variantNames: variantNames,
-          customTypeNames: customTypeNames,
-        ),
-      )
-      .join();
+  final paramSig =
+      params
+          .map(
+            (p) => _jniParamSig(
+              p,
+              enumNames,
+              structNames,
+              libPkg,
+              variantNames: variantNames,
+              customTypeNames: customTypeNames,
+            ),
+          )
+          .join();
   // 'J' prefix for instanceId, then params, then 'J' for the error-struct
   // address (errPtr), then 'J' for dartPort (Point 13).
   return '(J${paramSig}JJ)V';

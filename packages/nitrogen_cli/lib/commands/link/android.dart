@@ -12,7 +12,10 @@ part of '../link_command.dart';
 /// own C/C++ sources define JNI entry points keeps every library eager.
 List<String> androidEagerLibs(List<ModuleInfo> modules, Set<String> androidCppLibs, {String baseDir = '.'}) {
   if (_pluginDefinesJni(baseDir)) return [for (final m in modules) m.lib];
-  return [for (final m in modules) if (!androidCppLibs.contains(m.lib)) m.lib];
+  return [
+    for (final m in modules)
+      if (!androidCppLibs.contains(m.lib)) m.lib,
+  ];
 }
 
 bool _pluginDefinesJni(String baseDir) {
@@ -39,10 +42,16 @@ bool _pluginDefinesJni(String baseDir) {
 /// [androidCppLibs]: the modules with no Kotlin side on Android.
 /// Returns the Kotlin modules.
 List<Map<String, String>> linkAndroidModules(String pluginName, List<ModuleInfo> modules, Set<String> androidCppLibs, String baseDir) {
-  final kotlinModules = [for (final m in modules) if (!androidCppLibs.contains(m.lib)) m.toMap()];
+  final kotlinModules = [
+    for (final m in modules)
+      if (!androidCppLibs.contains(m.lib)) m.toMap(),
+  ];
   if (kotlinModules.isNotEmpty) linkKotlinPlugin(pluginName, kotlinModules, baseDir: baseDir);
   linkAndroidLoads(modules, androidCppLibs, baseDir);
-  purgeStaleCppKotlinRegistrations([for (final m in modules) if (androidCppLibs.contains(m.lib)) m], baseDir: baseDir);
+  purgeStaleCppKotlinRegistrations([
+    for (final m in modules)
+      if (androidCppLibs.contains(m.lib)) m,
+  ], baseDir: baseDir);
   return kotlinModules;
 }
 
@@ -51,7 +60,10 @@ List<Map<String, String>> linkAndroidModules(String pluginName, List<ModuleInfo>
 void linkAndroidLoads(List<ModuleInfo> modules, Set<String> androidCppLibs, String baseDir) {
   final eager = androidEagerLibs(modules, androidCppLibs, baseDir: baseDir);
   linkKotlinLoadLibraries(eager, baseDir: baseDir);
-  unlinkKotlinLoadLibraries([for (final m in modules) if (!eager.contains(m.lib)) m.lib], baseDir: baseDir);
+  unlinkKotlinLoadLibraries([
+    for (final m in modules)
+      if (!eager.contains(m.lib)) m.lib,
+  ], baseDir: baseDir);
 }
 
 /// Removes `System.loadLibrary("lib")` for [libs] from the Kotlin plugin: an
@@ -72,9 +84,11 @@ void unlinkKotlinLoadLibraries(List<String> libs, {String baseDir = '.'}) {
         if (m[1] != lib) m[1]!,
     ];
     next = next
-        .replaceAllMapped(RegExp(r'^[ \t]*//[^\n]*\b' + name + r'\b[^\n]*\r?\n(?=[ \t]*' + call + r'[ \t]*\r?\n)', multiLine: true),
-            // A comment that also describes another library stays.
-            (c) => others.any((o) => RegExp(r'\b' + RegExp.escape(o) + r'\b').hasMatch(c[0]!)) ? c[0]! : '')
+        .replaceAllMapped(
+          RegExp(r'^[ \t]*//[^\n]*\b' + name + r'\b[^\n]*\r?\n(?=[ \t]*' + call + r'[ \t]*\r?\n)', multiLine: true),
+          // A comment that also describes another library stays.
+          (c) => others.any((o) => RegExp(r'\b' + RegExp.escape(o) + r'\b').hasMatch(c[0]!)) ? c[0]! : '',
+        )
         .replaceAll(RegExp(r'^[ \t]*' + call + r'[ \t]*\r?\n', multiLine: true), '')
         .replaceAll(RegExp(call + r'[ \t]*(\r?\n[ \t]*)?'), '');
   }
@@ -84,11 +98,7 @@ void unlinkKotlinLoadLibraries(List<String> libs, {String baseDir = '.'}) {
 File? _kotlinPluginFile(String baseDir) {
   final kotlinDir = Directory(p.join(baseDir, 'android', 'src', 'main', 'kotlin'));
   if (!kotlinDir.existsSync()) return null;
-  return kotlinDir
-      .listSync(recursive: true, followLinks: false)
-      .whereType<File>()
-      .where((f) => !f.path.contains('.symlinks') && f.path.endsWith('Plugin.kt'))
-      .firstOrNull;
+  return kotlinDir.listSync(recursive: true, followLinks: false).whereType<File>().where((f) => !f.path.contains('.symlinks') && f.path.endsWith('Plugin.kt')).firstOrNull;
 }
 
 /// Ensures `System.loadLibrary("lib")` is present in the Kotlin plugin's
@@ -512,18 +522,17 @@ void linkAndroid(
 /// already has an `android {}` block or applies the Android library/application
 /// plugin; only a module should have `android {}`/`dependencies {}` fabricated.
 bool _looksLikeAndroidModule(String content) =>
-    RegExp(r'\bandroid\s*\{').hasMatch(content) ||
-    content.contains('com.android.library') ||
-    content.contains('com.android.application');
+    RegExp(r'\bandroid\s*\{').hasMatch(content) || content.contains('com.android.library') || content.contains('com.android.application');
 
 ({String content, bool modified}) _gradleEnsureKotlinSrcDirs(
   String content,
   bool isKts,
 ) {
   var modified = false;
-  final srcDirsLine = isKts
-      ? r'            kotlin.srcDirs += setOf("${project.projectDir}/../lib/src/generated/kotlin")'
-      : r'            kotlin.srcDirs += "${project.projectDir}/../lib/src/generated/kotlin"';
+  final srcDirsLine =
+      isKts
+          ? r'            kotlin.srcDirs += setOf("${project.projectDir}/../lib/src/generated/kotlin")'
+          : r'            kotlin.srcDirs += "${project.projectDir}/../lib/src/generated/kotlin"';
 
   // 1. Ensure kotlin.srcDirs for generated Kotlin bridges.
   //    .bridge.g.kt files live in lib/src/generated/kotlin/ — Gradle must see
@@ -648,10 +657,11 @@ bool _gradleInComment(String s, int index) {
     // (`// defaultConfig { minSdk = 21 }` is a common leftover). Its indentation
     // is captured when the block starts its line; it may also follow other
     // code on the same line, and then there is none to copy.
-    final defaultConfigMatch = RegExp(r'(?:^([ \t]*))?\bdefaultConfig\s*\{(?:([^{}\n]*)\})?', multiLine: true)
-        .allMatches(content, androidMatch.end)
-        .where((m) => !_gradleInComment(content, m.start + (m.group(1)?.length ?? 0)))
-        .firstOrNull;
+    final defaultConfigMatch =
+        RegExp(
+          r'(?:^([ \t]*))?\bdefaultConfig\s*\{(?:([^{}\n]*)\})?',
+          multiLine: true,
+        ).allMatches(content, androidMatch.end).where((m) => !_gradleInComment(content, m.start + (m.group(1)?.length ?? 0))).firstOrNull;
     if (defaultConfigMatch != null) {
       final indent = defaultConfigMatch.group(1) ?? '';
       // A single-line block (`defaultConfig { minSdk = 24 }`, common and
@@ -662,9 +672,10 @@ bool _gradleInComment(String s, int index) {
       // Anything else after the opener on its line (`defaultConfig { ndk { … } }`)
       // moves to the next line, or it would follow the inserted call on the same one.
       final sameLine = RegExp(r'[ \t]*(?=\S)').matchAsPrefix(content, defaultConfigMatch.end);
-      content = oneLineBody == null
-          ? content.replaceRange(defaultConfigMatch.end, sameLine?.end ?? defaultConfigMatch.end, sameLine == null ? lines : '$lines\n$indent    ')
-          : content.replaceRange(defaultConfigMatch.start, defaultConfigMatch.end, '${indent}defaultConfig {$lines\n$indent}');
+      content =
+          oneLineBody == null
+              ? content.replaceRange(defaultConfigMatch.end, sameLine?.end ?? defaultConfigMatch.end, sameLine == null ? lines : '$lines\n$indent    ')
+              : content.replaceRange(defaultConfigMatch.start, defaultConfigMatch.end, '${indent}defaultConfig {$lines\n$indent}');
     } else {
       // No defaultConfig, but android {} exists → add defaultConfig inside it.
       content = content.replaceRange(androidMatch.end, androidMatch.end, '\n    defaultConfig {\n        $consumerRules\n    }');
@@ -801,15 +812,16 @@ void linkAndroidConsumerRules(
 
   final bridgePackages = kotlinModules.map((m) => 'nitro.${(m['lib'] ?? '').replaceAll('-', '_')}_module').toSet().toList()..sort();
 
-  final block = StringBuffer()
-    ..writeln(_nitroConsumerRulesBeginMarker)
-    ..writeln('# The generated Nitro JNI bridge and its hand-written impl are reached')
-    ..writeln('# from C++ via FindClass + GetStaticMethodID by exact name and signature.')
-    ..writeln('# includedescriptorclasses additionally keeps the parameter/return types')
-    ..writeln('# referenced in those signatures — without it R8 full mode can still')
-    ..writeln('# rename/merge them, producing a VerifyError at the JNI call site even')
-    ..writeln('# though the method itself is "kept". See linkAndroidConsumerRules in')
-    ..writeln('# nitrogen_cli for the full explanation.');
+  final block =
+      StringBuffer()
+        ..writeln(_nitroConsumerRulesBeginMarker)
+        ..writeln('# The generated Nitro JNI bridge and its hand-written impl are reached')
+        ..writeln('# from C++ via FindClass + GetStaticMethodID by exact name and signature.')
+        ..writeln('# includedescriptorclasses additionally keeps the parameter/return types')
+        ..writeln('# referenced in those signatures — without it R8 full mode can still')
+        ..writeln('# rename/merge them, producing a VerifyError at the JNI call site even')
+        ..writeln('# though the method itself is "kept". See linkAndroidConsumerRules in')
+        ..writeln('# nitrogen_cli for the full explanation.');
   for (final pkg in bridgePackages) {
     block.writeln('-keep,includedescriptorclasses class $pkg.** {');
     block.writeln('    *;');

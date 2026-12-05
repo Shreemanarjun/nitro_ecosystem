@@ -174,7 +174,8 @@ BridgeSpec _mixedSpec() => BridgeSpec(
     BridgeFunction(
       dartName: 'asyncFetch',
       cSymbol: 'mixed_async_fetch',
-      isAsync: true, asyncTimeout: 1000,
+      isAsync: true,
+      asyncTimeout: 1000,
       returnType: BridgeType(name: 'String'),
       params: [],
     ),

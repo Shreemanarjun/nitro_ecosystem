@@ -164,13 +164,14 @@ extension _PlatformRules on _Rules {
       // (records, variants, maps). Prims, enums, DateTime, String, TypedData
       // and nested structs are supported.
       for (final st in spec.structs) {
-        final unsupported = st.fields.where((f) {
-          final base = bareTypeName(f.type.name);
-          // Mirrors _fieldSlot in web_bridge_generator.dart — keep in sync.
-          if (spec.isEnumName(base) || spec.isStructName(base) || f.type.isTypedData) return false;
-          if (base == 'String') return false;
-          return base != 'int' && base != 'uint64' && base != 'double' && base != 'bool' && base != 'DateTime';
-        }).toList();
+        final unsupported =
+            st.fields.where((f) {
+              final base = bareTypeName(f.type.name);
+              // Mirrors _fieldSlot in web_bridge_generator.dart — keep in sync.
+              if (spec.isEnumName(base) || spec.isStructName(base) || f.type.isTypedData) return false;
+              if (base == 'String') return false;
+              return base != 'int' && base != 'uint64' && base != 'double' && base != 'bool' && base != 'DateTime';
+            }).toList();
         if (unsupported.isNotEmpty) {
           issues.add(
             ValidationIssue(

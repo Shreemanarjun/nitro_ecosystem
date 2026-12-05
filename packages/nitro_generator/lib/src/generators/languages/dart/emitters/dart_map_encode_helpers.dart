@@ -235,7 +235,12 @@ void _emitMapBinaryHelpers(CodeWriter writer, String vt, BridgeSpec spec) {
   final isRecordOrVariant = isRecord || isVariant;
   // Encode helper: Map<String, VT> → length-prefixed binary Pointer<Uint8>
   // Use camelCase function names to satisfy Dart lint.
-  final fixedValue = switch (base) { 'int' || 'double' => 9, 'bool' => 2, _ when isEnum => 9, _ => 0 };
+  final fixedValue = switch (base) {
+    'int' || 'double' => 9,
+    'bool' => 2,
+    _ when isEnum => 9,
+    _ => 0,
+  };
   if (fixedValue > 0 || base == 'String') {
     // One pass sizes, the second writes [4B payload_len][4B count][entries]
     // straight into native memory. Same bytes as the builder path below.

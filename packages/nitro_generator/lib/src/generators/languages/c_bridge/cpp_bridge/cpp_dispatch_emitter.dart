@@ -235,29 +235,30 @@ void _emitAppleCppDispatch(
     final isCustomTypeRet = spec.isCustomTypeName(retBase);
     // Nullable prim returns: malloc'd uint8_t* pointer (Dart casts to Pointer<NitroOptXxx> and frees).
     // @NitroResult returns: malloc'd [1B tag][4B len][payload] blob.
-    final cRet = func.isResult
-        ? 'uint8_t*'
-        : func.returnType.isAnyNativeObject
-        ? 'int64_t'
-        : isCustomTypeRet
-        ? 'uint8_t*'
-        : isVariantRet
-        ? 'uint8_t*'
-        : isEnumRet
-        ? 'int64_t'
-        : func.returnType.name == 'int?'
-        ? 'uint8_t*'
-        : func.returnType.name == 'double?'
-        ? 'uint8_t*'
-        : func.returnType.name == 'bool?'
-        ? 'uint8_t*'
-        : func.returnType.name == 'DateTime?'
-        ? 'uint8_t*'
-        : func.returnType.name == 'uint64?'
-        ? 'uint8_t*'
-        : func.returnType.isTypedData
-        ? 'uint8_t*'
-        : _typeToC(func.returnType.name);
+    final cRet =
+        func.isResult
+            ? 'uint8_t*'
+            : func.returnType.isAnyNativeObject
+            ? 'int64_t'
+            : isCustomTypeRet
+            ? 'uint8_t*'
+            : isVariantRet
+            ? 'uint8_t*'
+            : isEnumRet
+            ? 'int64_t'
+            : func.returnType.name == 'int?'
+            ? 'uint8_t*'
+            : func.returnType.name == 'double?'
+            ? 'uint8_t*'
+            : func.returnType.name == 'bool?'
+            ? 'uint8_t*'
+            : func.returnType.name == 'DateTime?'
+            ? 'uint8_t*'
+            : func.returnType.name == 'uint64?'
+            ? 'uint8_t*'
+            : func.returnType.isTypedData
+            ? 'uint8_t*'
+            : _typeToC(func.returnType.name);
     // Result methods must never return nullptr — Dart reads res[0] unconditionally.
     final dflt = func.isResult ? '_nitro_desktop_result_err("native error")' : _defaultValue(cRet);
     // instanceId selects the Hybrid<Class> for this instance, as on JNI.
@@ -501,19 +502,20 @@ void _emitAppleCppDispatch(
     final isEnum = enumNames.contains(bareTypeName(prop.type.name));
     final isVariantProp = variantNames.contains(bareTypeName(prop.type.name));
     // Property getter: nullable prim/variant returns uint8_t* pointer (malloc'd, Dart frees).
-    final cType = isEnum
-        ? 'int64_t'
-        : prop.type.name == 'int?'
-        ? 'uint8_t*'
-        : prop.type.name == 'double?'
-        ? 'uint8_t*'
-        : prop.type.name == 'bool?'
-        ? 'uint8_t*'
-        : prop.type.name == 'DateTime?'
-        ? 'uint8_t*'
-        : isVariantProp
-        ? 'uint8_t*'
-        : _typeToC(prop.type.name);
+    final cType =
+        isEnum
+            ? 'int64_t'
+            : prop.type.name == 'int?'
+            ? 'uint8_t*'
+            : prop.type.name == 'double?'
+            ? 'uint8_t*'
+            : prop.type.name == 'bool?'
+            ? 'uint8_t*'
+            : prop.type.name == 'DateTime?'
+            ? 'uint8_t*'
+            : isVariantProp
+            ? 'uint8_t*'
+            : _typeToC(prop.type.name);
     if (prop.hasGetter) {
       // instanceId selects the Hybrid<Class> for this instance, as on JNI.
       writer.line('$cType ${prop.getSymbol}(int64_t instanceId, NitroError* _nitro_err) {');
@@ -589,13 +591,14 @@ void _emitAppleCppDispatch(
       final isRecordParam = recordNames.contains(bareTypeName(prop.type.name));
       final isNullablePropSetter = prop.type.isNullable || prop.type.name.endsWith('?');
       final isNullablePrimSetter = prop.type.name == 'int?' || prop.type.name == 'double?' || prop.type.name == 'bool?' || prop.type.name == 'DateTime?' || prop.type.name == 'uint64?';
-      final paramCType = isNullablePrimSetter
-          ? 'const uint8_t*'
-          : isVariantProp
-          ? 'const uint8_t*'
-          : (isEnum || isStructParam || isRecordParam)
-          ? (isEnum ? 'int64_t' : 'void*')
-          : _typeToC(prop.type.name);
+      final paramCType =
+          isNullablePrimSetter
+              ? 'const uint8_t*'
+              : isVariantProp
+              ? 'const uint8_t*'
+              : (isEnum || isStructParam || isRecordParam)
+              ? (isEnum ? 'int64_t' : 'void*')
+              : _typeToC(prop.type.name);
       // instanceId selects the Hybrid<Class> for this instance, as on JNI.
       writer.line('void ${prop.setSymbol}(int64_t instanceId, $paramCType value, NitroError* _nitro_err) {');
       writer.line('    ${libStem}_clear_error();');

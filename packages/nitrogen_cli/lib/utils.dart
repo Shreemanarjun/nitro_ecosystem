@@ -613,7 +613,6 @@ String _readPluginName(String projectRoot) {
   return 'my_plugin';
 }
 
-
 /// Why a generated file is stale given its header, or null when current.
 /// Headers carry `nitro_generator: <version>` and (since 0.7.4)
 /// `spec-sha256: <hash>`; a file without the hash line predates the stamp

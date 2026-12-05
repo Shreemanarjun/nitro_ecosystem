@@ -95,8 +95,7 @@ void main() {
     test('does NOT follow a directory symlink into an external source tree (#62)', () {
       // Neither through the link nor in the real external directory.
       expect(bridgeIn('VendoredLink'), isFalse);
-      expect(File(p.join(external, 'myplugin.bridge.g.swift')).existsSync(), isFalse,
-          reason: 'link must not write outside the package');
+      expect(File(p.join(external, 'myplugin.bridge.g.swift')).existsSync(), isFalse, reason: 'link must not write outside the package');
     });
   });
 }

@@ -48,7 +48,6 @@ class ValidationIssue {
 /// Call this before invoking the generators. If any [ValidationIssue.isError]
 /// issues are returned, generation should be aborted.
 class SpecValidator {
-
   /// Runs all validation rules on [spec] and returns the list of issues.
   static List<ValidationIssue> validate(BridgeSpec spec) {
     final rules = _Rules(spec);
@@ -92,5 +91,4 @@ class SpecValidator {
         return null;
     }
   }
-
 }

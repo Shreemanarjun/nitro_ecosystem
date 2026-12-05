@@ -83,8 +83,10 @@ Future<void> main() async {
 
   // Hard gate: this spec is fully eligible → it MUST be on the @Native path.
   if (!gDart.contains('@Native<') || gDart.contains('_dylib')) {
-    stderr.writeln('FAIL: comprehensive all-C++ spec did not emit the @Native path '
-        '(@Native: ${gDart.contains('@Native<')}, _dylib: ${gDart.contains('_dylib')}).');
+    stderr.writeln(
+      'FAIL: comprehensive all-C++ spec did not emit the @Native path '
+      '(@Native: ${gDart.contains('@Native<')}, _dylib: ${gDart.contains('_dylib')}).',
+    );
     if (gDart.contains('native-assets: NOT applied')) {
       final line = gDart.split('\n').firstWhere((l) => l.contains('native-assets: NOT applied'), orElse: () => '');
       stderr.writeln('  fallback reason: $line');

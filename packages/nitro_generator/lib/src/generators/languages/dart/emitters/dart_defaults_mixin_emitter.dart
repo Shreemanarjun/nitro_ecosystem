@@ -36,9 +36,7 @@ void _emitDefaultsMixin(CodeWriter w, BridgeSpec spec) {
   for (final s in spec.streams) {
     final item = '${s.itemType.baseName}${s.itemType.isNullable ? '?' : ''}';
     w.line('  @override');
-    w.line(s.isMethodStyle
-        ? "  Stream<$item> ${s.dartName}() => throw UnimplementedError('$cls.${s.dartName}');"
-        : "  Stream<$item> get ${s.dartName} => throw UnimplementedError('$cls.${s.dartName}');");
+    w.line(s.isMethodStyle ? "  Stream<$item> ${s.dartName}() => throw UnimplementedError('$cls.${s.dartName}');" : "  Stream<$item> get ${s.dartName} => throw UnimplementedError('$cls.${s.dartName}');");
   }
   w.line('}');
 }
@@ -48,11 +46,12 @@ void _emitDefaultsMixin(CodeWriter w, BridgeSpec spec) {
 /// Future<...> for async and native-async).
 String _defaultsReturnType(BridgeFunction func) {
   final handleParam = func.returnType.nativeHandleTypeParam ?? 'Void';
-  final inner = func.isResult
-      ? 'NitroResultValue<${_nitroResultInnerType(func.returnType).name}>'
-      : func.returnType.isNativeHandle
-      ? 'NativeHandle<$handleParam>'
-      : func.returnType.name;
+  final inner =
+      func.isResult
+          ? 'NitroResultValue<${_nitroResultInnerType(func.returnType).name}>'
+          : func.returnType.isNativeHandle
+          ? 'NativeHandle<$handleParam>'
+          : func.returnType.name;
   // Fire-and-forget (issue #58): the impl is a bare `void`, so the default must
   // match — not Future<void>, or the override wouldn't compile.
   if (func.isFireAndForget) return 'void';

@@ -354,19 +354,20 @@ String _generateCppDirect(BridgeSpec spec) {
     // @NitroResult: a malloc'd [1B tag][4B len][payload] blob, as the header
     // declares. Dart reads the tag unconditionally, so every early return is
     // an error blob, never nullptr.
-    final cRet = func.isResult
-        ? 'uint8_t*'
-        : isNullablePrimRet
-        ? 'uint8_t*'
-        : isVariantRet
-        ? 'uint8_t*'
-        : isEnumRet
-        ? 'int64_t'
-        : func.returnType.isTypedData
-        ? 'uint8_t*'
-        : isNativeHandleRet
-        ? 'void*'
-        : _typeToC(func.returnType.name);
+    final cRet =
+        func.isResult
+            ? 'uint8_t*'
+            : isNullablePrimRet
+            ? 'uint8_t*'
+            : isVariantRet
+            ? 'uint8_t*'
+            : isEnumRet
+            ? 'int64_t'
+            : func.returnType.isTypedData
+            ? 'uint8_t*'
+            : isNativeHandleRet
+            ? 'void*'
+            : _typeToC(func.returnType.name);
     final dflt = func.isResult ? '_nitro_desktop_result_err("native error")' : _defaultValue(cRet);
 
     // instanceId is included for API consistency with the JNI path; g_impl ignores it.
@@ -394,11 +395,12 @@ String _generateCppDirect(BridgeSpec spec) {
       final isMapParam = p.type.name.startsWith('Map<');
       // Must match cpp_header_generator.dart's declaration (const uint8_t*)
       // or the definition/declaration types conflict in the same TU.
-      final cType = isNullablePrimParam
-          ? 'const uint8_t*'
-          : isEnumParam
-          ? 'int64_t'
-          : ((isStructParam || (isRecordParam && !isMapParam) || isVariantParam || p.type.isNativeHandle) ? 'void*' : _typeToC(p.type.name));
+      final cType =
+          isNullablePrimParam
+              ? 'const uint8_t*'
+              : isEnumParam
+              ? 'int64_t'
+              : ((isStructParam || (isRecordParam && !isMapParam) || isVariantParam || p.type.isNativeHandle) ? 'void*' : _typeToC(p.type.name));
       paramParts.add('$cType ${p.name}');
       if (p.type.isTypedData) paramParts.add('size_t ${p.name}_length');
     }
@@ -451,16 +453,18 @@ String _generateCppDirect(BridgeSpec spec) {
           callArgs.add(_emitDesktopCallbackWrapper(writer, spec, p, enumNames, structNames, recordNames, variantNames));
         case _ when isNullableParam && (base == 'int' || base == 'double' || base == 'bool'):
           // Unmarshal NitroOpt binary → std::optional<T>
-          final nitroType = base == 'int'
-              ? 'NitroOptInt64'
-              : base == 'double'
-              ? 'NitroOptFloat64'
-              : 'NitroOptBool';
-          final cppType = base == 'int'
-              ? 'int64_t'
-              : base == 'double'
-              ? 'double'
-              : 'bool';
+          final nitroType =
+              base == 'int'
+                  ? 'NitroOptInt64'
+                  : base == 'double'
+                  ? 'NitroOptFloat64'
+                  : 'NitroOptBool';
+          final cppType =
+              base == 'int'
+                  ? 'int64_t'
+                  : base == 'double'
+                  ? 'double'
+                  : 'bool';
           writer.line('        std::optional<$cppType> _opt_${p.name};');
           writer.line('        if (${p.name} != nullptr) {');
           writer.line('            auto* _s = reinterpret_cast<const $nitroType*>(${p.name});');
@@ -526,11 +530,12 @@ String _generateCppDirect(BridgeSpec spec) {
         writer.line('        return _impl->${func.dartName}($callArgStr);');
       case _ when isNullablePrimRet:
         // Marshal std::optional<T> → NitroOptXxx binary (heap-allocated, freed by Dart).
-        final nitroType = retBase == 'int'
-            ? 'NitroOptInt64'
-            : retBase == 'double'
-            ? 'NitroOptFloat64'
-            : 'NitroOptBool';
+        final nitroType =
+            retBase == 'int'
+                ? 'NitroOptInt64'
+                : retBase == 'double'
+                ? 'NitroOptFloat64'
+                : 'NitroOptBool';
         writer.line('        auto _opt = _impl->${func.dartName}($callArgStr);');
         // Sync borrows the scratch; @nitroAsync must stay heap-allocated.
         writer.line('        auto* _out = ($nitroType*)${func.isAsync ? "malloc(sizeof($nitroType))" : "(void*)_g_opt_ret"};');
@@ -686,11 +691,12 @@ void _emitCppDirectProperties(
         writer.line('        return static_cast<int64_t>(_impl->get_${prop.dartName}());');
       } else if (isNullablePrimProp) {
         // Marshal std::optional<T> → NitroOptXxx binary
-        final nitroType = propPrimBase == 'int'
-            ? 'NitroOptInt64'
-            : propPrimBase == 'double'
-            ? 'NitroOptFloat64'
-            : 'NitroOptBool';
+        final nitroType =
+            propPrimBase == 'int'
+                ? 'NitroOptInt64'
+                : propPrimBase == 'double'
+                ? 'NitroOptFloat64'
+                : 'NitroOptBool';
         // Getters are always synchronous — borrow the scratch.
         writer.line('        auto _opt = _impl->get_${prop.dartName}();');
         writer.line('        auto* _out = ($nitroType*)(void*)_g_opt_ret;');
@@ -726,11 +732,12 @@ void _emitCppDirectProperties(
     if (prop.hasSetter) {
       final isStructParam = structNames.contains(bareTypeName(prop.type.name));
       final isRecordParam = recordNames.contains(bareTypeName(prop.type.name));
-      final paramCType = isNullablePrimProp
-          ? 'void*'
-          : (isEnum || isStructParam || isRecordParam)
-          ? (isEnum ? 'int64_t' : 'void*')
-          : _typeToC(prop.type.name);
+      final paramCType =
+          isNullablePrimProp
+              ? 'void*'
+              : (isEnum || isStructParam || isRecordParam)
+              ? (isEnum ? 'int64_t' : 'void*')
+              : _typeToC(prop.type.name);
       writer.line('void ${prop.setSymbol}(int64_t instanceId, $paramCType value, NitroError* _nitro_err) {');
       writer.line('    if (_nitro_err) { _nitro_err->hasError = 0; }');
       writer.line('    auto _impl = _nitro_get_instance(instanceId);');
@@ -738,16 +745,18 @@ void _emitCppDirectProperties(
       writer.line('    try {');
       if (isNullablePrimProp) {
         // Unmarshal void* NitroOpt binary → std::optional<T>
-        final nitroType = propPrimBase == 'int'
-            ? 'NitroOptInt64'
-            : propPrimBase == 'double'
-            ? 'NitroOptFloat64'
-            : 'NitroOptBool';
-        final cppType = propPrimBase == 'int'
-            ? 'int64_t'
-            : propPrimBase == 'double'
-            ? 'double'
-            : 'bool';
+        final nitroType =
+            propPrimBase == 'int'
+                ? 'NitroOptInt64'
+                : propPrimBase == 'double'
+                ? 'NitroOptFloat64'
+                : 'NitroOptBool';
+        final cppType =
+            propPrimBase == 'int'
+                ? 'int64_t'
+                : propPrimBase == 'double'
+                ? 'double'
+                : 'bool';
         writer.line('        std::optional<$cppType> _opt;');
         writer.line('        if (value) { auto* _s = static_cast<const $nitroType*>(value); if (_s->hasValue) _opt = ${propPrimBase == 'bool' ? '_s->value != 0' : '_s->value'}; }');
         writer.line('        _impl->set_${prop.dartName}(_opt);');

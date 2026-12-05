@@ -150,6 +150,16 @@ jobs:
           done
           exit $fail
 
+      # People and agents run `dart format` before they finish. On a tree that
+      # is not already formatted, that rewrites dozens of unrelated files: in
+      # the agent-text audit 10 of 18 runs ran it and 2 handed back a 47-file
+      # patch. These two packages are kept a fixed point of the formatter, so
+      # the command changes only what the author touched.
+      - name: Format check (nitrogen_cli, nitro_generator)
+        run: |
+          (cd packages/nitrogen_cli && dart format --output=none --set-exit-if-changed lib test bin)
+          (cd packages/nitro_generator && dart format --output=none --set-exit-if-changed lib test tool)
+
   cli:
     name: nitrogen_cli tests
     runs-on: ubuntu-latest

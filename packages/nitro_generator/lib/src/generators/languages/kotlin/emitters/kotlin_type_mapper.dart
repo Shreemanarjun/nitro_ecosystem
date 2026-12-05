@@ -351,9 +351,11 @@ class KotlinTypeMapper implements TypeMapper {
       final t when enumNames.contains(t) => '$t.fromNative($invocation)',
       // @HybridRecord / flat @HybridStruct return: C JNI returns ByteArray with
       // [4B len][payload]; skip prefix and decode.
-      final t when recordNames.contains(t) || flatStructNames.contains(t) => 'run { val _b = $invocation; val _bb = java.nio.ByteBuffer.wrap(_b).order(java.nio.ByteOrder.LITTLE_ENDIAN); _bb.getInt(); $t.decodeFrom(_bb) }',
+      final t when recordNames.contains(t) || flatStructNames.contains(t) =>
+        'run { val _b = $invocation; val _bb = java.nio.ByteBuffer.wrap(_b).order(java.nio.ByteOrder.LITTLE_ENDIAN); _bb.getInt(); $t.decodeFrom(_bb) }',
       // @NitroVariant return: same wire format; decode via fromReader.
-      final t when variantNames.contains(t) => 'run { val _b = $invocation; val _bb = java.nio.ByteBuffer.wrap(_b).order(java.nio.ByteOrder.LITTLE_ENDIAN); _bb.getInt(); $t.fromReader(${codec(t, 'RecordReader')}(_bb)) }',
+      final t when variantNames.contains(t) =>
+        'run { val _b = $invocation; val _bb = java.nio.ByteBuffer.wrap(_b).order(java.nio.ByteOrder.LITTLE_ENDIAN); _bb.getInt(); $t.fromReader(${codec(t, 'RecordReader')}(_bb)) }',
       _ => invocation,
     };
     return '{ ${lambdaParams.isEmpty ? '' : '$lambdaParams -> '}$body }';

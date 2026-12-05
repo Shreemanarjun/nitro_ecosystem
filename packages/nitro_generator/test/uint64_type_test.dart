@@ -254,7 +254,8 @@ void main() {
         BridgeFunction(
           dartName: 'getAsync',
           cSymbol: 'counter_getAsync',
-          isAsync: true, asyncTimeout: 1000,
+          isAsync: true,
+          asyncTimeout: 1000,
           returnType: BridgeType(name: ret, isNullable: ret.endsWith('?')),
           params: [],
         ),

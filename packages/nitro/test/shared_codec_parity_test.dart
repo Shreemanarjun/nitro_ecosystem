@@ -197,7 +197,7 @@ void main() {
   // the layout passes parity while silently breaking the C++/Swift/Kotlin
   // decoders (and any persisted bytes). These frozen vectors pin the ABSOLUTE
   // wire bytes: a diff here means the format moved, and every native emitter +
-  // the ABI version must move with it on purpose. See doc/wire_format.md.
+  // the ABI version must move with it on purpose.
   group('absolute wire-format golden vectors (cross-backend contract)', () {
     test('NitroIntWireCodec layout is frozen ([1B flag][8B int64 LE])', () {
       expect(const NitroIntWireCodec().encodeBytes(null), [0, 0, 0, 0, 0, 0, 0, 0, 0]);

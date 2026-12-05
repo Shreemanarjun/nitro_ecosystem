@@ -205,7 +205,6 @@ void main() {
     });
   });
 
-
   group('Backpressure — all three values exist', () {
     test('Backpressure enum has dropLatest', () {
       expect(Backpressure.dropLatest.name, equals('dropLatest'));

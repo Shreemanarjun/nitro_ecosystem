@@ -126,20 +126,21 @@ BridgeSpec _freeFieldsSpec({
   bool hasNested = false,
   bool hasDouble = true,
 }) {
-  final nestedStructs = hasNested
-      ? [
-          BridgeStruct(
-            name: 'Inner',
-            packed: false,
-            fields: [
-              BridgeField(
-                name: 'v',
-                type: BridgeType(name: 'double'),
-              ),
-            ],
-          ),
-        ]
-      : <BridgeStruct>[];
+  final nestedStructs =
+      hasNested
+          ? [
+            BridgeStruct(
+              name: 'Inner',
+              packed: false,
+              fields: [
+                BridgeField(
+                  name: 'v',
+                  type: BridgeType(name: 'double'),
+                ),
+              ],
+            ),
+          ]
+          : <BridgeStruct>[];
 
   final fields = <BridgeField>[
     if (hasDouble)

@@ -78,10 +78,11 @@ class CppBridgeGenerator {
       if (m != null) syms.add(m.group(0)!);
     }
     if (syms.isEmpty) return '';
-    final b = StringBuffer()
-      ..writeln()
-      ..writeln('#if defined(__APPLE__)')
-      ..writeln('__asm__(');
+    final b =
+        StringBuffer()
+          ..writeln()
+          ..writeln('#if defined(__APPLE__)')
+          ..writeln('__asm__(');
     for (final s in syms) {
       b.writeln('    ".desc _$s, 0x10\\n"');
     }
@@ -296,12 +297,13 @@ class CppBridgeGenerator {
       // Their release function must drop that pin: without it every delivered
       // item leaks one global reference, and ART aborts the process once the
       // global-reference table (51200 slots) fills — ~51k stream items.
-      final zeroCopyStreamStructNames = androidIsCpp
-          ? const <String>{}
-          : spec.streams.where((s) => structNames.contains(bareTypeName(s.itemType.name))).map((s) => bareTypeName(s.itemType.name)).where((name) {
-              final st = spec.structByName(name);
-              return st != null && st.fields.any((f) => f.zeroCopy);
-            }).toSet();
+      final zeroCopyStreamStructNames =
+          androidIsCpp
+              ? const <String>{}
+              : spec.streams.where((s) => structNames.contains(bareTypeName(s.itemType.name))).map((s) => bareTypeName(s.itemType.name)).where((name) {
+                final st = spec.structByName(name);
+                return st != null && st.fields.any((f) => f.zeroCopy);
+              }).toSet();
       writer.line('extern "C" {');
       if (zeroCopyStreamStructNames.isNotEmpty) {
         writer.line('#ifdef __ANDROID__');
@@ -460,5 +462,4 @@ class CppBridgeGenerator {
     if (includeAndroid || includeApple) writer.line('#endif');
     return writer.toString();
   }
-
 }

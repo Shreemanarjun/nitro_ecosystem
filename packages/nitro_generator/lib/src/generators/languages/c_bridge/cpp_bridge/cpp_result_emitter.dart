@@ -84,9 +84,7 @@ void _emitCppResultOk(CodeWriter writer, BridgeSpec spec, BridgeFunction func, S
           writer.line('        NitroCppBuffer _res = $call;');
       }
       writer.line(
-        isNullable
-            ? '        if (!_res.data) { NitroRecordWriter _w; return _nitro_desktop_result_blob(2, _w); }'
-            : '        if (!_res.data) { return _nitro_desktop_result_err("${func.dartName} returned no value"); }',
+        isNullable ? '        if (!_res.data) { NitroRecordWriter _w; return _nitro_desktop_result_blob(2, _w); }' : '        if (!_res.data) { return _nitro_desktop_result_err("${func.dartName} returned no value"); }',
       );
       tagBlock();
     // A nullable value, a list, typed data or a struct: the impl returns the

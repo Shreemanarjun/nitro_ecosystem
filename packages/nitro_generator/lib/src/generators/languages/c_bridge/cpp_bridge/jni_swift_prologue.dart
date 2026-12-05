@@ -53,10 +53,11 @@ void _emitJniSwiftPrologue(
     }
   }
   writer.blankLine();
-  final zeroCopyStreamStructs = spec.streams.where((st2) => structNames.contains(bareTypeName(st2.itemType.name))).map((st2) => bareTypeName(st2.itemType.name)).where((name) {
-    final st = spec.structByName(name);
-    return st != null && st.fields.any((f) => f.zeroCopy);
-  }).toSet();
+  final zeroCopyStreamStructs =
+      spec.streams.where((st2) => structNames.contains(bareTypeName(st2.itemType.name))).map((st2) => bareTypeName(st2.itemType.name)).where((name) {
+        final st = spec.structByName(name);
+        return st != null && st.fields.any((f) => f.zeroCopy);
+      }).toSet();
   if (zeroCopyStreamStructs.isNotEmpty) {
     writer.line('#include <unordered_map>');
     writer.line('#include <mutex>');

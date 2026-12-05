@@ -43,15 +43,16 @@ void main() {
   });
 
   test("an existing stub's auto-register guard follows platforms added later", () {
-    final stub = File(p.join(root.path, 'src', 'HybridDemoMix.cpp'))
-      ..createSync(recursive: true)
-      ..writeAsStringSync(
-        'class Impl {}; // user code\n'
-        '// Auto-register on shared library load — no manual init call needed.\n'
-        '#if defined(__APPLE__)\n  #include <TargetConditionals.h>\n#endif\n\n'
-        '#if (defined(__APPLE__) && TARGET_OS_IOS)\n'
-        '#if defined(_WIN32)\nnamespace {\n  struct _AutoRegister {\n  };\n}\n#endif\n#endif // auto-register on C++ platforms\n',
-      );
+    final stub =
+        File(p.join(root.path, 'src', 'HybridDemoMix.cpp'))
+          ..createSync(recursive: true)
+          ..writeAsStringSync(
+            'class Impl {}; // user code\n'
+            '// Auto-register on shared library load — no manual init call needed.\n'
+            '#if defined(__APPLE__)\n  #include <TargetConditionals.h>\n#endif\n\n'
+            '#if (defined(__APPLE__) && TARGET_OS_IOS)\n'
+            '#if defined(_WIN32)\nnamespace {\n  struct _AutoRegister {\n  };\n}\n#endif\n#endif // auto-register on C++ platforms\n',
+          );
     linkCppImplStubs([ModuleInfo(lib: 'demo_mix', module: 'DemoMix', isCpp: true, isNativeCpp: true, iosIsCpp: true, linuxIsCpp: true)], baseDir: root.path);
     final out = stub.readAsStringSync();
     expect(out, contains('#if (defined(__linux__) && !defined(__ANDROID__)) || (defined(__APPLE__) && TARGET_OS_IOS)\n#if defined(_WIN32)'));
@@ -64,18 +65,23 @@ void starters() {
   setUp(() => root = Directory.systemTemp.createTempSync('nitro_starters_'));
   tearDown(() => root.deleteSync(recursive: true));
 
-  void write(String rel, String content) => File(p.join(root.path, rel))
-    ..createSync(recursive: true)
-    ..writeAsStringSync(content);
+  void write(String rel, String content) =>
+      File(p.join(root.path, rel))
+        ..createSync(recursive: true)
+        ..writeAsStringSync(content);
 
   test('registered Swift/Kotlin impls that do not exist get compiling starters; existing ones are untouched', () {
     write('ios/Classes/SwiftDemoPlugin.swift', 'DemoRegistry.register(DemoImpl())\nExtraRegistry.register(ExtraModuleImpl())\n');
     write('ios/Classes/DemoImpl.swift', 'public class DemoImpl: HybridDemoProtocol {}\n');
-    write('lib/src/generated/swift/extra.bridge.g.swift',
-        'public protocol HybridExtraProtocol: AnyObject {\n    // source: x\n    func add(a: Int64, b: Int64) -> Int64\n    func later() async throws -> String\n    var level: Int64 { get set }\n    var label: String { get async throws }\n    var ticks: AnyPublisher<Int64, Never> { get }\n}\n');
+    write(
+      'lib/src/generated/swift/extra.bridge.g.swift',
+      'public protocol HybridExtraProtocol: AnyObject {\n    // source: x\n    func add(a: Int64, b: Int64) -> Int64\n    func later() async throws -> String\n    var level: Int64 { get set }\n    var label: String { get async throws }\n    var ticks: AnyPublisher<Int64, Never> { get }\n}\n',
+    );
     write('android/src/main/kotlin/com/ex/demo/DemoPlugin.kt', 'package com.ex.demo\nExtraJniBridge.registerFactory({ ExtraImpl() }, ctx)\n');
-    write('lib/src/generated/kotlin/extra.bridge.g.kt',
-        'package nitro.extra_module\n\nimport kotlinx.coroutines.flow.Flow\n\ninterface HybridExtraSpec {\n    fun onAttached() {}\n    fun add(a: Long, b: Long): Long\n    suspend fun later(): String\n    var level: Long\n    val ticks: Flow<Long>\n}\n');
+    write(
+      'lib/src/generated/kotlin/extra.bridge.g.kt',
+      'package nitro.extra_module\n\nimport kotlinx.coroutines.flow.Flow\n\ninterface HybridExtraSpec {\n    fun onAttached() {}\n    fun add(a: Long, b: Long): Long\n    suspend fun later(): String\n    var level: Long\n    val ticks: Flow<Long>\n}\n',
+    );
 
     expect(linkNativeImplStarters(baseDir: root.path), {'ios'});
     final swift = File(p.join(root.path, 'ios/Classes/ExtraModuleImpl.swift')).readAsStringSync();
@@ -100,8 +106,10 @@ void starters() {
   });
 
   test('a new C++ stub takes the generated starter class (compiles: every override present)', () {
-    write('lib/src/generated/cpp/extra.impl.g.cpp',
-        '#include "extra.native.g.h"\n\nclass ExtraImpl final : public HybridExtra {\npublic:\n    ExtraImpl() = default;\n    int64_t add(int64_t a, int64_t b) override {\n        throw std::runtime_error("Not implemented: add");\n    }\n};\n');
+    write(
+      'lib/src/generated/cpp/extra.impl.g.cpp',
+      '#include "extra.native.g.h"\n\nclass ExtraImpl final : public HybridExtra {\npublic:\n    ExtraImpl() = default;\n    int64_t add(int64_t a, int64_t b) override {\n        throw std::runtime_error("Not implemented: add");\n    }\n};\n',
+    );
     linkCppImplStubs([ModuleInfo(lib: 'extra', module: 'Extra', isCpp: true, isNativeCpp: true, linuxIsCpp: true)], baseDir: root.path);
     final stub = File(p.join(root.path, 'src/HybridExtra.cpp')).readAsStringSync();
     expect(stub, contains('class HybridExtraImpl final : public HybridExtra {'));
@@ -121,13 +129,15 @@ void edgeCases() {
   setUp(() => root = Directory.systemTemp.createTempSync('nitro_edges_'));
   tearDown(() => root.deleteSync(recursive: true));
 
-  File write(String rel, String content) => File(p.join(root.path, rel))
-    ..createSync(recursive: true)
-    ..writeAsStringSync(content);
+  File write(String rel, String content) =>
+      File(p.join(root.path, rel))
+        ..createSync(recursive: true)
+        ..writeAsStringSync(content);
   String read(String rel) => File(p.join(root.path, rel)).readAsStringSync();
   bool exists(String rel) => File(p.join(root.path, rel)).existsSync();
 
-  const guardedStub = 'class Impl {}; // user code\n'
+  const guardedStub =
+      'class Impl {}; // user code\n'
       '// Auto-register on shared library load — no manual init call needed.\n'
       '#if defined(__APPLE__)\n  #include <TargetConditionals.h>\n#endif\n\n'
       '#if (defined(__APPLE__) && TARGET_OS_IOS)\n'
@@ -176,8 +186,10 @@ void edgeCases() {
       write('ios/Classes/SwiftDemoPlugin.swift', 'ExtraRegistry.register(ExtraModuleImpl())\n');
       write('lib/src/generated/swift/extra.bridge.g.swift', 'public protocol HybridExtraProtocol: AnyObject {\n    func put(_ key: String, value: [String: Int64]) -> Void\n}\n');
       write('android/src/main/kotlin/com/ex/DemoPlugin.kt', 'package com.ex\nExtraJniBridge.registerFactory({ ExtraImpl() }, ctx)\n');
-      write('lib/src/generated/kotlin/extra.bridge.g.kt',
-          'package nitro.extra_module\n\nimport nitro.shared_module.*\n\ninterface HybridExtraSpec {\n    fun put(key: String, value: Map<String, List<Long>>): Unit\n}\n');
+      write(
+        'lib/src/generated/kotlin/extra.bridge.g.kt',
+        'package nitro.extra_module\n\nimport nitro.shared_module.*\n\ninterface HybridExtraSpec {\n    fun put(key: String, value: Map<String, List<Long>>): Unit\n}\n',
+      );
       linkNativeImplStarters(baseDir: root.path);
       expect(read('ios/Classes/ExtraModuleImpl.swift'), contains('public func put(_ key: String, value: [String: Int64]) -> Void { fatalError('));
       final kt = read('android/src/main/kotlin/com/ex/ExtraImpl.kt');
@@ -203,12 +215,17 @@ void edgeCases() {
 
     test('module C++ everywhere: guard becomes unconditional', () {
       write('src/HybridDemoMix.cpp', guardedStub);
-      linkCppImplStubs([ModuleInfo(lib: 'demo_mix', module: 'DemoMix', isCpp: true, isNativeCpp: true, isAndroidCpp: true, iosIsCpp: true, macosIsCpp: true, windowsIsCpp: true)], baseDir: root.path);
+      linkCppImplStubs([
+        ModuleInfo(lib: 'demo_mix', module: 'DemoMix', isCpp: true, isNativeCpp: true, isAndroidCpp: true, iosIsCpp: true, macosIsCpp: true, windowsIsCpp: true),
+      ], baseDir: root.path);
       expect(read('src/HybridDemoMix.cpp'), contains('#if 1\n#if defined(_WIN32)'));
     });
 
     test('new guard needs TARGET_OS_* but the stub lacks TargetConditionals.h: include added', () {
-      write('src/HybridDemoMix.cpp', 'class Impl {};\n#if (defined(__linux__) && !defined(__ANDROID__))\n#if defined(_WIN32)\nnamespace {\n  struct _AutoRegister {\n  };\n}\n#endif\n#endif\n');
+      write(
+        'src/HybridDemoMix.cpp',
+        'class Impl {};\n#if (defined(__linux__) && !defined(__ANDROID__))\n#if defined(_WIN32)\nnamespace {\n  struct _AutoRegister {\n  };\n}\n#endif\n#endif\n',
+      );
       linkCppImplStubs([ModuleInfo(lib: 'demo_mix', module: 'DemoMix', isCpp: true, isNativeCpp: true, linuxIsCpp: true, macosIsCpp: true)], baseDir: root.path);
       final out = read('src/HybridDemoMix.cpp');
       expect(out, contains('#include <TargetConditionals.h>'));
@@ -236,28 +253,47 @@ void edgeCases() {
 
     test('module still Kotlin/Swift everywhere: no impl source added', () {
       write('src/CMakeLists.txt', cmakeWith(kt));
-      linkCMake('demo', ['demo', 'demo_kt'], '/n', baseDir: root.path, moduleInfos: [ModuleInfo(lib: 'demo', module: 'Demo', isCpp: false), ModuleInfo(lib: 'demo_kt', module: 'DemoKt', isCpp: false)]);
+      linkCMake(
+        'demo',
+        ['demo', 'demo_kt'],
+        '/n',
+        baseDir: root.path,
+        moduleInfos: [ModuleInfo(lib: 'demo', module: 'Demo', isCpp: false), ModuleInfo(lib: 'demo_kt', module: 'DemoKt', isCpp: false)],
+      );
       expect(read('src/CMakeLists.txt'), isNot(contains('HybridDemoKt.cpp')));
     });
 
     test('Android C++ target: impl source unguarded (compiled on Android too)', () {
       write('src/CMakeLists.txt', cmakeWith(kt));
-      linkCMake('demo', ['demo', 'demo_kt'], '/n', baseDir: root.path, moduleInfos: [
-        ModuleInfo(lib: 'demo', module: 'Demo', isCpp: false),
-        ModuleInfo(lib: 'demo_kt', module: 'DemoKt', isCpp: true, isNativeCpp: true, isAndroidCpp: true),
-      ]);
+      linkCMake(
+        'demo',
+        ['demo', 'demo_kt'],
+        '/n',
+        baseDir: root.path,
+        moduleInfos: [
+          ModuleInfo(lib: 'demo', module: 'Demo', isCpp: false),
+          ModuleInfo(lib: 'demo_kt', module: 'DemoKt', isCpp: true, isNativeCpp: true, isAndroidCpp: true),
+        ],
+      );
       final target = read('src/CMakeLists.txt').split('add_library(demo_kt').last;
       expect(target, contains('HybridDemoKt.cpp'));
       expect(target, isNot(contains('if(NOT ANDROID)')));
     });
 
     test('a target already carrying NITRO_IMPL_SRC is left alone', () {
-      const done = '\nadd_library(demo_kt SHARED\n  "dart_api_dl.c"\n)\nif(DEFINED NITRO_IMPL_SRC_demo_kt)\n  target_sources(demo_kt PRIVATE "\${NITRO_IMPL_SRC_demo_kt}")\nendif()\n';
+      const done =
+          '\nadd_library(demo_kt SHARED\n  "dart_api_dl.c"\n)\nif(DEFINED NITRO_IMPL_SRC_demo_kt)\n  target_sources(demo_kt PRIVATE "\${NITRO_IMPL_SRC_demo_kt}")\nendif()\n';
       write('src/CMakeLists.txt', cmakeWith(done));
-      linkCMake('demo', ['demo', 'demo_kt'], '/n', baseDir: root.path, moduleInfos: [
-        ModuleInfo(lib: 'demo', module: 'Demo', isCpp: false),
-        ModuleInfo(lib: 'demo_kt', module: 'DemoKt', isCpp: true, isNativeCpp: true, linuxIsCpp: true),
-      ]);
+      linkCMake(
+        'demo',
+        ['demo', 'demo_kt'],
+        '/n',
+        baseDir: root.path,
+        moduleInfos: [
+          ModuleInfo(lib: 'demo', module: 'Demo', isCpp: false),
+          ModuleInfo(lib: 'demo_kt', module: 'DemoKt', isCpp: true, isNativeCpp: true, linuxIsCpp: true),
+        ],
+      );
       expect('NITRO_IMPL_SRC_demo_kt}'.allMatches(read('src/CMakeLists.txt')), hasLength(1));
     });
   });
@@ -267,7 +303,9 @@ void edgeCases() {
     addTearDown(() => root.deleteSync(recursive: true));
     File(p.join(root.path, 'src', 'HybridDemoMix.cpp'))
       ..createSync(recursive: true)
-      ..writeAsStringSync('class Impl {};\n#if (defined(__linux__) && !defined(__ANDROID__))\n#if defined(_WIN32)\nnamespace {\n  struct _AutoRegister {\n  };\n}\n#endif\n#endif\n');
+      ..writeAsStringSync(
+        'class Impl {};\n#if (defined(__linux__) && !defined(__ANDROID__))\n#if defined(_WIN32)\nnamespace {\n  struct _AutoRegister {\n  };\n}\n#endif\n#endif\n',
+      );
     linkCppImplStubs([ModuleInfo(lib: 'demo_mix', module: 'DemoMix', isCpp: true, isNativeCpp: true, linuxIsCpp: true, webIsWasm: true)], baseDir: root.path);
     expect(File(p.join(root.path, 'src', 'HybridDemoMix.cpp')).readAsStringSync(), contains('#if defined(__EMSCRIPTEN__) || (defined(__linux__) && !defined(__ANDROID__))'));
   });
@@ -277,17 +315,24 @@ void reviewFindings() {
   late Directory root;
   setUp(() => root = Directory.systemTemp.createTempSync('nitro_review_'));
   tearDown(() => root.deleteSync(recursive: true));
-  void write(String rel, String c) => File(p.join(root.path, rel))
-    ..createSync(recursive: true)
-    ..writeAsStringSync(c);
+  void write(String rel, String c) =>
+      File(p.join(root.path, rel))
+        ..createSync(recursive: true)
+        ..writeAsStringSync(c);
 
   test('an add_library without its `)` terminator is left untouched (no mid-file splice)', () {
     const broken = 'set(NITRO_NATIVE "x")\nadd_library(demo SHARED\n  "dart_api_dl.c"\n)\n\nadd_library(demo_kt SHARED "a.cpp"';
     write('src/CMakeLists.txt', broken);
-    linkCMake('demo', ['demo', 'demo_kt'], '/n', baseDir: root.path, moduleInfos: [
-      ModuleInfo(lib: 'demo', module: 'Demo', isCpp: false),
-      ModuleInfo(lib: 'demo_kt', module: 'DemoKt', isCpp: true, isNativeCpp: true, linuxIsCpp: true),
-    ]);
+    linkCMake(
+      'demo',
+      ['demo', 'demo_kt'],
+      '/n',
+      baseDir: root.path,
+      moduleInfos: [
+        ModuleInfo(lib: 'demo', module: 'Demo', isCpp: false),
+        ModuleInfo(lib: 'demo_kt', module: 'DemoKt', isCpp: true, isNativeCpp: true, linuxIsCpp: true),
+      ],
+    );
     final out = File(p.join(root.path, 'src/CMakeLists.txt')).readAsStringSync();
     expect(out, isNot(contains('NITRO_IMPL_SRC_demo_kt')));
     expect(out, endsWith('add_library(demo_kt SHARED "a.cpp"'));
@@ -301,15 +346,17 @@ void reviewFindings() {
 
   test('Kotlin starter: default params and function types stay; implemented members are skipped', () {
     write('android/src/main/kotlin/com/ex/DemoPlugin.kt', 'package com.ex\nExtraJniBridge.registerFactory({ ExtraImpl() }, ctx)\n');
-    write('lib/src/generated/kotlin/extra.bridge.g.kt',
-        'package nitro.extra_module\n\ninterface HybridExtraSpec {\n'
-        '    val applicationContext: Context get() = ExtraJniBridge.applicationContext\n'
-        '    fun onAttached() {}\n'
-        '    fun helper(): Int = 1\n'
-        '    fun add(a: Long = 0, tag: String = "x,y)", xs: List<Long> = listOf(1, 2)): Long\n'
-        '    fun onEvent(cb: (p0: Long) -> Long): Unit\n'
-        '    var level: Long\n'
-        '}\n');
+    write(
+      'lib/src/generated/kotlin/extra.bridge.g.kt',
+      'package nitro.extra_module\n\ninterface HybridExtraSpec {\n'
+          '    val applicationContext: Context get() = ExtraJniBridge.applicationContext\n'
+          '    fun onAttached() {}\n'
+          '    fun helper(): Int = 1\n'
+          '    fun add(a: Long = 0, tag: String = "x,y)", xs: List<Long> = listOf(1, 2)): Long\n'
+          '    fun onEvent(cb: (p0: Long) -> Long): Unit\n'
+          '    var level: Long\n'
+          '}\n',
+    );
     linkNativeImplStarters(baseDir: root.path);
     final kt = File(p.join(root.path, 'android/src/main/kotlin/com/ex/ExtraImpl.kt')).readAsStringSync();
     expect(kt, contains('override fun add(a: Long, tag: String, xs: List<Long>): Long = TODO('));

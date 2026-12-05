@@ -53,7 +53,10 @@ void main() {
     // compiles, so a twin outside the #ifdef chain would be an unresolved
     // external in the DLL link.
     final swiftKotlin = SpecFromSource.parse(
-      _cpp.replaceFirst('ios: NativeImpl.cpp, android: NativeImpl.cpp, macos: NativeImpl.cpp, linux: NativeImpl.cpp, windows: NativeImpl.cpp', 'ios: NativeImpl.swift, android: NativeImpl.kotlin, macos: NativeImpl.swift'),
+      _cpp.replaceFirst(
+        'ios: NativeImpl.cpp, android: NativeImpl.cpp, macos: NativeImpl.cpp, linux: NativeImpl.cpp, windows: NativeImpl.cpp',
+        'ios: NativeImpl.swift, android: NativeImpl.kotlin, macos: NativeImpl.swift',
+      ),
       sourceUri: 'package:demo/src/demo.native.dart',
     );
     final cpp = CppBridgeGenerator.generate(swiftKotlin);
@@ -91,7 +94,12 @@ void main() {
   test('C header: the dispatch twin is declared next to the sync export', () {
     final h = CppHeaderGenerator.generate(spec);
     expect(h, contains('NITRO_EXPORT int64_t demo_echo(int64_t instanceId, int64_t v, const char* label, uint8_t* bytes, size_t bytes_length, void* at, void* job, const uint8_t* maybe);'));
-    expect(h, contains('NITRO_EXPORT void demo_echo_dispatch(int64_t instanceId, int64_t v, const char* label, uint8_t* bytes, size_t bytes_length, void* at, void* job, const uint8_t* maybe, NitroError* _nitro_err, int64_t dart_port);'));
+    expect(
+      h,
+      contains(
+        'NITRO_EXPORT void demo_echo_dispatch(int64_t instanceId, int64_t v, const char* label, uint8_t* bytes, size_t bytes_length, void* at, void* job, const uint8_t* maybe, NitroError* _nitro_err, int64_t dart_port);',
+      ),
+    );
     expect(h, isNot(contains('demo_raw_dispatch')));
   });
 
@@ -112,7 +120,12 @@ void main() {
     expect(twin, contains('std::vector<uint8_t> _c_job = _nitro_copy_framed(job);'));
     expect(twin, contains('_nitro_copy_bytes(maybe, sizeof(NitroOptInt64))'));
     expect(twin, contains('g_nitro_pool_demo.enqueue([=]() mutable {'));
-    expect(twin, contains('int64_t _r = demo_echo(instanceId, v, _n_label ? nullptr : _c_label.c_str(), _n_bytes ? nullptr : (uint8_t*)_c_bytes.data(), bytes_length, (void*)_c_at, _c_job.empty() ? nullptr : (void*)_c_job.data(), _c_maybe.empty() ? nullptr : (const uint8_t*)_c_maybe.data());'));
+    expect(
+      twin,
+      contains(
+        'int64_t _r = demo_echo(instanceId, v, _n_label ? nullptr : _c_label.c_str(), _n_bytes ? nullptr : (uint8_t*)_c_bytes.data(), bytes_length, (void*)_c_at, _c_job.empty() ? nullptr : (void*)_c_job.data(), _c_maybe.empty() ? nullptr : (const uint8_t*)_c_maybe.data());',
+      ),
+    );
     expect(twin, contains('if (_c_at) demo_release_Pt(_c_at);'));
     expect(twin, contains('if (_e->hasError) { _nitro_move_err(_nitro_err, _e); _nitro_post_null(dart_port); return; }'));
     expect(twin, contains('_nitro_post_i64(dart_port, _r);'));

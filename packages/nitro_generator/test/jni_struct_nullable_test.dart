@@ -17,7 +17,9 @@ BridgeSpec _spec(List<BridgeField> fields) => BridgeSpec(
   structs: [BridgeStruct(name: 'S', packed: false, fields: fields)],
   functions: [
     BridgeFunction(
-      dartName: 'echo', cSymbol: 'm_echo', isAsync: false,
+      dartName: 'echo',
+      cSymbol: 'm_echo',
+      isAsync: false,
       returnType: BridgeType(name: 'S'),
       params: [BridgeParam(name: 'v', type: BridgeType(name: 'S'))],
     ),
@@ -25,12 +27,14 @@ BridgeSpec _spec(List<BridgeField> fields) => BridgeSpec(
 );
 
 void main() {
-  final out = CppBridgeGenerator.generate(_spec([
-    BridgeField(name: 'count', type: BridgeType(name: 'int?')),
-    BridgeField(name: 'ratio', type: BridgeType(name: 'double?')),
-    BridgeField(name: 'flag', type: BridgeType(name: 'bool?')),
-    BridgeField(name: 'keep', type: BridgeType(name: 'int')),
-  ]));
+  final out = CppBridgeGenerator.generate(
+    _spec([
+      BridgeField(name: 'count', type: BridgeType(name: 'int?')),
+      BridgeField(name: 'ratio', type: BridgeType(name: 'double?')),
+      BridgeField(name: 'flag', type: BridgeType(name: 'bool?')),
+      BridgeField(name: 'keep', type: BridgeType(name: 'int')),
+    ]),
+  );
 
   test('the ctor descriptor uses boxed types for nullable fields only', () {
     expect(out, contains('"<init>", "(Ljava/lang/Long;Ljava/lang/Double;Ljava/lang/Boolean;J)V"'));
@@ -67,10 +71,12 @@ void main() {
   });
 
   test('a struct with no nullable scalars is completely unaffected', () {
-    final plain = CppBridgeGenerator.generate(_spec([
-      BridgeField(name: 'a', type: BridgeType(name: 'int')),
-      BridgeField(name: 'b', type: BridgeType(name: 'double')),
-    ]));
+    final plain = CppBridgeGenerator.generate(
+      _spec([
+        BridgeField(name: 'a', type: BridgeType(name: 'int')),
+        BridgeField(name: 'b', type: BridgeType(name: 'double')),
+      ]),
+    );
     expect(plain, contains('"<init>", "(JD)V"'));
     expect(plain, isNot(contains('Ljava/lang/Long;')));
     expect(plain, isNot(contains('HasValue')));

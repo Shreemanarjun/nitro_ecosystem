@@ -549,10 +549,12 @@ void main() {
     );
 
     test('TypedData field packs as pointer + synthesized int64 count', () {
-      final out = WebBridgeGenerator.generate(structSpec([
-        BridgeField(name: 'bytes', type: BridgeType(name: 'Uint8List')),
-        BridgeField(name: 'requestId', type: BridgeType(name: 'int')),
-      ]));
+      final out = WebBridgeGenerator.generate(
+        structSpec([
+          BridgeField(name: 'bytes', type: BridgeType(name: 'Uint8List')),
+          BridgeField(name: 'requestId', type: BridgeType(name: 'int')),
+        ]),
+      );
 
       // pointer at 0 (u32), synthetic length at 8, next int64 at 16, size 24.
       expect(out, contains('final out = Uint8List(24)'));
@@ -569,10 +571,12 @@ void main() {
     });
 
     test('a declared companion length field replaces the synthesized one', () {
-      final out = WebBridgeGenerator.generate(structSpec([
-        BridgeField(name: 'bytes', type: BridgeType(name: 'Uint8List')),
-        BridgeField(name: 'length', type: BridgeType(name: 'int')),
-      ]));
+      final out = WebBridgeGenerator.generate(
+        structSpec([
+          BridgeField(name: 'bytes', type: BridgeType(name: 'Uint8List')),
+          BridgeField(name: 'length', type: BridgeType(name: 'int')),
+        ]),
+      );
       // No synthesized slot: pointer at 0, the declared `length` at 8, size 16.
       expect(out, contains('final out = Uint8List(16)'));
       expect(out, isNot(contains('setInt64LE(bd, 8, v.bytes.length)')));
@@ -581,19 +585,23 @@ void main() {
     });
 
     test('bool is 1 byte but the next int64 still aligns to 8', () {
-      final out = WebBridgeGenerator.generate(structSpec([
-        BridgeField(name: 'ok', type: BridgeType(name: 'bool')),
-        BridgeField(name: 'count', type: BridgeType(name: 'int')),
-      ]));
+      final out = WebBridgeGenerator.generate(
+        structSpec([
+          BridgeField(name: 'ok', type: BridgeType(name: 'bool')),
+          BridgeField(name: 'count', type: BridgeType(name: 'int')),
+        ]),
+      );
       expect(out, contains('bd.setUint8(0, v.ok ? 1 : 0)'));
       expect(out, contains('setInt64LE(bd, 8, v.count)'), reason: 'padded to 8, not 1');
       expect(out, contains('final out = Uint8List(16)'));
     });
 
     test('wider elements size the payload copy by sizeof(T)', () {
-      final out = WebBridgeGenerator.generate(structSpec([
-        BridgeField(name: 'samples', type: BridgeType(name: 'Float64List')),
-      ]));
+      final out = WebBridgeGenerator.generate(
+        structSpec([
+          BridgeField(name: 'samples', type: BridgeType(name: 'Float64List')),
+        ]),
+      );
       expect(out, contains('m.readBytes(_psamples, _nsamples * 8)'));
     });
 
@@ -607,14 +615,22 @@ void main() {
         webImpl: NativeImpl.wasm,
         sourceUri: 'buf.native.dart',
         structs: [
-          BridgeStruct(name: 'Inner', packed: false, fields: [
-            BridgeField(name: 'n', type: BridgeType(name: 'int')),
-          ]),
-          BridgeStruct(name: 'Outer', packed: false, fields: [
-            BridgeField(name: 'label', type: BridgeType(name: 'String')),
-            BridgeField(name: 'inner', type: BridgeType(name: 'Inner')),
-            BridgeField(name: 'count', type: BridgeType(name: 'int')),
-          ]),
+          BridgeStruct(
+            name: 'Inner',
+            packed: false,
+            fields: [
+              BridgeField(name: 'n', type: BridgeType(name: 'int')),
+            ],
+          ),
+          BridgeStruct(
+            name: 'Outer',
+            packed: false,
+            fields: [
+              BridgeField(name: 'label', type: BridgeType(name: 'String')),
+              BridgeField(name: 'inner', type: BridgeType(name: 'Inner')),
+              BridgeField(name: 'count', type: BridgeType(name: 'int')),
+            ],
+          ),
         ],
         functions: [
           BridgeFunction(
@@ -647,12 +663,18 @@ void main() {
         androidImpl: NativeImpl.kotlin,
         webImpl: NativeImpl.wasm,
         sourceUri: 'buf.native.dart',
-        enums: [BridgeEnum(name: 'Level', startValue: 0, values: ['low', 'high'])],
+        enums: [
+          BridgeEnum(name: 'Level', startValue: 0, values: ['low', 'high']),
+        ],
         structs: [
-          BridgeStruct(name: 'S', packed: false, fields: [
-            BridgeField(name: 'level', type: BridgeType(name: 'Level')),
-            BridgeField(name: 'n', type: BridgeType(name: 'int')),
-          ]),
+          BridgeStruct(
+            name: 'S',
+            packed: false,
+            fields: [
+              BridgeField(name: 'level', type: BridgeType(name: 'Level')),
+              BridgeField(name: 'n', type: BridgeType(name: 'int')),
+            ],
+          ),
         ],
         functions: [
           BridgeFunction(
@@ -697,35 +719,47 @@ void main() {
       // A raw address would be a meaningless int to the callback AND leak the
       // buffer, so this must fail generation, not emit silently-wrong code.
       expect(
-        () => WebBridgeGenerator.generate(cbSpec(BridgeType(
-          name: 'void Function(List<int>)',
-          isFunction: true,
-          functionParams: [BridgeType(name: 'List<int>')],
-          functionReturnType: 'void',
-        ))),
+        () => WebBridgeGenerator.generate(
+          cbSpec(
+            BridgeType(
+              name: 'void Function(List<int>)',
+              isFunction: true,
+              functionParams: [BridgeType(name: 'List<int>')],
+              functionReturnType: 'void',
+            ),
+          ),
+        ),
         throwsA(isA<UnsupportedError>().having((e) => e.message, 'message', allOf(contains('cannot decode'), contains('handler')))),
       );
     });
 
     test('callback RETURN the web bridge cannot encode is a build error', () {
       expect(
-        () => WebBridgeGenerator.generate(cbSpec(BridgeType(
-          name: 'List<int> Function(int)',
-          isFunction: true,
-          functionParams: [BridgeType(name: 'int')],
-          functionReturnType: 'List<int>',
-        ))),
+        () => WebBridgeGenerator.generate(
+          cbSpec(
+            BridgeType(
+              name: 'List<int> Function(int)',
+              isFunction: true,
+              functionParams: [BridgeType(name: 'int')],
+              functionReturnType: 'List<int>',
+            ),
+          ),
+        ),
         throwsA(isA<UnsupportedError>().having((e) => e.message, 'message', contains('cannot encode'))),
       );
     });
 
     test('supported callback shapes still generate', () {
-      final out = WebBridgeGenerator.generate(cbSpec(BridgeType(
-        name: 'int Function(String)',
-        isFunction: true,
-        functionParams: [BridgeType(name: 'String')],
-        functionReturnType: 'int',
-      )));
+      final out = WebBridgeGenerator.generate(
+        cbSpec(
+          BridgeType(
+            name: 'int Function(String)',
+            isFunction: true,
+            functionParams: [BridgeType(name: 'String')],
+            functionReturnType: 'int',
+          ),
+        ),
+      );
       expect(out, contains('_module.addFunction'));
     });
   });

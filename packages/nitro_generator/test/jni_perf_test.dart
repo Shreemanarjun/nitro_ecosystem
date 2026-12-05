@@ -944,7 +944,8 @@ void main() {
       BridgeFunction(
         dartName: 'getPointAsync',
         cSymbol: 'struct_async_mod_get_point_async',
-        isAsync: true, asyncTimeout: 1000,
+        isAsync: true,
+        asyncTimeout: 1000,
         returnType: BridgeType(name: 'Point'),
         params: [],
       ),
@@ -969,7 +970,8 @@ void main() {
       BridgeFunction(
         dartName: 'getItemAsync',
         cSymbol: 'record_async_mod_get_item_async',
-        isAsync: true, asyncTimeout: 1000,
+        isAsync: true,
+        asyncTimeout: 1000,
         returnType: BridgeType(name: 'Item', isRecord: true),
         params: [],
       ),
@@ -988,7 +990,8 @@ void main() {
       BridgeFunction(
         dartName: 'findItem',
         cSymbol: 'search_mod_find_item',
-        isAsync: true, asyncTimeout: 1000,
+        isAsync: true,
+        asyncTimeout: 1000,
         returnType: BridgeType(name: 'String'),
         params: [
           BridgeParam(
@@ -1018,7 +1021,8 @@ void main() {
       BridgeFunction(
         dartName: 'lookup',
         cSymbol: 'lookup_mod_lookup',
-        isAsync: true, asyncTimeout: 1000,
+        isAsync: true,
+        asyncTimeout: 1000,
         returnType: BridgeType(name: 'Result', isRecord: true),
         params: [
           BridgeParam(
@@ -1166,7 +1170,8 @@ void main() {
           BridgeFunction(
             dartName: 'computeAsync',
             cSymbol: 'math_mod_compute_async',
-            isAsync: true, asyncTimeout: 1000,
+            isAsync: true,
+            asyncTimeout: 1000,
             returnType: BridgeType(name: 'double'),
             params: [],
           ),
@@ -1189,7 +1194,8 @@ void main() {
           BridgeFunction(
             dartName: 'countAsync',
             cSymbol: 'count_mod_count_async',
-            isAsync: true, asyncTimeout: 1000,
+            isAsync: true,
+            asyncTimeout: 1000,
             returnType: BridgeType(name: 'int'),
             params: [],
           ),
@@ -1219,7 +1225,8 @@ void main() {
           BridgeFunction(
             dartName: 'getJson',
             cSymbol: 'json_mod_get_json',
-            isAsync: true, asyncTimeout: 1000,
+            isAsync: true,
+            asyncTimeout: 1000,
             returnType: BridgeType(name: 'String'),
             params: [],
           ),
@@ -1253,7 +1260,8 @@ void main() {
           BridgeFunction(
             dartName: 'fetchUserProfile',
             cSymbol: 'diag_mod_fetch_user_profile_c',
-            isAsync: true, asyncTimeout: 1000,
+            isAsync: true,
+            asyncTimeout: 1000,
             returnType: BridgeType(name: 'String'),
             params: [],
           ),
@@ -1277,14 +1285,16 @@ void main() {
           BridgeFunction(
             dartName: 'loadA',
             cSymbol: 'multi_mod_load_a',
-            isAsync: true, asyncTimeout: 1000,
+            isAsync: true,
+            asyncTimeout: 1000,
             returnType: BridgeType(name: 'double'),
             params: [],
           ),
           BridgeFunction(
             dartName: 'loadB',
             cSymbol: 'multi_mod_load_b',
-            isAsync: true, asyncTimeout: 1000,
+            isAsync: true,
+            asyncTimeout: 1000,
             returnType: BridgeType(name: 'int'),
             params: [],
           ),

@@ -244,9 +244,10 @@ void main() {
       final member = Directory(p.join(tempDir.path, 'packages', 'app'))..createSync(recursive: true);
       final spec = _writeSpec(member, 'camera');
       final output = File(p.join(member.path, 'lib', 'src', 'camera.g.dart'))..writeAsStringSync('// generated');
-      final genSrc = File(p.join(tempDir.path, 'gen', 'lib', 'g.dart'))
-        ..parent.createSync(recursive: true)
-        ..writeAsStringSync('// v1');
+      final genSrc =
+          File(p.join(tempDir.path, 'gen', 'lib', 'g.dart'))
+            ..parent.createSync(recursive: true)
+            ..writeAsStringSync('// v1');
       File(p.join(tempDir.path, '.dart_tool', 'package_config.json'))
         ..parent.createSync(recursive: true)
         ..writeAsStringSync('{"packages":[{"name":"nitro_generator","rootUri":"../gen"}]}');
@@ -271,9 +272,10 @@ void main() {
       // 'path' and editing the generator never invalidated the cache.
       final spec = _writeSpec(tempDir, 'camera');
       final output = File(p.join(tempDir.path, 'lib', 'src', 'camera.g.dart'))..writeAsStringSync('// generated');
-      final genSrc = File(p.join(tempDir.path, 'elsewhere', 'gen', 'lib', 'g.dart'))
-        ..parent.createSync(recursive: true)
-        ..writeAsStringSync('// v1');
+      final genSrc =
+          File(p.join(tempDir.path, 'elsewhere', 'gen', 'lib', 'g.dart'))
+            ..parent.createSync(recursive: true)
+            ..writeAsStringSync('// v1');
       final rootUri = genSrc.parent.parent.uri.toString().replaceAll(RegExp(r'/$'), '');
       File(p.join(tempDir.path, '.dart_tool', 'package_config.json'))
         ..parent.createSync(recursive: true)
@@ -325,18 +327,20 @@ void main() {
       final cache = IncrementalGenerationCache(tempDir.path);
       cache.write(
         specs: [camera, audio],
-        outputPathsForSpec: (spec) => [
-          p.join(tempDir.path, 'lib', 'src', '${p.basenameWithoutExtension(p.basenameWithoutExtension(spec.path))}.g.dart'),
-        ],
+        outputPathsForSpec:
+            (spec) => [
+              p.join(tempDir.path, 'lib', 'src', '${p.basenameWithoutExtension(p.basenameWithoutExtension(spec.path))}.g.dart'),
+            ],
       );
 
       audio.writeAsStringSync('${audio.readAsStringSync()}\n// changed\n');
 
       final plan = cache.plan(
         specs: [camera, audio],
-        outputPathsForSpec: (spec) => [
-          p.join(tempDir.path, 'lib', 'src', '${p.basenameWithoutExtension(p.basenameWithoutExtension(spec.path))}.g.dart'),
-        ],
+        outputPathsForSpec:
+            (spec) => [
+              p.join(tempDir.path, 'lib', 'src', '${p.basenameWithoutExtension(p.basenameWithoutExtension(spec.path))}.g.dart'),
+            ],
       );
 
       expect(plan.changedSpecs, equals([audio]));
@@ -424,9 +428,8 @@ List<File> _expectedGeneratedOutputs(Directory root) {
 
 /// The always-regenerated, stamp-bearing outputs --check gates on (the 9
 /// expected outputs minus the three write-once/conditional C++ starters).
-List<File> _coreGeneratedOutputs(Directory root) => _expectedGeneratedOutputs(root)
-    .where((f) => !f.path.endsWith('.native.g.h') && !f.path.endsWith('.mock.g.h') && !f.path.endsWith('.test.g.cpp'))
-    .toList();
+List<File> _coreGeneratedOutputs(Directory root) =>
+    _expectedGeneratedOutputs(root).where((f) => !f.path.endsWith('.native.g.h') && !f.path.endsWith('.mock.g.h') && !f.path.endsWith('.test.g.cpp')).toList();
 
 /// The header nitro_generator 0.7.4+ writes: --check reads the spec hash from it.
 String _generatedHeader(File spec) {

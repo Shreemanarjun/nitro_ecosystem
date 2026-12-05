@@ -25,7 +25,9 @@ BridgeSpec _spec({String? struct, String? enumName, NativeImpl? ios, NativeImpl?
         fields: [BridgeField(name: 'x', type: BridgeType(name: 'double'))],
       ),
   ],
-  enums: [if (enumName != null) BridgeEnum(name: enumName, startValue: 0, values: ['a', 'b'])],
+  enums: [
+    if (enumName != null) BridgeEnum(name: enumName, startValue: 0, values: ['a', 'b']),
+  ],
 );
 
 List<ValidationIssue> _e021(BridgeSpec s) => SpecValidator.validate(s).where((i) => i.code == 'E021').toList();

@@ -121,7 +121,10 @@ class SpecFromSource {
     final propMap = <String, _PropEntry>{};
 
     final members = (moduleClass.body as BlockClassBody).members.whereType<MethodDeclaration>().where((m) => !m.isComplete).toList();
-    _setterNames = {for (final m in members) if (m.isSetter) m.name.lexeme};
+    _setterNames = {
+      for (final m in members)
+        if (m.isSetter) m.name.lexeme,
+    };
     for (final member in members) {
       _processMember(member, ns, enumNames, structNames, recordNames, functions, propMap, streams);
     }

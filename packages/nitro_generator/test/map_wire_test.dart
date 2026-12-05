@@ -41,8 +41,7 @@ void main() {
     // A new MapValueWire variant must be given a classification rule, or this
     // fails rather than silently never being produced.
     final produced = {
-      for (final t in ['int', 'double', 'bool', 'String', 'MyEnum', 'MyRecord', 'Object'])
-        mapValueWireOf(t, isEnum: (x) => x == 'MyEnum', isRecord: (x) => x == 'MyRecord', isVariant: (_) => false),
+      for (final t in ['int', 'double', 'bool', 'String', 'MyEnum', 'MyRecord', 'Object']) mapValueWireOf(t, isEnum: (x) => x == 'MyEnum', isRecord: (x) => x == 'MyRecord', isVariant: (_) => false),
     };
     expect(produced, MapValueWire.values.toSet().difference({MapValueWire.nul}));
   });

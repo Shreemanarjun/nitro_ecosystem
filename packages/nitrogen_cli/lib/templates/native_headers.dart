@@ -39,7 +39,8 @@ typedef struct {
 /// dart_version.h, internal/dart_api_dl_impl.h) must exist in the SPM
 /// target's `include/` directory — `nitrogen link` writes them there.
 /// Compiled as plain C (not C++) by SPM because of the `.c` extension.
-const String bundledDartApiDlContent = r'''/*
+const String bundledDartApiDlContent =
+    r'''/*
  * Copyright (c) 2020, the Dart project authors.  Please see the AUTHORS file
  * for details. All rights reserved. Use of this source code is governed by a
  * BSD-style license that can be found in the LICENSE file.
@@ -115,7 +116,8 @@ NITRO_DL_WEAK intptr_t Dart_InitializeApiDL(void* data) {
   return 0;
 }
 
-''' + androidNoDemangleStub;
+''' +
+    androidNoDemangleStub;
 
 /// Tail of every `dart_api_dl.c` copy (nitro's `src/native` one included):
 /// keeps libc++abi's demangler out of an Android plugin library (#68).

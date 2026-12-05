@@ -1323,7 +1323,6 @@ void main() {
     }
   });
 
-
   // ── §13: String-returning callbacks — no exceptionalReturn for Pointer returns
   //
   // NativeCallable.isolateLocal rejects exceptionalReturn when the native return

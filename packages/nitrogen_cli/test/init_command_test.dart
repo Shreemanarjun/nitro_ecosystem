@@ -10,7 +10,8 @@ void main() {
   group('declarePlatformsInPubspec', () {
     // The shape `flutter create --template=plugin_ffi` leaves after the
     // platforms block is rewritten and `linkWeb` has declared the assets.
-    const scaffold = 'name: demo\n'
+    const scaffold =
+        'name: demo\n'
         'environment:\n  sdk: ^3.11.0\n'
         'dependencies:\n  flutter:\n    sdk: flutter\n  nitro: ^0.9.0\n'
         'flutter:\n  assets:\n    - assets/web/\n  plugin:\n    platforms:\n'
@@ -60,10 +61,11 @@ void main() {
     });
 
     test('fields are mutable', () {
-      final result = InitResult()
-        ..success = true
-        ..pluginName = 'my_plugin'
-        ..errorMessage = 'some error';
+      final result =
+          InitResult()
+            ..success = true
+            ..pluginName = 'my_plugin'
+            ..errorMessage = 'some error';
 
       expect(result.success, isTrue);
       expect(result.pluginName, 'my_plugin');
@@ -82,9 +84,10 @@ void main() {
     });
 
     test('state and detail are mutable', () {
-      final step = InitStep('My step')
-        ..state = InitStepState.done
-        ..detail = 'Created successfully';
+      final step =
+          InitStep('My step')
+            ..state = InitStepState.done
+            ..detail = 'Created successfully';
 
       expect(step.state, InitStepState.done);
       expect(step.detail, 'Created successfully');
@@ -118,9 +121,10 @@ void main() {
 
     test('renders detail text when set', () async {
       await testNocterm('InitStepRow detail', (tester) async {
-        final step = InitStep('Do something')
-          ..state = InitStepState.done
-          ..detail = 'detail note here';
+        final step =
+            InitStep('Do something')
+              ..state = InitStepState.done
+              ..detail = 'detail note here';
         await tester.pumpComponent(
           Container(width: 40, height: 5, child: InitStepRow(step)),
         );
@@ -544,8 +548,7 @@ void main() {
 
   group('example/lib/main.dart template', () {
     // Mirror of the content produced by _writeExampleMain for testing.
-    String exampleMainTemplate(String pluginName, String className) =>
-        '''import 'dart:async';
+    String exampleMainTemplate(String pluginName, String className) => '''import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:$pluginName/$pluginName.dart' as plugin;
@@ -634,8 +637,7 @@ class MyApp extends StatelessWidget {
   // ── bridge spec template ───────────────────────────────────────────────────
 
   group('bridge spec template', () {
-    String bridgeSpecTemplate(String pluginName, String className) =>
-        '''import 'package:nitro/nitro.dart';
+    String bridgeSpecTemplate(String pluginName, String className) => '''import 'package:nitro/nitro.dart';
 
 part '$pluginName.g.dart';
 
@@ -665,8 +667,7 @@ abstract class $className extends HybridObject {
   // ── macOS Package.swift template ───────────────────────────────────────────
 
   group('macOS Package.swift template', () {
-    String macosPackageSwiftTemplate(String pluginName, String className) =>
-        '''// swift-tools-version: 5.9
+    String macosPackageSwiftTemplate(String pluginName, String className) => '''// swift-tools-version: 5.9
 import PackageDescription
 
 let package = Package(

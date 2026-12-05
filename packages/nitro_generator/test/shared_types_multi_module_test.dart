@@ -39,7 +39,9 @@ BridgeSpec _webModule() => BridgeSpec(
   structs: [_vec(imported: true)],
   importedSpecs: [(uri: _sharedUri, lib: 'shared', isTypeOnly: true, targetsWeb: false)],
   importedTypeLibs: {'Vec': 'shared'},
-  functions: [BridgeFunction(dartName: 'addVec', cSymbol: 'second_add_vec', isAsync: false, returnType: BridgeType(name: 'Vec'), params: [BridgeParam(name: 'a', type: BridgeType(name: 'Vec'))])],
+  functions: [
+    BridgeFunction(dartName: 'addVec', cSymbol: 'second_add_vec', isAsync: false, returnType: BridgeType(name: 'Vec'), params: [BridgeParam(name: 'a', type: BridgeType(name: 'Vec'))]),
+  ],
   streams: [
     BridgeStream(dartName: 'vecs', registerSymbol: 'second_register_vecs_stream', releaseSymbol: 'second_release_vecs_stream', itemType: BridgeType(name: 'Vec'), backpressure: Backpressure.dropLatest),
   ],

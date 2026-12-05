@@ -106,7 +106,19 @@ void main() {
     final web = _symbols(WebBridgeGenerator.generate(spec));
 
     // Sanity: both backends found the core per-spec symbols.
-    for (final sym in ['par_add', 'par_greet', 'par_stat', 'par_crunch', 'par_echo_async', 'par_get_level', 'par_set_level', 'par_register_ticks_stream', 'par_release_ticks_stream', 'par_create_instance', 'par_destroy_instance']) {
+    for (final sym in [
+      'par_add',
+      'par_greet',
+      'par_stat',
+      'par_crunch',
+      'par_echo_async',
+      'par_get_level',
+      'par_set_level',
+      'par_register_ticks_stream',
+      'par_release_ticks_stream',
+      'par_create_instance',
+      'par_destroy_instance',
+    ]) {
       expect(ffi, contains(sym), reason: 'FFI library must bind $sym');
       expect(web, contains(sym), reason: 'web bridge must call $sym');
     }
@@ -136,7 +148,8 @@ void main() {
     expect(
       missingOnWeb,
       isEmpty,
-      reason: 'C symbols the FFI library binds but the web bridge never calls '
+      reason:
+          'C symbols the FFI library binds but the web bridge never calls '
           '(add them to the web generator or the allowlist): $missingOnWeb',
     );
 
@@ -144,7 +157,8 @@ void main() {
     expect(
       extraOnWeb,
       isEmpty,
-      reason: 'C symbols the web bridge calls but the FFI library never binds '
+      reason:
+          'C symbols the web bridge calls but the FFI library never binds '
           '(the wasm build would need exports the native bridge lacks): $extraOnWeb',
     );
   });

@@ -372,38 +372,39 @@ class _UpdateViewState extends State<UpdateView> {
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 1),
-              child: _errorMessage != null
-                  ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
-                            decoration: BoxDecoration(border: BoxBorder.all(color: Colors.red)),
-                            child: const Text(
-                              ' ✘  ERROR ',
-                              style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+              child:
+                  _errorMessage != null
+                      ? Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 1),
+                              decoration: BoxDecoration(border: BoxBorder.all(color: Colors.red)),
+                              child: const Text(
+                                ' ✘  ERROR ',
+                                style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+                              ),
                             ),
+                            const SizedBox(height: 1),
+                            Text(_errorMessage!, style: const TextStyle(color: Colors.white)),
+                            const SizedBox(height: 1),
+                            const Text(
+                              'Hint: Verify your internet connection or pub.dev reachability.',
+                              style: TextStyle(color: Colors.gray, fontWeight: FontWeight.dim),
+                            ),
+                          ],
+                        ),
+                      )
+                      : Container(
+                        decoration: BoxDecoration(border: BoxBorder.all(color: Colors.brightBlack)),
+                        child: Padding(
+                          padding: const EdgeInsets.all(1),
+                          child: ListView(
+                            children: _steps.map(UpdateStepRow.new).toList(),
                           ),
-                          const SizedBox(height: 1),
-                          Text(_errorMessage!, style: const TextStyle(color: Colors.white)),
-                          const SizedBox(height: 1),
-                          const Text(
-                            'Hint: Verify your internet connection or pub.dev reachability.',
-                            style: TextStyle(color: Colors.gray, fontWeight: FontWeight.dim),
-                          ),
-                        ],
-                      ),
-                    )
-                  : Container(
-                      decoration: BoxDecoration(border: BoxBorder.all(color: Colors.brightBlack)),
-                      child: Padding(
-                        padding: const EdgeInsets.all(1),
-                        child: ListView(
-                          children: _steps.map(UpdateStepRow.new).toList(),
                         ),
                       ),
-                    ),
             ),
           ),
           if (_finished)
@@ -413,13 +414,13 @@ class _UpdateViewState extends State<UpdateView> {
                 children: [
                   _failed
                       ? const Text(
-                          '✘ Update failed',
-                          style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
-                        )
+                        '✘ Update failed',
+                        style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
+                      )
                       : const Text(
-                          '✨ nitrogen is up to date!',
-                          style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold),
-                        ),
+                        '✨ nitrogen is up to date!',
+                        style: TextStyle(color: Colors.green, fontWeight: FontWeight.bold),
+                      ),
                   const SizedBox(height: 1),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,

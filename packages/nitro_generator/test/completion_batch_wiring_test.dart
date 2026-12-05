@@ -23,7 +23,10 @@ abstract class Demo extends HybridObject {
 
 void main() {
   final spec = SpecFromSource.parse(_spec, sourceUri: 'package:demo/src/demo.native.dart');
-  final cppOnly = SpecFromSource.parse(_spec.replaceFirst('ios: NativeImpl.swift, android: NativeImpl.kotlin', 'ios: NativeImpl.cpp, android: NativeImpl.cpp, macos: NativeImpl.cpp'), sourceUri: 'package:demo/src/demo.native.dart');
+  final cppOnly = SpecFromSource.parse(
+    _spec.replaceFirst('ios: NativeImpl.swift, android: NativeImpl.kotlin', 'ios: NativeImpl.cpp, android: NativeImpl.cpp, macos: NativeImpl.cpp'),
+    sourceUri: 'package:demo/src/demo.native.dart',
+  );
 
   test('Dart: bind/ack bindings are leaf, one NitroCompletionBatch per instance, every native-async call passes it', () {
     final dart = DartFfiGenerator.generate(spec);
@@ -51,7 +54,9 @@ void main() {
   });
 
   test('Dart: a spec without native-async methods carries no batch', () {
-    final dart = DartFfiGenerator.generate(SpecFromSource.parse(_spec.replaceAll('@nitroNativeAsync\n  ', '').replaceAll('Future<int> fetch', 'int fetch').replaceAll('Future<String> name', 'String name'), sourceUri: 'package:demo/src/demo.native.dart'));
+    final dart = DartFfiGenerator.generate(
+      SpecFromSource.parse(_spec.replaceAll('@nitroNativeAsync\n  ', '').replaceAll('Future<int> fetch', 'int fetch').replaceAll('Future<String> name', 'String name'), sourceUri: 'package:demo/src/demo.native.dart'),
+    );
     expect(dart, isNot(contains('NitroCompletionBatch')));
   });
 

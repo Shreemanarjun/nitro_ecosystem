@@ -100,10 +100,14 @@ void edgeCases() {
       androidImpl: android,
       sourceUri: 'package:demo/src/mix.native.dart',
       structs: [
-        BridgeStruct(name: 'Frame', packed: false, fields: [
-          BridgeField(name: 'data', type: BridgeType(name: 'Uint8List'), zeroCopy: true),
-          BridgeField(name: 'dataLength', type: BridgeType(name: 'int')),
-        ]),
+        BridgeStruct(
+          name: 'Frame',
+          packed: false,
+          fields: [
+            BridgeField(name: 'data', type: BridgeType(name: 'Uint8List'), zeroCopy: true),
+            BridgeField(name: 'dataLength', type: BridgeType(name: 'int')),
+          ],
+        ),
       ],
       streams: [
         BridgeStream(dartName: 'frames', registerSymbol: 'mix_register_frames_stream', releaseSymbol: 'mix_release_frames_stream', itemType: BridgeType(name: 'Frame'), backpressure: Backpressure.dropLatest),
@@ -125,12 +129,20 @@ void edgeCases() {
 void sharedTypeShapes() {
   test('imported variant: its C++ structs + codecs reach the module header', () {
     final spec = BridgeSpec(
-      dartClassName: 'Mix', lib: 'mix', namespace: 'mix', iosImpl: NativeImpl.cpp, androidImpl: NativeImpl.cpp,
+      dartClassName: 'Mix',
+      lib: 'mix',
+      namespace: 'mix',
+      iosImpl: NativeImpl.cpp,
+      androidImpl: NativeImpl.cpp,
       sourceUri: 'package:demo/src/mix.native.dart',
       variants: [
-        BridgeVariant(name: 'Shape', isImported: true, cases: [
-          BridgeVariantCase(name: 'Circle', label: 'circle', fields: [BridgeRecordField(name: 'r', dartType: 'double', kind: RecordFieldKind.primitive)]),
-        ]),
+        BridgeVariant(
+          name: 'Shape',
+          isImported: true,
+          cases: [
+            BridgeVariantCase(name: 'Circle', label: 'circle', fields: [BridgeRecordField(name: 'r', dartType: 'double', kind: RecordFieldKind.primitive)]),
+          ],
+        ),
       ],
     );
     final h = CppInterfaceGenerator.generate(spec);
@@ -140,14 +152,25 @@ void sharedTypeShapes() {
 
   test('Swift variant whose field is named `w` does not shadow the writer', () {
     final spec = BridgeSpec(
-      dartClassName: '', lib: 'shapes', namespace: '', sourceUri: 'package:demo/src/shapes.native.dart', isTypeOnly: true,
+      dartClassName: '',
+      lib: 'shapes',
+      namespace: '',
+      sourceUri: 'package:demo/src/shapes.native.dart',
+      isTypeOnly: true,
       variants: [
-        BridgeVariant(name: 'Shape', cases: [
-          BridgeVariantCase(name: 'Box', label: 'box', fields: [
-            BridgeRecordField(name: 'w', dartType: 'double', kind: RecordFieldKind.primitive),
-            BridgeRecordField(name: 'h', dartType: 'double', kind: RecordFieldKind.primitive),
-          ]),
-        ]),
+        BridgeVariant(
+          name: 'Shape',
+          cases: [
+            BridgeVariantCase(
+              name: 'Box',
+              label: 'box',
+              fields: [
+                BridgeRecordField(name: 'w', dartType: 'double', kind: RecordFieldKind.primitive),
+                BridgeRecordField(name: 'h', dartType: 'double', kind: RecordFieldKind.primitive),
+              ],
+            ),
+          ],
+        ),
       ],
     );
     final swift = SwiftGenerator.generate(spec);
@@ -193,9 +216,15 @@ abstract class Mix extends HybridObject {
     final owner = BridgeSpec(dartClassName: '', lib: 'shared', namespace: '', sourceUri: 'package:demo/src/shared.native.dart', isTypeOnly: true, structs: [vec]);
     expect(DartFfiGenerator.generate(owner), contains('extension VecRecordExt on Vec'));
     final importer = BridgeSpec(
-      dartClassName: '', lib: 'extra', namespace: '', sourceUri: 'package:demo/src/extra.native.dart', isTypeOnly: true,
+      dartClassName: '',
+      lib: 'extra',
+      namespace: '',
+      sourceUri: 'package:demo/src/extra.native.dart',
+      isTypeOnly: true,
       structs: [BridgeStruct(name: 'Vec', packed: false, isImported: true, fields: vec.fields)],
-      recordTypes: [BridgeRecordType(name: 'Bundle', fields: [BridgeRecordField(name: 'origin', dartType: 'Vec', kind: RecordFieldKind.struct)])],
+      recordTypes: [
+        BridgeRecordType(name: 'Bundle', fields: [BridgeRecordField(name: 'origin', dartType: 'Vec', kind: RecordFieldKind.struct)]),
+      ],
     );
     final out = DartFfiGenerator.generate(importer);
     expect(out, contains('VecRecordExt.fromReader(r)'));
@@ -205,12 +234,20 @@ abstract class Mix extends HybridObject {
   test('Swift map params call the impl with the real label (not a hard-coded `value:`)', () {
     // Built directly: the extractor marks Map<String, Record> as isMap + isRecord.
     final spec = BridgeSpec(
-      dartClassName: 'Mix', lib: 'mix', namespace: 'mix', iosImpl: NativeImpl.swift, androidImpl: NativeImpl.kotlin,
+      dartClassName: 'Mix',
+      lib: 'mix',
+      namespace: 'mix',
+      iosImpl: NativeImpl.swift,
+      androidImpl: NativeImpl.kotlin,
       sourceUri: 'package:demo/src/mix.native.dart',
-      recordTypes: [BridgeRecordType(name: 'Tag', fields: [BridgeRecordField(name: 'name', dartType: 'String', kind: RecordFieldKind.primitive)])],
+      recordTypes: [
+        BridgeRecordType(name: 'Tag', fields: [BridgeRecordField(name: 'name', dartType: 'String', kind: RecordFieldKind.primitive)]),
+      ],
       functions: [
         BridgeFunction(
-          dartName: 'tagMap', cSymbol: 'mix_tag_map', isAsync: false,
+          dartName: 'tagMap',
+          cSymbol: 'mix_tag_map',
+          isAsync: false,
           returnType: BridgeType(name: 'Map<String, Tag>', isMap: true, isRecord: true),
           params: [BridgeParam(name: 'm', type: BridgeType(name: 'Map<String, Tag>', isMap: true, isRecord: true))],
         ),
@@ -223,9 +260,17 @@ abstract class Mix extends HybridObject {
 
   test("a type-only file building on another type file imports that file's Kotlin package", () {
     final spec = BridgeSpec(
-      dartClassName: '', lib: 'extra', namespace: '', sourceUri: 'package:demo/src/extra.native.dart', isTypeOnly: true,
-      recordTypes: [BridgeRecordType(name: 'Bundle', fields: [BridgeRecordField(name: 'k', dartType: 'Kind', kind: RecordFieldKind.enumValue)])],
-      enums: [BridgeEnum(name: 'Kind', startValue: 0, values: ['a'], isImported: true)],
+      dartClassName: '',
+      lib: 'extra',
+      namespace: '',
+      sourceUri: 'package:demo/src/extra.native.dart',
+      isTypeOnly: true,
+      recordTypes: [
+        BridgeRecordType(name: 'Bundle', fields: [BridgeRecordField(name: 'k', dartType: 'Kind', kind: RecordFieldKind.enumValue)]),
+      ],
+      enums: [
+        BridgeEnum(name: 'Kind', startValue: 0, values: ['a'], isImported: true),
+      ],
       importedSpecs: [(uri: 'package:demo/src/shared.native.dart', lib: 'shared', isTypeOnly: true, targetsWeb: false)],
     );
     expect(KotlinGenerator.generate(spec), contains('import nitro.shared_module.*'));
@@ -233,11 +278,18 @@ abstract class Mix extends HybridObject {
 
   test('a type-only file declaring a variant carries its own Kotlin RecordReader/RecordWriter', () {
     final spec = BridgeSpec(
-      dartClassName: '', lib: 'shapes', namespace: '', sourceUri: 'package:demo/src/shapes.native.dart', isTypeOnly: true,
+      dartClassName: '',
+      lib: 'shapes',
+      namespace: '',
+      sourceUri: 'package:demo/src/shapes.native.dart',
+      isTypeOnly: true,
       variants: [
-        BridgeVariant(name: 'Shape', cases: [
-          BridgeVariantCase(name: 'Circle', label: 'circle', fields: [BridgeRecordField(name: 'r', dartType: 'double', kind: RecordFieldKind.primitive)]),
-        ]),
+        BridgeVariant(
+          name: 'Shape',
+          cases: [
+            BridgeVariantCase(name: 'Circle', label: 'circle', fields: [BridgeRecordField(name: 'r', dartType: 'double', kind: RecordFieldKind.primitive)]),
+          ],
+        ),
       ],
     );
     final kt = KotlinGenerator.generate(spec);
@@ -247,11 +299,18 @@ abstract class Mix extends HybridObject {
 
   test('Kotlin variant field named `w` does not shadow the writer', () {
     final spec = BridgeSpec(
-      dartClassName: '', lib: 'shapes', namespace: '', sourceUri: 'package:demo/src/shapes.native.dart', isTypeOnly: true,
+      dartClassName: '',
+      lib: 'shapes',
+      namespace: '',
+      sourceUri: 'package:demo/src/shapes.native.dart',
+      isTypeOnly: true,
       variants: [
-        BridgeVariant(name: 'Shape', cases: [
-          BridgeVariantCase(name: 'Box', label: 'box', fields: [BridgeRecordField(name: 'w', dartType: 'double', kind: RecordFieldKind.primitive)]),
-        ]),
+        BridgeVariant(
+          name: 'Shape',
+          cases: [
+            BridgeVariantCase(name: 'Box', label: 'box', fields: [BridgeRecordField(name: 'w', dartType: 'double', kind: RecordFieldKind.primitive)]),
+          ],
+        ),
       ],
     );
     final kt = KotlinGenerator.generate(spec);
@@ -261,13 +320,21 @@ abstract class Mix extends HybridObject {
 
   test("Kotlin decodes/encodes an imported variant with its owner package's RecordReader/RecordWriter", () {
     final spec = BridgeSpec(
-      dartClassName: 'Mix', lib: 'mix', namespace: 'mix', iosImpl: NativeImpl.swift, androidImpl: NativeImpl.kotlin,
+      dartClassName: 'Mix',
+      lib: 'mix',
+      namespace: 'mix',
+      iosImpl: NativeImpl.swift,
+      androidImpl: NativeImpl.kotlin,
       sourceUri: 'package:demo/src/mix.native.dart',
       importedTypeLibs: {'Shape': 'shapes'},
       variants: [
-        BridgeVariant(name: 'Shape', isImported: true, cases: [
-          BridgeVariantCase(name: 'Circle', label: 'circle', fields: [BridgeRecordField(name: 'r', dartType: 'double', kind: RecordFieldKind.primitive)]),
-        ]),
+        BridgeVariant(
+          name: 'Shape',
+          isImported: true,
+          cases: [
+            BridgeVariantCase(name: 'Circle', label: 'circle', fields: [BridgeRecordField(name: 'r', dartType: 'double', kind: RecordFieldKind.primitive)]),
+          ],
+        ),
       ],
       functions: [
         BridgeFunction(dartName: 'grow', cSymbol: 'mix_grow', isAsync: false, returnType: BridgeType(name: 'Shape'), params: [BridgeParam(name: 's', type: BridgeType(name: 'Shape'))]),

@@ -602,10 +602,11 @@ bool ensureModuleCppTargets(
     if (depsIdx != -1) {
       final depLineStart = content.lastIndexOf('\n', depsIdx) + 1;
       final depIndent = RegExp(r'^ *').firstMatch(content.substring(depLineStart))!.group(0)!;
-      final toAdd = moduleClasses.where((c) {
-        final depsRegion = content.substring(depsIdx, content.indexOf(']', depsIdx));
-        return !depsRegion.contains('"${c}Cpp"');
-      }).toList();
+      final toAdd =
+          moduleClasses.where((c) {
+            final depsRegion = content.substring(depsIdx, content.indexOf(']', depsIdx));
+            return !depsRegion.contains('"${c}Cpp"');
+          }).toList();
       if (toAdd.isNotEmpty) {
         final deps = toAdd.map((c) => '$depIndent  "${c}Cpp",').join('\n');
         content = content.replaceFirst('dependencies: [', 'dependencies: [\n$deps', depsIdx);
@@ -647,10 +648,11 @@ bool ensureModuleCppTargets(
       for (final link in dir.listSync(recursive: true, followLinks: false).whereType<Link>()) {
         if (exists(link.path)) continue; // typeSync follows the link: it resolves.
         final name = p.basename(link.path);
-        final target = [
-          p.join(platformDir.path, 'Classes', name),
-          p.join(baseDir, 'lib', 'src', 'generated', 'swift', name),
-        ].where(exists).firstOrNull;
+        final target =
+            [
+              p.join(platformDir.path, 'Classes', name),
+              p.join(baseDir, 'lib', 'src', 'generated', 'swift', name),
+            ].where(exists).firstOrNull;
         final rel = p.relative(link.path, from: baseDir);
         if (target == null) {
           unresolved.add(rel);

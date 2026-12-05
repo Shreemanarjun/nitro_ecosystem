@@ -114,13 +114,24 @@ void main() {
 
     test('a nullable enum uses the byte too, and keeps its int32 slot', () {
       final spec = BridgeSpec(
-        dartClassName: 'M', lib: 'm', namespace: 'm',
-        iosImpl: NativeImpl.swift, androidImpl: NativeImpl.kotlin,
+        dartClassName: 'M',
+        lib: 'm',
+        namespace: 'm',
+        iosImpl: NativeImpl.swift,
+        androidImpl: NativeImpl.kotlin,
         sourceUri: 'm.native.dart',
-        enums: [BridgeEnum(name: 'Mode', startValue: 0, values: ['a', 'b'])],
-        structs: [BridgeStruct(name: 'S', packed: false, fields: [
-          BridgeField(name: 'mode', type: BridgeType(name: 'Mode?')),
-        ])],
+        enums: [
+          BridgeEnum(name: 'Mode', startValue: 0, values: ['a', 'b']),
+        ],
+        structs: [
+          BridgeStruct(
+            name: 'S',
+            packed: false,
+            fields: [
+              BridgeField(name: 'mode', type: BridgeType(name: 'Mode?')),
+            ],
+          ),
+        ],
       );
       expect(_codes(spec), isEmpty);
       expect(StructGenerator.generateCStructs(spec), contains('int8_t modeHasValue;'));
@@ -130,8 +141,11 @@ void main() {
     test('a packed struct still gets the byte (alignment 1 either way)', () {
       final spec = _structSpec([BridgeField(name: 'v', type: BridgeType(name: 'int?'))]);
       final packed = BridgeSpec(
-        dartClassName: 'M', lib: 'm', namespace: 'm',
-        iosImpl: NativeImpl.swift, androidImpl: NativeImpl.kotlin,
+        dartClassName: 'M',
+        lib: 'm',
+        namespace: 'm',
+        iosImpl: NativeImpl.swift,
+        androidImpl: NativeImpl.kotlin,
         sourceUri: 'm.native.dart',
         structs: [BridgeStruct(name: 'S', packed: true, fields: spec.structs.first.fields)],
       );
@@ -145,14 +159,19 @@ void main() {
   // neighbouring field's bits (that failure showed up as a garbage double).
   group('web wasm32 layout reserves the presence byte', () {
     BridgeSpec webSpec(List<BridgeField> fields) => BridgeSpec(
-      dartClassName: 'M', lib: 'm', namespace: 'm',
-      iosImpl: NativeImpl.swift, androidImpl: NativeImpl.kotlin,
+      dartClassName: 'M',
+      lib: 'm',
+      namespace: 'm',
+      iosImpl: NativeImpl.swift,
+      androidImpl: NativeImpl.kotlin,
       webImpl: NativeImpl.wasm,
       sourceUri: 'm.native.dart',
       structs: [BridgeStruct(name: 'S', packed: false, fields: fields)],
       functions: [
         BridgeFunction(
-          dartName: 'echo', cSymbol: 'm_echo', isAsync: false,
+          dartName: 'echo',
+          cSymbol: 'm_echo',
+          isAsync: false,
           returnType: BridgeType(name: 'S'),
           params: [BridgeParam(name: 'v', type: BridgeType(name: 'S'))],
         ),
@@ -160,10 +179,12 @@ void main() {
     );
 
     test('writes and reads the byte on both sides', () {
-      final out = WebBridgeGenerator.generate(webSpec([
-        BridgeField(name: 'count', type: BridgeType(name: 'int?')),
-        BridgeField(name: 'keep', type: BridgeType(name: 'int')),
-      ]));
+      final out = WebBridgeGenerator.generate(
+        webSpec([
+          BridgeField(name: 'count', type: BridgeType(name: 'int?')),
+          BridgeField(name: 'keep', type: BridgeType(name: 'int')),
+        ]),
+      );
       // int64 payload at 0, presence byte at 8, `keep` re-aligned to 16.
       expect(out, contains('bd.setUint8(8, v.count == null ? 0 : 1);'));
       expect(out, contains('bd.getUint8(8) != 0 ?'));
@@ -171,18 +192,22 @@ void main() {
     });
 
     test('a bool? needs no padding before its byte', () {
-      final out = WebBridgeGenerator.generate(webSpec([
-        BridgeField(name: 'flag', type: BridgeType(name: 'bool?')),
-        BridgeField(name: 'n', type: BridgeType(name: 'int')),
-      ]));
+      final out = WebBridgeGenerator.generate(
+        webSpec([
+          BridgeField(name: 'flag', type: BridgeType(name: 'bool?')),
+          BridgeField(name: 'n', type: BridgeType(name: 'int')),
+        ]),
+      );
       expect(out, contains('bd.setUint8(1, v.flag == null ? 0 : 1);'));
       expect(out, contains('setInt64LE(bd, 8, v.n);'));
     });
 
     test('a struct with no nullable scalars emits no presence byte', () {
-      final out = WebBridgeGenerator.generate(webSpec([
-        BridgeField(name: 'n', type: BridgeType(name: 'int')),
-      ]));
+      final out = WebBridgeGenerator.generate(
+        webSpec([
+          BridgeField(name: 'n', type: BridgeType(name: 'int')),
+        ]),
+      );
       expect(out, isNot(contains('HasValue')));
       expect(out, isNot(contains('setUint8(')));
     });
@@ -216,5 +241,4 @@ void main() {
       expect(n, contains('v: vHasValue != 0 ? v : null'));
     });
   });
-
 }

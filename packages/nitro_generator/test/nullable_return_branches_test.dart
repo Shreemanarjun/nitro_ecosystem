@@ -27,28 +27,32 @@ BridgeSpec _asyncNullableSpec() => BridgeSpec(
     BridgeFunction(
       dartName: 'getNullableInt',
       cSymbol: 'async_get_nullable_int',
-      isAsync: true, asyncTimeout: 1000,
+      isAsync: true,
+      asyncTimeout: 1000,
       returnType: BridgeType(name: 'int?'),
       params: [],
     ),
     BridgeFunction(
       dartName: 'getNullableDouble',
       cSymbol: 'async_get_nullable_double',
-      isAsync: true, asyncTimeout: 1000,
+      isAsync: true,
+      asyncTimeout: 1000,
       returnType: BridgeType(name: 'double?'),
       params: [],
     ),
     BridgeFunction(
       dartName: 'getNullableBool',
       cSymbol: 'async_get_nullable_bool',
-      isAsync: true, asyncTimeout: 1000,
+      isAsync: true,
+      asyncTimeout: 1000,
       returnType: BridgeType(name: 'bool?'),
       params: [],
     ),
     BridgeFunction(
       dartName: 'getNullableString',
       cSymbol: 'async_get_nullable_string',
-      isAsync: true, asyncTimeout: 1000,
+      isAsync: true,
+      asyncTimeout: 1000,
       returnType: BridgeType(name: 'String?'),
       params: [],
     ),
@@ -56,21 +60,24 @@ BridgeSpec _asyncNullableSpec() => BridgeSpec(
     BridgeFunction(
       dartName: 'getInt',
       cSymbol: 'async_get_int',
-      isAsync: true, asyncTimeout: 1000,
+      isAsync: true,
+      asyncTimeout: 1000,
       returnType: BridgeType(name: 'int'),
       params: [],
     ),
     BridgeFunction(
       dartName: 'getBool',
       cSymbol: 'async_get_bool',
-      isAsync: true, asyncTimeout: 1000,
+      isAsync: true,
+      asyncTimeout: 1000,
       returnType: BridgeType(name: 'bool'),
       params: [],
     ),
     BridgeFunction(
       dartName: 'getString',
       cSymbol: 'async_get_string',
-      isAsync: true, asyncTimeout: 1000,
+      isAsync: true,
+      asyncTimeout: 1000,
       returnType: BridgeType(name: 'String'),
       params: [],
     ),
@@ -164,7 +171,8 @@ BridgeSpec _asyncNullableWithEnumSpec() => BridgeSpec(
     BridgeFunction(
       dartName: 'asyncColor',
       cSymbol: 'nullable_enum_async_color',
-      isAsync: true, asyncTimeout: 1000,
+      isAsync: true,
+      asyncTimeout: 1000,
       returnType: BridgeType(name: 'Color'),
       params: [],
     ),
@@ -201,7 +209,8 @@ BridgeSpec _asyncNullableWithStructSpec() => BridgeSpec(
     BridgeFunction(
       dartName: 'asyncVec',
       cSymbol: 'nullable_struct_async_vec',
-      isAsync: true, asyncTimeout: 1000,
+      isAsync: true,
+      asyncTimeout: 1000,
       returnType: BridgeType(name: 'Vec3'),
       params: [],
     ),
@@ -449,8 +458,7 @@ void main() {
       final i = out.indexOf('_u64Result');
       if (i >= 0) {
         final line = out.substring(i, out.indexOf('\n', i));
-        expect(line, isNot(contains('_nitroFree')),
-            reason: 'sync uint64? must not free the borrowed scratch');
+        expect(line, isNot(contains('_nitroFree')), reason: 'sync uint64? must not free the borrowed scratch');
       }
     });
   });

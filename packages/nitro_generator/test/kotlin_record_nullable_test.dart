@@ -5,8 +5,7 @@ import 'package:nitro_generator/src/generators/record_generator.dart';
 import 'package:test/test.dart';
 import 'test_utils.dart';
 
-BridgeRecordField _f(String name, String type, RecordFieldKind kind, [String? item]) =>
-    BridgeRecordField(name: name, dartType: type, kind: kind, itemTypeName: item, isNullable: true);
+BridgeRecordField _f(String name, String type, RecordFieldKind kind, [String? item]) => BridgeRecordField(name: name, dartType: type, kind: kind, itemTypeName: item, isNullable: true);
 
 void main() {
   final kotlin = RecordGenerator.generateKotlin(

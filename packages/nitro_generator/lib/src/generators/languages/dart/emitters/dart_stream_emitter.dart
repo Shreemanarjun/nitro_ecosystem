@@ -41,9 +41,7 @@ void _emitStreamImpls(CodeWriter writer, BridgeSpec spec) {
           // Native-assets: the release symbol is a top-level @Native external
           // (emitted in _emitNativeAssetsImplSetup); call it directly. Otherwise
           // look it up on the per-instance _dylib.
-          final releaseCall = spec.useNativeAssets
-              ? '_release${baseItemType}StructPtr(p.cast())'
-              : "_dylib.lookupFunction<Void Function(Pointer<Void>), void Function(Pointer<Void>)>('$release')(p.cast())";
+          final releaseCall = spec.useNativeAssets ? '_release${baseItemType}StructPtr(p.cast())' : "_dylib.lookupFunction<Void Function(Pointer<Void>), void Function(Pointer<Void>)>('$release')(p.cast())";
           unpackExpr =
               '(message) { if (message == null) { $nullAction; } '
               'final p = Pointer<${baseItemType}Ffi>.fromAddress(message as int); '
@@ -112,9 +110,8 @@ void _emitStreamImpls(CodeWriter writer, BridgeSpec spec) {
     }
 
     writer.line('  @override');
-    final streamSig = stream.isMethodStyle
-        ? 'Stream<$streamItemType${stream.itemType.isNullable ? '?' : ''}> ${stream.dartName}()'
-        : 'Stream<$streamItemType${stream.itemType.isNullable ? '?' : ''}> get ${stream.dartName}';
+    final streamSig =
+        stream.isMethodStyle ? 'Stream<$streamItemType${stream.itemType.isNullable ? '?' : ''}> ${stream.dartName}()' : 'Stream<$streamItemType${stream.itemType.isNullable ? '?' : ''}> get ${stream.dartName}';
     writer.line('  $streamSig {');
     writer.line('    checkDisposed();');
     // Every stream is coalesced by the bridge batcher: a message carries the

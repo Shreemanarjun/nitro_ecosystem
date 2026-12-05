@@ -4,11 +4,12 @@ import 'package:test/test.dart';
 void main() {
   group('CodeWriter', () {
     test('renders typed lines and blank lines', () {
-      final out = const CodeFile([
-        CodeLine('one'),
-        BlankLine(),
-        CodeLine('two'),
-      ]).render();
+      final out =
+          const CodeFile([
+            CodeLine('one'),
+            BlankLine(),
+            CodeLine('two'),
+          ]).render();
 
       expect(out, 'one\n\ntwo\n');
     });

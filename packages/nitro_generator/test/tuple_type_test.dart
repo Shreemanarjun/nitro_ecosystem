@@ -340,7 +340,8 @@ void main() {
         BridgeFunction(
           dartName: 'getPairAsync',
           cSymbol: 'counter_getPairAsync',
-          isAsync: true, asyncTimeout: 1000,
+          isAsync: true,
+          asyncTimeout: 1000,
           returnType: _tupleType('MyPair'),
           params: [],
         ),

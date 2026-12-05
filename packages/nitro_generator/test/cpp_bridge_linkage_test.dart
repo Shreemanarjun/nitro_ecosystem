@@ -10,7 +10,8 @@ import 'spec_from_source.dart';
 void main() {
   for (final streams in [false, true]) {
     test('_nitro_release_instance_streams is file-local (${streams ? 'with' : 'no'} streams)', () {
-      final cpp = CppBridgeGenerator.generate(SpecFromSource.parse('''
+      final cpp = CppBridgeGenerator.generate(
+        SpecFromSource.parse('''
 import 'package:nitro_annotations/nitro_annotations.dart';
 part 'demo.g.dart';
 @NitroModule(ios: NativeImpl.cpp, android: NativeImpl.cpp, macos: NativeImpl.cpp)
@@ -18,7 +19,8 @@ abstract class Demo extends HybridObject {
   int ping(int x);
 ${streams ? '  @NitroStream(backpressure: Backpressure.dropLatest)\n  Stream<int> get ticks;' : ''}
 }
-''', sourceUri: 'package:demo/src/demo.native.dart'));
+''', sourceUri: 'package:demo/src/demo.native.dart'),
+      );
       final decls = RegExp(r'^(.*)void _nitro_release_instance_streams\(', multiLine: true).allMatches(cpp).toList();
       expect(decls, isNotEmpty);
       for (final d in decls) {

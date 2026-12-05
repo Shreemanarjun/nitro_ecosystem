@@ -79,8 +79,7 @@ bool linkNativeAssetsHook(
     final libStem = mod.lib.replaceAll('-', '_');
     final pkg = _readPubspecName(baseDir) ?? libStem;
     Directory(p.join(baseDir, 'hook')).createSync(recursive: true);
-    File(p.join(baseDir, 'hook', 'build.dart'))
-        .writeAsStringSync(buildExternalCmakeHookDart(libStem: libStem, pkg: pkg));
+    File(p.join(baseDir, 'hook', 'build.dart')).writeAsStringSync(buildExternalCmakeHookDart(libStem: libStem, pkg: pkg));
     // The external cmake hook imports ONLY hooks + code_assets (it drives cmake
     // via Process.run — no CBuilder). Do NOT inject native_toolchain_c: it
     // pins hooks ^2.x and would conflict with a plugin on hooks ^1.x.
@@ -138,8 +137,10 @@ bool linkNativeAssetsHook(
   // 4. pubspec hook deps (regular dependencies — consumers run the hook).
   injectNativeAssetsPubspecDeps(p.join(baseDir, 'pubspec.yaml'));
 
-  stdout.writeln('  native-assets: wrote hook/build.dart + vendored nitro C runtime '
-      '(asset${modules.length == 1 ? '' : 's'}: ${modules.map((m) => m.libStem).join(', ')})');
+  stdout.writeln(
+    '  native-assets: wrote hook/build.dart + vendored nitro C runtime '
+    '(asset${modules.length == 1 ? '' : 's'}: ${modules.map((m) => m.libStem).join(', ')})',
+  );
   _warnDoubleBundle([for (final m in modules) m.libStem], baseDir);
   return true;
 }
@@ -148,15 +149,14 @@ bool linkNativeAssetsHook(
 /// engine (two C++ runtimes → split-brain abort). Warn-only, not a neutralizer.
 void _warnDoubleBundle(List<String> libStems, String baseDir) {
   final pubspecFile = File(p.join(baseDir, 'pubspec.yaml'));
-  final plats = pubspecFile.existsSync()
-      ? nativeBuildPlatforms(pubspecFile.readAsStringSync())
-      : const <String>[];
-  final remedy = plats.isEmpty
-      ? "remove any platform native engine build (drop `ffiPlugin: true` and/or the "
-          "pluginClass native sources) for the covered platforms"
-      : "remove the native engine build under `flutter.plugin.platforms` for: "
-          "${plats.join(', ')} (drop `ffiPlugin: true` and/or `pluginClass:` + its "
-          "native sources there)";
+  final plats = pubspecFile.existsSync() ? nativeBuildPlatforms(pubspecFile.readAsStringSync()) : const <String>[];
+  final remedy =
+      plats.isEmpty
+          ? "remove any platform native engine build (drop `ffiPlugin: true` and/or the "
+              "pluginClass native sources) for the covered platforms"
+          : "remove the native engine build under `flutter.plugin.platforms` for: "
+              "${plats.join(', ')} (drop `ffiPlugin: true` and/or `pluginClass:` + its "
+              "native sources there)";
   stdout.writeln(
     "  native-assets: WARNING — this plugin ALSO builds its native code via its "
     "platform projects (ffiPlugin / podspec / gradle / CMakeLists), so under "
@@ -219,7 +219,6 @@ List<String> removeStaleNativeAssetsHook(String baseDir) {
   return removed;
 }
 
-
 /// Reads the top-level `name:` from `<baseDir>/pubspec.yaml` (the pub package,
 /// which the @Native assetId uses as `package:<name>/<libStem>`). Null if absent.
 String? _readPubspecName(String baseDir) {
@@ -238,9 +237,7 @@ bool injectNativeAssetsPubspecDeps(String pubspecPath, {Map<String, String>? dep
   final f = File(pubspecPath);
   if (!f.existsSync()) return false;
   var content = f.readAsStringSync();
-  final missing = (deps ?? nativeAssetsHookDeps).entries
-      .where((e) => !RegExp('^  ${e.key}:', multiLine: true).hasMatch(content))
-      .toList();
+  final missing = (deps ?? nativeAssetsHookDeps).entries.where((e) => !RegExp('^  ${e.key}:', multiLine: true).hasMatch(content)).toList();
   if (missing.isEmpty) return false;
   final depsMatch = RegExp(r'^dependencies:[ \t]*$', multiLine: true).firstMatch(content);
   if (depsMatch == null) return false;

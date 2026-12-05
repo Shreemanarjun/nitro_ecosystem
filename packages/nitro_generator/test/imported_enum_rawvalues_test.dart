@@ -59,5 +59,4 @@ void main() {
       expect(copy, contains(field), reason: 'imported enums drop \$field');
     }
   });
-
 }

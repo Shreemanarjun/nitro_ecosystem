@@ -51,8 +51,7 @@ void main() {
       expect(script.split('\n').first, '#!/usr/bin/env bash');
       expect(script, contains('# NITRO_BRIDGE_CHECKSUM my_lib deadbeefcafef00d'));
       expect(script, contains('# NITRO_BRIDGE_CHECKSUM other_mod 0123456789abcdef'));
-      expect(stampedBridgeChecksums(script),
-          {'my_lib': 'deadbeefcafef00d', 'other_mod': '0123456789abcdef'});
+      expect(stampedBridgeChecksums(script), {'my_lib': 'deadbeefcafef00d', 'other_mod': '0123456789abcdef'});
     });
 
     test('carries the opt-in wasm-threads toggle on every em++ line', () {
@@ -127,8 +126,7 @@ void main() {
       // 404 from ensure<Class>Ready().
       final dir = Directory.systemTemp.createTempSync('nitro_link_web_assets');
       addTearDown(() => dir.deleteSync(recursive: true));
-      final pubspec = File(p.join(dir.path, 'pubspec.yaml'))
-        ..writeAsStringSync('name: demo\n\nflutter:\n  plugin:\n    platforms:\n      web:\n');
+      final pubspec = File(p.join(dir.path, 'pubspec.yaml'))..writeAsStringSync('name: demo\n\nflutter:\n  plugin:\n    platforms:\n      web:\n');
 
       linkWeb('demo', const [ModuleInfo(lib: 'demo', module: 'Demo', isCpp: true, webIsWasm: true)], baseDir: dir.path);
       expect(pubspec.readAsStringSync(), contains('assets/web/'));
@@ -145,17 +143,16 @@ void main() {
       // must be a string or a mapping".
       final dir = Directory.systemTemp.createTempSync('nitro_link_web_order');
       addTearDown(() => dir.deleteSync(recursive: true));
-      final pubspec = File(p.join(dir.path, 'pubspec.yaml'))
-        ..writeAsStringSync(
-          'name: demo\n\n'
-          'flutter:\n'
-          '  plugin:\n'
-          '    platforms:\n'
-          '      web:\n\n'
-          'dependency_overrides:\n'
-          '  nitro:\n'
-          '    path: ../nitro\n',
-        );
+      final pubspec = File(p.join(dir.path, 'pubspec.yaml'))..writeAsStringSync(
+        'name: demo\n\n'
+        'flutter:\n'
+        '  plugin:\n'
+        '    platforms:\n'
+        '      web:\n\n'
+        'dependency_overrides:\n'
+        '  nitro:\n'
+        '    path: ../nitro\n',
+      );
 
       linkWeb('demo', const [ModuleInfo(lib: 'demo', module: 'Demo', isCpp: true, webIsWasm: true)], baseDir: dir.path);
 
@@ -176,8 +173,7 @@ void main() {
     test('scaffolds the browser-test harness and its dev dependencies', () {
       final dir = Directory.systemTemp.createTempSync('nitro_link_web_tests');
       addTearDown(() => dir.deleteSync(recursive: true));
-      final pubspec = File(p.join(dir.path, 'pubspec.yaml'))
-        ..writeAsStringSync('name: demo\n\ndev_dependencies:\n  build_runner: ^2.4.0\n\nflutter:\n');
+      final pubspec = File(p.join(dir.path, 'pubspec.yaml'))..writeAsStringSync('name: demo\n\ndev_dependencies:\n  build_runner: ^2.4.0\n\nflutter:\n');
 
       linkWeb('demo', const [ModuleInfo(lib: 'demo', module: 'Demo', isCpp: true, webIsWasm: true)], baseDir: dir.path);
 
@@ -209,8 +205,7 @@ void main() {
       // the generated test could never compile.
       final dir = Directory.systemTemp.createTempSync('nitro_link_web_pkgname');
       addTearDown(() => dir.deleteSync(recursive: true));
-      File(p.join(dir.path, 'pubspec.yaml'))
-          .writeAsStringSync('name: benchmark\n\ndev_dependencies:\n\nflutter:\n');
+      File(p.join(dir.path, 'pubspec.yaml')).writeAsStringSync('name: benchmark\n\ndev_dependencies:\n\nflutter:\n');
 
       linkWeb(
         'benchmark',
@@ -239,8 +234,7 @@ void main() {
 
       linkWeb('demo', mods, baseDir: dir.path);
       final script = File(p.join(dir.path, 'web', 'build_web.sh'));
-      expect(stampedBridgeChecksums(script.readAsStringSync()), {'demo': '1111aaaa2222bbbb'},
-          reason: 'the stamp is the generator constant, not a hash of spec text');
+      expect(stampedBridgeChecksums(script.readAsStringSync()), {'demo': '1111aaaa2222bbbb'}, reason: 'the stamp is the generator constant, not a hash of spec text');
 
       // Regenerating with a changed ABI must move the stamp on the next link.
       bridge.writeAsStringSync('NITRO_EXPORT const char* demo_nitro_bridge_checksum(void) {\n    return "3333cccc4444dddd";\n}\n');
@@ -258,8 +252,7 @@ void main() {
       // link may legitimately run before generate; that must not crash or
       // bake in a wrong value.
       expect(readBridgeChecksum(dir.path, 'demo'), isNull);
-      expect(stampedBridgeChecksums(File(p.join(dir.path, 'web', 'build_web.sh')).readAsStringSync()),
-          {'demo': 'unavailable'});
+      expect(stampedBridgeChecksums(File(p.join(dir.path, 'web', 'build_web.sh')).readAsStringSync()), {'demo': 'unavailable'});
     });
 
     test('drops an inert web/src stub and keeps sharing until it holds real code', () {
@@ -273,8 +266,7 @@ void main() {
       linkWeb('demo', mods, baseDir: dir.path);
       expect(stub.existsSync(), isTrue);
       expect(stub.readAsStringSync(), contains('TODO: implement all pure-virtual methods declared in HybridDemo'));
-      expect(stub.readAsStringSync(), contains('#include "../../lib/src/generated/cpp/demo.native.g.h"'),
-          reason: 'one directory deeper than src/, like linux/src');
+      expect(stub.readAsStringSync(), contains('#include "../../lib/src/generated/cpp/demo.native.g.h"'), reason: 'one directory deeper than src/, like linux/src');
       expect(webUsesSpecificImpl(dir.path, 'demo'), isFalse);
       expect(script.readAsStringSync(), contains(r'$IMPL_SOURCES'));
       expect(script.readAsStringSync(), isNot(contains('web/src/HybridDemo.cpp')));
@@ -284,8 +276,7 @@ void main() {
       linkWeb('demo', mods, baseDir: dir.path);
       expect(webUsesSpecificImpl(dir.path, 'demo'), isFalse);
       expect(script.readAsStringSync(), isNot(contains('web/src/HybridDemo.cpp')));
-      expect(stub.readAsStringSync(), '// notes about what web will need\n/* later */\n',
-          reason: 'the author\'s file is never overwritten, even without the marker');
+      expect(stub.readAsStringSync(), '// notes about what web will need\n/* later */\n', reason: 'the author\'s file is never overwritten, even without the marker');
 
       // Real code flips this module — and only this module — to web/src.
       stub.writeAsStringSync('#include "../../lib/src/generated/cpp/demo.native.g.h"\nclass HybridDemoImpl final : public HybridDemo {};\n');
@@ -301,23 +292,25 @@ void main() {
       addTearDown(() => dir.deleteSync(recursive: true));
       File(p.join(dir.path, 'pubspec.yaml')).writeAsStringSync('name: demo\n\nflutter:\n');
       final cpp = Directory(p.join(dir.path, 'lib', 'src', 'generated', 'cpp'))..createSync(recursive: true);
-      File(p.join(cpp.path, 'demo.impl.g.cpp')).writeAsStringSync([
-        '// Generated by Nitrogen — edit this file to implement Demo.',
-        '// Rename it to e.g. "DemoImpl.cpp" and add it to CMakeLists.txt.',
-        '//',
-        '// Ownership conventions:',
-        '//   • records transfer ownership',
-        '',
-        '#include "demo.native.g.h"',
-        'class DemoImpl final : public HybridDemo {',
-        'public:',
-        '    int64_t foo(int64_t v) override {',
-        '        // TODO: implement foo',
-        '        throw std::runtime_error("Not implemented: foo");',
-        '    }',
-        '};',
-        '',
-      ].join('\n'));
+      File(p.join(cpp.path, 'demo.impl.g.cpp')).writeAsStringSync(
+        [
+          '// Generated by Nitrogen — edit this file to implement Demo.',
+          '// Rename it to e.g. "DemoImpl.cpp" and add it to CMakeLists.txt.',
+          '//',
+          '// Ownership conventions:',
+          '//   • records transfer ownership',
+          '',
+          '#include "demo.native.g.h"',
+          'class DemoImpl final : public HybridDemo {',
+          'public:',
+          '    int64_t foo(int64_t v) override {',
+          '        // TODO: implement foo',
+          '        throw std::runtime_error("Not implemented: foo");',
+          '    }',
+          '};',
+          '',
+        ].join('\n'),
+      );
       const mods = [ModuleInfo(lib: 'demo', module: 'Demo', isCpp: true, webIsWasm: true)];
       final stub = File(p.join(dir.path, 'web', 'src', 'HybridDemo.cpp'));
       final script = File(p.join(dir.path, 'web', 'build_web.sh'));
@@ -355,18 +348,15 @@ void main() {
       server.writeAsStringSync('// my server, with an auth route\n');
 
       linkWeb('demo', mods, baseDir: dir.path);
-      expect(stub.readAsStringSync(), '// my real tests\n',
-          reason: 'the starter is scaffolding, not a managed file');
+      expect(stub.readAsStringSync(), '// my real tests\n', reason: 'the starter is scaffolding, not a managed file');
       // Authors extend the server too (auth headers, extra routes, fixtures).
-      expect(server.readAsStringSync(), '// my server, with an auth route\n',
-          reason: 'the asset server is the author\'s file after the first link');
+      expect(server.readAsStringSync(), '// my server, with an auth route\n', reason: 'the asset server is the author\'s file after the first link');
     });
 
     test('inserts into an existing assets: list rather than duplicating the key', () {
       final dir = Directory.systemTemp.createTempSync('nitro_link_web_assets2');
       addTearDown(() => dir.deleteSync(recursive: true));
-      final pubspec = File(p.join(dir.path, 'pubspec.yaml'))
-        ..writeAsStringSync('name: demo\n\nflutter:\n  assets:\n    - assets/images/\n');
+      final pubspec = File(p.join(dir.path, 'pubspec.yaml'))..writeAsStringSync('name: demo\n\nflutter:\n  assets:\n    - assets/images/\n');
 
       linkWeb('demo', const [ModuleInfo(lib: 'demo', module: 'Demo', isCpp: true, webIsWasm: true)], baseDir: dir.path);
       final out = pubspec.readAsStringSync();

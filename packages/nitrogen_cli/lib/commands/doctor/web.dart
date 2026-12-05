@@ -63,12 +63,17 @@ extension _DoctorWebChecks on DoctorCommand {
       ctx.warn(
         webSec,
         'pubspec depends on flutter_web_plugins — the plugin cannot be resolved in DartNative',
-        hint: 'Remove the `web:` entry under flutter.plugin.platforms, the flutter_web_plugins dependency and lib/<plugin>_web.dart; declare web under a top-level `platforms:` key',
+        hint:
+            'Remove the `web:` entry under flutter.plugin.platforms, the flutter_web_plugins dependency and lib/<plugin>_web.dart; declare web under a top-level `platforms:` key',
       );
     } else if (RegExp(r'^platforms:\n(?:  .*\n)*?  web:', multiLine: true).hasMatch(pubspec)) {
       ctx.ok(webSec, 'pubspec platforms: declares web');
     } else {
-      ctx.warn(webSec, 'pubspec has no top-level `platforms:` entry for web — pub.dev will not list it', hint: 'Add `platforms:` with every supported platform, `web:` included, above `environment:`');
+      ctx.warn(
+        webSec,
+        'pubspec has no top-level `platforms:` entry for web — pub.dev will not list it',
+        hint: 'Add `platforms:` with every supported platform, `web:` included, above `environment:`',
+      );
     }
     if (pubspec.contains('assets/web/')) {
       ctx.ok(webSec, 'assets/web/ declared under flutter: assets:');

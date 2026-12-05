@@ -178,9 +178,10 @@ abstract class Sk extends HybridObject {
 
 void main() {
   group('native-assets @Native emit (scalar all-C++, opt-in)', () {
-    final spec = SpecFromSource.parse(_scalarCpp, sourceUri: 'package:calc/src/calc.native.dart')
-      ..assetPackage = 'calc'
-      ..nativeAssets = true;
+    final spec =
+        SpecFromSource.parse(_scalarCpp, sourceUri: 'package:calc/src/calc.native.dart')
+          ..assetPackage = 'calc'
+          ..nativeAssets = true;
     final out = DartFfiGenerator.generate(spec);
 
     test('emits top-level @Native externals bound to the code asset — no DynamicLibrary', () {
@@ -209,14 +210,8 @@ void main() {
     });
 
     test('every _xxxPtr the bodies call has a matching external declaration', () {
-      final declared = RegExp(r'external [^;]*?\b(_\w+Ptr)\(')
-          .allMatches(out)
-          .map((m) => m.group(1)!)
-          .toSet();
-      final called = RegExp(r'\b(_\w+Ptr)\(')
-          .allMatches(out)
-          .map((m) => m.group(1)!)
-          .toSet();
+      final declared = RegExp(r'external [^;]*?\b(_\w+Ptr)\(').allMatches(out).map((m) => m.group(1)!).toSet();
+      final called = RegExp(r'\b(_\w+Ptr)\(').allMatches(out).map((m) => m.group(1)!).toSet();
       final undeclared = called.difference(declared);
       expect(undeclared, isEmpty, reason: 'these are called but never declared as @Native: $undeclared');
     });
@@ -235,9 +230,10 @@ void main() {
   });
 
   group('native-assets @Native emit (String params/returns)', () {
-    final spec = SpecFromSource.parse(_stringCpp, sourceUri: 'package:greet/src/greet.native.dart')
-      ..assetPackage = 'greet'
-      ..nativeAssets = true;
+    final spec =
+        SpecFromSource.parse(_stringCpp, sourceUri: 'package:greet/src/greet.native.dart')
+          ..assetPackage = 'greet'
+          ..nativeAssets = true;
     final out = DartFfiGenerator.generate(spec);
 
     test('String methods bind via @Native with the alloc/free externals present', () {
@@ -262,9 +258,10 @@ void main() {
   });
 
   group('native-assets @Native emit (native-async + fire-and-forget)', () {
-    final spec = SpecFromSource.parse(_asyncCpp, sourceUri: 'package:aw/src/aw.native.dart')
-      ..assetPackage = 'aw'
-      ..nativeAssets = true;
+    final spec =
+        SpecFromSource.parse(_asyncCpp, sourceUri: 'package:aw/src/aw.native.dart')
+          ..assetPackage = 'aw'
+          ..nativeAssets = true;
     final out = DartFfiGenerator.generate(spec);
 
     test('emits the completion-batch + DL-API externals and the batch field', () {
@@ -294,9 +291,10 @@ void main() {
   });
 
   group('native-assets @Native emit (@HybridRecord params/returns)', () {
-    final spec = SpecFromSource.parse(_recordCpp, sourceUri: 'package:rec/src/rec.native.dart')
-      ..assetPackage = 'rec'
-      ..nativeAssets = true;
+    final spec =
+        SpecFromSource.parse(_recordCpp, sourceUri: 'package:rec/src/rec.native.dart')
+          ..assetPackage = 'rec'
+          ..nativeAssets = true;
     final out = DartFfiGenerator.generate(spec);
 
     test('record methods bind via @Native; free + raw-finalizer externals present', () {
@@ -321,9 +319,10 @@ void main() {
   });
 
   group('native-assets @Native emit (@HybridStruct zero-copy proxy)', () {
-    final spec = SpecFromSource.parse(_structCpp, sourceUri: 'package:pt/src/pt.native.dart')
-      ..assetPackage = 'pt'
-      ..nativeAssets = true;
+    final spec =
+        SpecFromSource.parse(_structCpp, sourceUri: 'package:pt/src/pt.native.dart')
+          ..assetPackage = 'pt'
+          ..nativeAssets = true;
     final out = DartFfiGenerator.generate(spec);
 
     test('struct method binds via @Native; proxy release binds via Native.addressOf', () {
@@ -349,9 +348,10 @@ void main() {
   });
 
   group('native-assets @Native emit (callback params → NativeCallable)', () {
-    final spec = SpecFromSource.parse(_callbackCpp, sourceUri: 'package:cb/src/cb.native.dart')
-      ..assetPackage = 'cb'
-      ..nativeAssets = true;
+    final spec =
+        SpecFromSource.parse(_callbackCpp, sourceUri: 'package:cb/src/cb.native.dart')
+          ..assetPackage = 'cb'
+          ..nativeAssets = true;
     final out = DartFfiGenerator.generate(spec);
 
     test('callback method binds via @Native; NativeCallable cache + helpers emitted', () {
@@ -379,9 +379,10 @@ void main() {
   });
 
   group('native-assets @Native emit (Stream<scalar> coalesced)', () {
-    final spec = SpecFromSource.parse(_streamCpp, sourceUri: 'package:ev/src/ev.native.dart')
-      ..assetPackage = 'ev'
-      ..nativeAssets = true;
+    final spec =
+        SpecFromSource.parse(_streamCpp, sourceUri: 'package:ev/src/ev.native.dart')
+          ..assetPackage = 'ev'
+          ..nativeAssets = true;
     final out = DartFfiGenerator.generate(spec);
 
     test('stream register/release + ack + DL-init externals; no _dylib', () {
@@ -407,9 +408,10 @@ void main() {
   });
 
   group('native-assets @Native emit (isolate-pool @nitroAsync / callAsync)', () {
-    final spec = SpecFromSource.parse(_callAsyncCpp, sourceUri: 'package:pool/src/pool.native.dart')
-      ..assetPackage = 'pool'
-      ..nativeAssets = true;
+    final spec =
+        SpecFromSource.parse(_callAsyncCpp, sourceUri: 'package:pool/src/pool.native.dart')
+          ..assetPackage = 'pool'
+          ..nativeAssets = true;
     final out = DartFfiGenerator.generate(spec);
 
     test('callAsync path: get/clear error externals + Native.addressOf pointers', () {
@@ -433,9 +435,10 @@ void main() {
   });
 
   group('Lever 2: TypedData params are @Native-eligible (static hot path)', () {
-    final spec = SpecFromSource.parse(_typedDataCpp, sourceUri: 'package:buf/src/buf.native.dart')
-      ..assetPackage = 'buf'
-      ..nativeAssets = true;
+    final spec =
+        SpecFromSource.parse(_typedDataCpp, sourceUri: 'package:buf/src/buf.native.dart')
+          ..assetPackage = 'buf'
+          ..nativeAssets = true;
     final out = DartFfiGenerator.generate(spec);
 
     test('TypedData-param methods bind via @Native (no _dylib / lookupFunction)', () {
@@ -467,9 +470,10 @@ void main() {
   });
 
   group('Bug A regression: proxy _init arity stays in sync with the impl', () {
-    final spec = SpecFromSource.parse(_ineligibleWithStructCpp, sourceUri: 'package:mix/src/mix.native.dart')
-      ..assetPackage = 'mix'
-      ..nativeAssets = true;
+    final spec =
+        SpecFromSource.parse(_ineligibleWithStructCpp, sourceUri: 'package:mix/src/mix.native.dart')
+          ..assetPackage = 'mix'
+          ..nativeAssets = true;
     final out = DartFfiGenerator.generate(spec);
 
     test('ineligible (TypedData) module with a struct goes FULLY _dylib', () {
@@ -506,9 +510,10 @@ abstract class Wide extends HybridObject {
 ''';
     late String out;
     setUp(() {
-      final spec = SpecFromSource.parse(widenedCpp, sourceUri: 'package:wide/src/wide.native.dart')
-        ..assetPackage = 'wide'
-        ..nativeAssets = true;
+      final spec =
+          SpecFromSource.parse(widenedCpp, sourceUri: 'package:wide/src/wide.native.dart')
+            ..assetPackage = 'wide'
+            ..nativeAssets = true;
       out = DartFfiGenerator.generate(spec);
     });
 
@@ -529,9 +534,10 @@ abstract class Wide extends HybridObject {
   // N6: an ineligible opt-in explains itself AT THE CODE (not silently _dylib).
   group('N6: ineligible opt-in self-documents the fallback reason', () {
     test('fallback comment names the first disqualifying construct', () {
-      final spec = SpecFromSource.parse(_ineligibleWithStructCpp, sourceUri: 'package:mix/src/mix.native.dart')
-        ..assetPackage = 'mix'
-        ..nativeAssets = true;
+      final spec =
+          SpecFromSource.parse(_ineligibleWithStructCpp, sourceUri: 'package:mix/src/mix.native.dart')
+            ..assetPackage = 'mix'
+            ..nativeAssets = true;
       final out = DartFfiGenerator.generate(spec);
       expect(out, contains('native-assets: NOT applied'));
       expect(out, contains('@NitroOwned handle'), reason: 'names the owned-handle disqualifier');
@@ -539,8 +545,7 @@ abstract class Wide extends HybridObject {
     });
 
     test('no fallback comment when --native-assets was not requested', () {
-      final spec = SpecFromSource.parse(_ineligibleWithStructCpp, sourceUri: 'package:mix/src/mix.native.dart')
-        ..assetPackage = 'mix'; // nativeAssets stays false
+      final spec = SpecFromSource.parse(_ineligibleWithStructCpp, sourceUri: 'package:mix/src/mix.native.dart')..assetPackage = 'mix'; // nativeAssets stays false
       final out = DartFfiGenerator.generate(spec);
       expect(out, isNot(contains('native-assets: NOT applied')));
     });
@@ -555,9 +560,10 @@ abstract class Wide extends HybridObject {
   // return. Device-validated end-to-end (lever_app `blend(Uint8List, String)`).
   group('W1: per-param zero-copy — a String sibling no longer de-leafs TypedData', () {
     String gen(String src) => DartFfiGenerator.generate(
-          SpecFromSource.parse(src, sourceUri: 'package:zc/src/zc.native.dart')
-            ..assetPackage = 'zc'
-            ..nativeAssets = true);
+      SpecFromSource.parse(src, sourceUri: 'package:zc/src/zc.native.dart')
+        ..assetPackage = 'zc'
+        ..nativeAssets = true,
+    );
 
     test('TypedData + String param → pixels.address (zero-copy) AND label via arena, same call', () {
       final out = gen('''
@@ -624,8 +630,7 @@ abstract class Zc extends HybridObject {
 
   group('eligibility guard falls back to the _dylib path', () {
     test('flag OFF → _dylib + lookupFunction, no @Native', () {
-      final spec = SpecFromSource.parse(_scalarCpp, sourceUri: 'package:calc/src/calc.native.dart')
-        ..assetPackage = 'calc';
+      final spec = SpecFromSource.parse(_scalarCpp, sourceUri: 'package:calc/src/calc.native.dart')..assetPackage = 'calc';
       // nativeAssets defaults false
       final out = DartFfiGenerator.generate(spec);
       expect(out, contains('_dylib'));
@@ -633,9 +638,10 @@ abstract class Zc extends HybridObject {
     });
 
     test('Swift/Kotlin module (not all-C++) → flag ignored', () {
-      final spec = SpecFromSource.parse(_swiftKotlin, sourceUri: 'package:sk/src/sk.native.dart')
-        ..assetPackage = 'sk'
-        ..nativeAssets = true;
+      final spec =
+          SpecFromSource.parse(_swiftKotlin, sourceUri: 'package:sk/src/sk.native.dart')
+            ..assetPackage = 'sk'
+            ..nativeAssets = true;
       expect(spec.useNativeAssets, isFalse);
       final out = DartFfiGenerator.generate(spec);
       expect(out, contains('_dylib'));
