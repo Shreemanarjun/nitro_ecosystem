@@ -99,7 +99,7 @@ void main() {
     });
 
     test('@nitroAsync and @nitroNativeAsync use the same codec', () {
-      expect(out, contains('runBlocking { impl.makeLater(n) } }).get()\n        return nitroEncodeMap(_result, 1) { o, v -> o.putInt64(v) }'));
+      expect(out, contains('val _result = runBlocking { impl.makeLater(n) }\n        return nitroEncodeMap(_result, 1) { o, v -> o.putInt64(v) }'));
       expect(out, contains('val valuesDecoded = nitroDecodeMap(values) { r -> if (r.byte() == 0) null else r.int64() }'));
       expect(out, contains('runBlocking { impl.sumNative(bias, valuesDecoded) }'));
     });

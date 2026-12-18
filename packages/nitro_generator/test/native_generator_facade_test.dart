@@ -60,7 +60,105 @@ void main() {
         targets.add(target!);
       }
 
-      expect(targets, NativeGeneratorTarget.values.toSet());
+      expect(targets, facade.targets.toSet());
+    });
+
+    test('derives build extensions, aliases and output paths from bundle metadata', () {
+      final facade = NativeGeneratorFacade.defaults();
+
+      expect(
+        facade.buildExtensions(),
+        equals(nitroBuilderExtensions),
+      );
+      final aliases = facade.targetAliases;
+      expect(aliases['dart'], {'.g.dart'});
+      expect(
+        aliases['android'],
+        {'.g.dart', '.bridge.g.kt', '.bridge.g.h', '.bridge.g.cpp', '.CMakeLists.g.txt'},
+      );
+      expect(
+        aliases['ios'],
+        {'.g.dart', '.bridge.g.swift', '.bridge.g.h', '.bridge.g.cpp', '.CMakeLists.g.txt'},
+      );
+      expect(aliases['cpp'], {'.bridge.g.h', '.bridge.g.cpp', '.native.g.h'});
+      expect(aliases['cpp_native'], {'.native.g.h', '.mock.g.h', '.test.g.cpp'});
+      expect(aliases['test'], {'.mock.g.h', '.test.g.cpp'});
+      expect(aliases['web'], {'.web.bridge.g.dart'});
+
+      expect(
+        facade.outputPathsFor(dir: 'src', file: 'camera'),
+        containsAll([
+          'lib/src/camera.g.dart',
+          'lib/src/generated/kotlin/camera.bridge.g.kt',
+          'lib/src/generated/web/camera.web.bridge.g.dart',
+          'lib/src/generated/native/camera.ffi.g.dart',
+          'lib/src/camera.platform.g.dart',
+        ]),
+      );
+      expect(
+        facade.outputPathsFor(dir: '', file: 'camera'),
+        contains('lib/camera.g.dart'),
+      );
+      expect(
+        NativeGeneratorFacade.resolveOutputTemplate(
+          'lib/{{dir}}/{{file}}.g.dart',
+          dir: '',
+          file: 'camera',
+        ),
+        'lib/camera.g.dart',
+      );
+    });
+
+    test('new language bundles extend outputs, aliases and generation without core edits', () {
+      const rustTarget = NativeGeneratorTarget('rust');
+      final rustBundle = NativeGeneratorBundle(
+        language: const NativeGeneratorLanguage('rust'),
+        directory: 'rust',
+        generators: [
+          FunctionNativeCodeGenerator(
+            rustTarget,
+            '.bridge.g.rs',
+            (spec) => 'rust:${spec.dartClassName}',
+            outputTemplate: 'lib/{{dir}}/generated/rust/{{file}}.bridge.g.rs',
+          ),
+        ],
+        aliases: const {
+          'rust': [rustTarget],
+          'android': [rustTarget],
+        },
+      );
+      final facade = NativeGeneratorFacade.fromBundles([
+        ...defaultNativeGeneratorBundles(),
+        rustBundle,
+      ]);
+
+      expect(facade.generate(rustTarget, _spec()), 'rust:Camera');
+      expect(
+        facade.buildExtensions().values.expand((paths) => paths),
+        contains('lib/{{dir}}/generated/rust/{{file}}.bridge.g.rs'),
+      );
+      expect(facade.targetAliases['rust'], {'.bridge.g.rs'});
+      expect(facade.targetAliases['android'], contains('.bridge.g.rs'));
+      expect(
+        facade.targetForOutputPath('lib/src/generated/rust/camera.bridge.g.rs'),
+        rustTarget,
+      );
+    });
+
+    test('rejects aliases that reference an unregistered target', () {
+      expect(
+        () => NativeGeneratorFacade.fromBundles([
+          NativeGeneratorBundle(
+            language: const NativeGeneratorLanguage('broken'),
+            directory: 'broken',
+            generators: const [],
+            aliases: const {
+              'broken': [NativeGeneratorTarget.swift],
+            },
+          ),
+        ]),
+        throwsStateError,
+      );
     });
 
     test('defaults are separated into language-owned bundles', () {

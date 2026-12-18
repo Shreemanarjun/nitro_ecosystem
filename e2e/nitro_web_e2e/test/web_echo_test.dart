@@ -10,6 +10,7 @@ library;
 import 'dart:async';
 
 import 'package:nitro/nitro.dart';
+import 'package:nitro/src/web/port_registry.dart';
 import 'package:nitro_web_e2e/nitro_web_e2e.dart';
 import 'package:test/test.dart';
 
@@ -191,6 +192,14 @@ void main() {
         for (var i = 0; i < 10; i++) echo.nativeAsyncEcho(i),
       ]);
       expect(results, [for (var i = 0; i < 10; i++) i * 2]);
+    });
+
+    test('native-async releases every one-shot port on completion', () async {
+      final before = NitroWebPorts.openCount;
+      for (var i = 0; i < 20; i++) {
+        expect(await echo.nativeAsyncEcho(i), i * 2);
+      }
+      expect(NitroWebPorts.openCount, before);
     });
   });
 

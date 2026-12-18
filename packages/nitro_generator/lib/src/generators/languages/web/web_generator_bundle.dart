@@ -10,7 +10,13 @@ NativeGeneratorBundle webGeneratorBundle() {
         NativeGeneratorTarget.webBridge,
         '.web.bridge.g.dart',
         WebBridgeGenerator.generate,
+        outputTemplate: 'lib/{{dir}}/generated/web/{{file}}.web.bridge.g.dart',
+        formatOutput: true,
       ),
     ],
+    aliases: const {
+      'web': [NativeGeneratorTarget.webBridge],
+      'wasm': [NativeGeneratorTarget.webBridge],
+    },
   );
 }

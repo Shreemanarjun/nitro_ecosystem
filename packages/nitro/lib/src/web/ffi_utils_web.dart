@@ -1,6 +1,25 @@
+import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 import 'dart:typed_data';
 
 import 'nitro_wasm_module.dart';
+
+/// Allocates a [Uint8List] whose storage lives in JS memory rather than in
+/// the Dart heap.
+///
+/// On web, handing a Dart-allocated `Uint8List` to native (`@zeroCopy` or an
+/// arena copy-in, which both emit `bytes.toJS`) is a per-element conversion:
+/// measured ~230 µs for 64 KB under dart2wasm (~270 MB/s). A JS-backed list is
+/// already the JS array, so the same crossing is a no-op: ~2.4 µs (~26 GB/s),
+/// **~96× faster**. Buffers returned from native (`readBytes`, i.e. `slice()`
+/// → `.toDart`) are JS-backed already, so passing one back is free; use this
+/// for buffers you build/own and send repeatedly. Reads/writes from Dart into
+/// a JS-backed list go through the boundary (fast reads, slower writes), so
+/// build in a Dart list and copy in once if you mutate heavily in Dart.
+Uint8List allocateJsBytes(int length) {
+  final ctor = globalContext.getProperty<JSFunction>('Uint8Array'.toJS);
+  return ctor.callAsConstructor<JSUint8Array>(length.toJS).toDart;
+}
 
 /// Scoped allocator over a WASM module heap — the web analog of package:ffi's
 /// `Arena`. Every allocation is freed when the scope exits.

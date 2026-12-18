@@ -158,8 +158,16 @@ class KotlinGenerator {
     writer.line('    private val _implementations = java.util.concurrent.ConcurrentHashMap<Long, Hybrid${spec.dartClassName}Spec>()');
     writer.line('    private val _idCounter = java.util.concurrent.atomic.AtomicLong(0)');
     writer.line('    private var _factory: (() -> Hybrid${spec.dartClassName}Spec)? = null');
-    if (hasAsyncFunctions) {
-      writer.line('    private val _asyncExecutor = java.util.concurrent.Executors.newCachedThreadPool()');
+    if (hasNativeAsync) {
+      // Only @nitroNativeAsync needs a dispatch executor (Dart calls it from the
+      // UI thread and expects an immediate return). @nitroAsync already arrives
+      // on a dedicated bridge/isolate worker thread and runs runBlocking inline.
+      // Daemon threads so an idle bridge pool never keeps a test/JVM process alive.
+      writer.line('    private val _asyncExecutor = java.util.concurrent.Executors.newCachedThreadPool(');
+      writer.line('        java.util.concurrent.ThreadFactory { runnable ->');
+      writer.line('            Thread(runnable, "nitro-async").apply { isDaemon = true }');
+      writer.line('        }');
+      writer.line('    )');
     }
     writer.blankLine();
     writer.line('    lateinit var applicationContext: Context');

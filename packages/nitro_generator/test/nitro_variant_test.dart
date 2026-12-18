@@ -941,10 +941,10 @@ void main() {
       ],
     );
 
-    test('@nitroAsync @NitroResult uses _asyncExecutor.submit with runBlocking', () {
+    test('@nitroAsync @NitroResult uses direct runBlocking', () {
       final out = KotlinGenerator.generate(asyncResultSpec());
-      expect(out, contains('_asyncExecutor.submit'));
       expect(out, contains('runBlocking { impl.asyncSafeDiv(a, b) }'));
+      expect(out, isNot(contains('_asyncExecutor')));
     });
 
     test('@nitroAsync @NitroResult encodes ok and err paths', () {
@@ -958,10 +958,10 @@ void main() {
       expect(out, isNot(contains('val _result = impl.asyncSafeDiv')));
     });
 
-    test('@nitroAsync @NitroVariant uses _asyncExecutor.submit with runBlocking', () {
+    test('@nitroAsync @NitroVariant uses direct runBlocking', () {
       final out = KotlinGenerator.generate(asyncVariantSpec());
-      expect(out, contains('_asyncExecutor.submit'));
       expect(out, contains('runBlocking { impl.asyncProcess('));
+      expect(out, isNot(contains('_asyncExecutor')));
     });
 
     test('@nitroAsync @NitroVariant still encodes via RecordWriter + writeFields', () {
@@ -975,10 +975,10 @@ void main() {
       expect(out, isNot(contains('val _vResult = impl.asyncProcess')));
     });
 
-    test('@nitroAsync @NitroOwned uses _asyncExecutor.submit and returns Long', () {
+    test('@nitroAsync @NitroOwned uses direct runBlocking and returns Long', () {
       final out = KotlinGenerator.generate(asyncOwnedSpec());
-      expect(out, contains('_asyncExecutor.submit'));
       expect(out, contains('runBlocking { impl.asyncAcquireBuffer(size) }'));
+      expect(out, isNot(contains('_asyncExecutor')));
       // JNI bridge return type is Long (jlong handle).
       expect(out, contains('asyncAcquireBuffer_call(instanceId: Long, size: Long): Long'));
     });

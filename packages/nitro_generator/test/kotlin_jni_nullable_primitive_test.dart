@@ -231,7 +231,7 @@ void main() {
     test('async _call uses runBlocking with NitroOpt* decode', () {
       expect(out, contains('val timeoutArg: Long? = NitroOptInt64.decode(timeout).nullable'));
       expect(out, contains('runBlocking { impl.fn(timeoutArg) }'));
-      expect(out, contains('_asyncExecutor.submit'));
+      expect(out, isNot(contains('_asyncExecutor')));
     });
   });
 

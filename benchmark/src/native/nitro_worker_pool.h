@@ -6,6 +6,7 @@
 #define NITRO_WORKER_POOL_H_
 
 #ifdef __cplusplus
+#include <atomic>
 #include <condition_variable>
 #include <cstddef>
 #include <deque>
@@ -14,7 +15,9 @@
 #include <thread>
 #include <type_traits>
 #include <utility>
-#include <vector>
+#if defined(_MSC_VER)
+#include <intrin.h>
+#endif
 
 // Move-only type-erased `void()` job with a 64-byte inline buffer and a heap
 // fallback. Replaces std::function for pool jobs: a generated async-dispatch
@@ -103,12 +106,14 @@ class NitroJob {
 
 class NitroWorkerPool {
  public:
-  // Threads start on first use; the process exit tears them down.
+  // Threads start when queued work finds no idle one, up to the cap; the
+  // process exit tears them down.
   void enqueue(NitroJob job) {
     {
       std::lock_guard<std::mutex> lk(mu_);
-      if (threads_.empty()) start();
       queue_.push_back(std::move(job));
+      queued_.fetch_add(1, std::memory_order_relaxed);
+      growLocked();
     }
     cv_.notify_one();
   }
@@ -123,39 +128,115 @@ class NitroWorkerPool {
     bool dropped = false;
     {
       std::unique_lock<std::mutex> lk(mu_);
-      if (threads_.empty()) start();
+      NitroJob evicted;  // the dropped job, kept until the new one is placed
       if (maxQueued > 0 && queue_.size() >= maxQueued) {
         if (dropOldest) {
+          evicted = std::move(queue_.front());
           queue_.pop_front();
+          queued_.fetch_sub(1, std::memory_order_relaxed);
           dropped = true;
         } else {
           space_.wait(lk, [&] { return queue_.size() < maxQueued; });
         }
       }
       queue_.push_back(std::move(job));
+      queued_.fetch_add(1, std::memory_order_relaxed);
+      try {
+        growLocked();
+      } catch (...) {
+        queued_.fetch_sub(1, std::memory_order_relaxed);
+        if (dropped) {
+          queue_.push_front(std::move(evicted));  // nothing was dropped after all
+          queued_.fetch_add(1, std::memory_order_relaxed);
+        }
+        throw;
+      }
     }
     cv_.notify_one();
     return !dropped;
   }
 
  private:
-  void start() {
-    unsigned n = std::thread::hardware_concurrency();
-    n = n == 0 ? 2 : (n > 4 ? 4 : n);
-    for (unsigned i = 0; i < n; i++) {
-      threads_.emplace_back([this] { loop(); });
-      threads_.back().detach();
+  // One more worker when the queue holds more jobs than idle workers can take.
+  // Starting all of them on the first call cost a library's first async call
+  // ~4 thread creations (and, on Android, as many JVM attaches later).
+  // `spinIdle_` counts workers in the brief post-job spin phase: they are
+  // about to take a queued job without a condvar wake, so they satisfy demand.
+  void growLocked() {
+    if (idle_ + spinIdle_.load(std::memory_order_relaxed) >= queue_.size() || started_ >= maxThreads()) return;
+    try {
+      std::thread([this] { loop(); }).detach();
+    } catch (...) {
+      if (started_ > 0) return;  // a running worker takes the job later
+      queue_.pop_back();         // nothing would ever run it: give it back
+      throw;
     }
+    started_++;
+  }
+
+  // A worker that just finished a job spins briefly before parking on the
+  // condition variable. Back-to-back async calls queue their next job within
+  // microseconds; without this, every call paid a futex/condvar wake on the
+  // worker thread (~10-100 us depending on platform scheduler). The spin is
+  // bounded (a few microseconds), then the worker parks as before, so an idle
+  // pool still consumes no CPU.
+  static void spinPause() noexcept {
+#if defined(_MSC_VER)
+    _mm_pause();
+#elif defined(__x86_64__) || defined(__i386__)
+    __builtin_ia32_pause();
+#elif defined(__aarch64__) || defined(__arm__)
+    __asm__ __volatile__("yield" ::: "memory");
+#else
+    std::atomic_signal_fence(std::memory_order_seq_cst);
+#endif
+  }
+
+  // ~2048 pauses ≈ 10-40 us of idle-check spinning (one cache-line load per
+  // iteration) — enough to bridge a Dart await continuation into the next
+  // async call without burning a core when no work follows.
+  static constexpr int kSpinPauses = 2048;
+
+  // Computed once: hardware_concurrency() reads /sys on Linux and Android.
+  static unsigned maxThreads() {
+    static const unsigned n = [] {
+      unsigned c = std::thread::hardware_concurrency();
+      return c == 0 ? 2u : (c > 4 ? 4u : c);
+    }();
+    return n;
+  }
+
+  bool tryTakeLocked(NitroJob& job) {
+    if (queue_.empty()) return false;
+    job = std::move(queue_.front());
+    queue_.pop_front();
+    queued_.fetch_sub(1, std::memory_order_relaxed);
+    return true;
   }
 
   void loop() {
     for (;;) {
       NitroJob job;
-      {
+      bool got = false;
+      // Fast path for back-to-back jobs: spin on the atomic queue depth so we
+      // never touch the mutex on an empty check, then take the job if one
+      // arrived. Counted as available demand in growLocked().
+      spinIdle_.fetch_add(1, std::memory_order_relaxed);
+      for (int i = 0; i < kSpinPauses; ++i) {
+        if (queued_.load(std::memory_order_acquire) != 0) {
+          std::lock_guard<std::mutex> lk(mu_);
+          if (tryTakeLocked(job)) got = true;
+          break;
+        }
+        spinPause();
+      }
+      spinIdle_.fetch_sub(1, std::memory_order_relaxed);
+      if (!got) {
         std::unique_lock<std::mutex> lk(mu_);
+        idle_++;
         cv_.wait(lk, [this] { return !queue_.empty(); });
-        job = std::move(queue_.front());
-        queue_.pop_front();
+        idle_--;
+        tryTakeLocked(job);
       }
       space_.notify_one();  // a bounded (fire-and-forget) producer may be waiting for room
       job();
@@ -166,7 +247,10 @@ class NitroWorkerPool {
   std::condition_variable cv_;
   std::condition_variable space_;  // signals queue space for enqueueBounded(block)
   std::deque<NitroJob> queue_;
-  std::vector<std::thread> threads_;
+  std::atomic<size_t> queued_{0};  // queue_.size() for the lock-free spin check
+  std::atomic<size_t> spinIdle_{0};  // workers in the short spin phase
+  unsigned started_ = 0;
+  size_t idle_ = 0;  // workers parked in cv_.wait
 };
 #endif  // __cplusplus
 #endif  // NITRO_WORKER_POOL_H_

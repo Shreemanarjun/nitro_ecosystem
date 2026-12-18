@@ -130,9 +130,10 @@ void main() {
       expect(out, contains('runBlocking { impl.fn() }'));
     });
 
-    test('async bool _call uses _asyncExecutor.submit', () {
+    test('async bool _call runs runBlocking without an executor hop', () {
       final out = KotlinGenerator.generate(_asyncReturnSpec('bool'));
-      expect(out, contains('_asyncExecutor.submit'));
+      expect(out, contains('runBlocking'));
+      expect(out, isNot(contains('_asyncExecutor')));
     });
 
     test('async bool _call does NOT use postBoolToPort (not @NitroNativeAsync)', () {
@@ -165,9 +166,10 @@ void main() {
       expect(out, contains('runBlocking { impl.fn() }'));
     });
 
-    test('async String _call uses _asyncExecutor.submit', () {
+    test('async String _call runs runBlocking without an executor hop', () {
       final out = KotlinGenerator.generate(_asyncReturnSpec('String'));
-      expect(out, contains('_asyncExecutor.submit'));
+      expect(out, contains('runBlocking'));
+      expect(out, isNot(contains('_asyncExecutor')));
     });
   });
 
@@ -217,9 +219,10 @@ void main() {
       expect(out, contains('runBlocking { impl.fn() }'));
     });
 
-    test('async void _call uses _asyncExecutor.submit', () {
+    test('async void _call runs runBlocking without an executor hop', () {
       final out = KotlinGenerator.generate(_asyncReturnSpec('void'));
-      expect(out, contains('_asyncExecutor.submit'));
+      expect(out, contains('runBlocking'));
+      expect(out, isNot(contains('_asyncExecutor')));
     });
   });
 }

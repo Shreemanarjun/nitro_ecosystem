@@ -9,7 +9,6 @@ class BenchmarkPlugin : FlutterPlugin {
     companion object {
         init {
             System.loadLibrary("benchmark")
-            System.loadLibrary("benchmark_cpp")
             // Required before NitroArJniBridge.registerFactory — its JNI
             // initialize() lives in libnitro_ar.so; without this the load
             // fails with UnsatisfiedLinkError inside onAttachedToEngine,

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:args/command_runner.dart';
 import 'package:crypto/crypto.dart';
+import 'package:nitro_generator/registry.dart';
 import 'package:path/path.dart' as p;
 
 import '../ui.dart';
@@ -39,6 +40,19 @@ import 'link_command.dart'
         isMacosSwiftModule,
         isAndroidKotlinModule;
 
+final NativeGeneratorFacade _generatorRegistry = NativeGeneratorFacade.defaults();
+
+/// Expands the registry's output templates for one spec file under [projectRoot].
+List<String> _outputPathsForSpec(String projectRoot, File specFile) {
+  final libDir = p.join(projectRoot, 'lib');
+  final relToLib = p.relative(specFile.path, from: libDir);
+  final specDir = p.dirname(relToLib) == '.' ? '' : p.dirname(relToLib);
+  final fileName = p.basename(relToLib);
+  final stem = fileName.substring(0, fileName.length - '.native.dart'.length);
+  final portableDir = specDir.split(p.separator).join('/');
+  return _generatorRegistry.outputPathsFor(dir: portableDir, file: stem).map((rel) => p.joinAll([projectRoot, ...rel.split('/')])).toList();
+}
+
 class GenerateCommand extends Command {
   GenerateCommand() {
     argParser
@@ -64,7 +78,7 @@ class GenerateCommand extends Command {
       )
       ..addOption(
         'targets',
-        help: 'Comma-separated output targets: dart,kotlin,swift,cpp,cmake,native,test. Platform aliases are also supported.',
+        help: 'Comma-separated output targets/aliases derived from registered language bundles (e.g. dart,kotlin,swift,web,cpp,cmake,native,test,android,ios,macos,desktop).',
       )
       ..addFlag(
         'native-assets',
@@ -687,31 +701,14 @@ class GenerateCommand extends Command {
   }
 
   List<String> _generatedOutputsForSpec(String projectRoot, File specFile, [_GenerateTargetSelection targets = const _GenerateTargetSelection.all()]) {
-    final libDir = p.join(projectRoot, 'lib');
-    final relToLib = p.relative(specFile.path, from: libDir);
-    final specDir = p.dirname(relToLib) == '.' ? '' : p.dirname(relToLib);
-    final fileName = p.basename(relToLib);
-    final stem = fileName.substring(0, fileName.length - '.native.dart'.length);
-    final specOutputDir = p.join(projectRoot, 'lib', specDir);
-    final outputs = [
-      p.join(specOutputDir, '$stem.g.dart'),
-      p.join(specOutputDir, 'generated', 'kotlin', '$stem.bridge.g.kt'),
-      p.join(specOutputDir, 'generated', 'swift', '$stem.bridge.g.swift'),
-      p.join(specOutputDir, 'generated', 'cpp', '$stem.bridge.g.h'),
-      p.join(specOutputDir, 'generated', 'cpp', '$stem.bridge.g.cpp'),
-      p.join(specOutputDir, 'generated', 'cmake', '$stem.CMakeLists.g.txt'),
-      p.join(specOutputDir, 'generated', 'cpp', '$stem.native.g.h'),
-      p.join(specOutputDir, 'generated', 'cpp', 'test', '$stem.mock.g.h'),
-      p.join(specOutputDir, 'generated', 'cpp', 'test', '$stem.test.g.cpp'),
-    ];
-    return outputs.where(targets.matchesOutput).toList();
+    return _outputPathsForSpec(projectRoot, specFile).where(targets.matchesOutput).toList();
   }
 
   /// Outputs `nitrogen generate` writes once as user-editable scaffolds, or only
   /// for C++-impl modules — never deterministically refreshed on a later run.
   /// --check skips them: a "stale" report here is unactionable (running generate
   /// won't rewrite them), so it would be a false positive.
-  static bool _isEditableStarterOutput(String path) => path.endsWith('.native.g.h') || path.endsWith('.mock.g.h') || path.endsWith('.test.g.cpp');
+  static bool _isEditableStarterOutput(String path) => _generatorRegistry.generatorForOutputPath(path)?.editableStarter ?? false;
 
   _GenerateTargetSelection? _parseTargets(String? raw) {
     if (raw == null || raw.trim().isEmpty) return const _GenerateTargetSelection.all();
@@ -721,9 +718,9 @@ class GenerateCommand extends Command {
       final token = part.trim().toLowerCase();
       if (token.isEmpty) continue;
       labels.add(token);
-      final mapped = _targetSuffixAliases[token];
+      final mapped = _generatorRegistry.targetAliases[token];
       if (mapped == null) {
-        _logError('Unknown target "$token". Expected one of: ${_targetSuffixAliases.keys.join(', ')}');
+        _logError('Unknown target "$token". Expected one of: ${_generatorRegistry.targetAliases.keys.join(', ')}');
         return null;
       }
       suffixes.addAll(mapped);
@@ -883,32 +880,21 @@ class _GenerateTargetSelection {
 
   bool get isDartOnly => isRestricted && suffixes.length == 1 && suffixes.contains('.g.dart');
 
-  bool matchesOutput(String path) => !isRestricted || suffixes.any(path.endsWith);
+  bool matchesOutput(String path) {
+    if (!isRestricted) return true;
+    // Match by the generator's canonical suffix (longest match), not a raw
+    // `endsWith` per alias suffix: `.platform.g.dart` and `.ffi.g.dart` also
+    // end with `.g.dart` and must not ride the `dart` alias.
+    final generator = _generatorRegistry.generatorForOutputPath(path);
+    return generator != null && suffixes.contains(generator.outputSuffix);
+  }
 
   List<String> buildFilterArgs(String projectRoot, List<File> specs) {
     if (!isRestricted) return const [];
     return specs.expand((spec) => _candidateOutputs(projectRoot, spec).where(matchesOutput)).map((output) => '--build-filter=${p.relative(output, from: projectRoot)}').toList();
   }
 
-  static List<String> _candidateOutputs(String projectRoot, File specFile) {
-    final libDir = p.join(projectRoot, 'lib');
-    final relToLib = p.relative(specFile.path, from: libDir);
-    final specDir = p.dirname(relToLib) == '.' ? '' : p.dirname(relToLib);
-    final fileName = p.basename(relToLib);
-    final stem = fileName.substring(0, fileName.length - '.native.dart'.length);
-    final specOutputDir = p.join(projectRoot, 'lib', specDir);
-    return [
-      p.join(specOutputDir, '$stem.g.dart'),
-      p.join(specOutputDir, 'generated', 'kotlin', '$stem.bridge.g.kt'),
-      p.join(specOutputDir, 'generated', 'swift', '$stem.bridge.g.swift'),
-      p.join(specOutputDir, 'generated', 'cpp', '$stem.bridge.g.h'),
-      p.join(specOutputDir, 'generated', 'cpp', '$stem.bridge.g.cpp'),
-      p.join(specOutputDir, 'generated', 'cmake', '$stem.CMakeLists.g.txt'),
-      p.join(specOutputDir, 'generated', 'cpp', '$stem.native.g.h'),
-      p.join(specOutputDir, 'generated', 'cpp', 'test', '$stem.mock.g.h'),
-      p.join(specOutputDir, 'generated', 'cpp', 'test', '$stem.test.g.cpp'),
-    ];
-  }
+  static List<String> _candidateOutputs(String projectRoot, File specFile) => _outputPathsForSpec(projectRoot, specFile);
 }
 
 class IncrementalGenerationPlan {
@@ -1038,26 +1024,3 @@ class IncrementalGenerationCache {
     return stamp == 'path' || stamp == 'unknown' ? null : stamp;
   }
 }
-
-const _targetSuffixAliases = <String, Set<String>>{
-  'dart': {'.g.dart'},
-  'ffi': {'.g.dart'},
-  'kotlin': {'.bridge.g.kt'},
-  'android': {'.g.dart', '.bridge.g.kt', '.bridge.g.h', '.bridge.g.cpp', '.CMakeLists.g.txt'},
-  'swift': {'.bridge.g.swift'},
-  'ios': {'.g.dart', '.bridge.g.swift', '.bridge.g.h', '.bridge.g.cpp', '.CMakeLists.g.txt'},
-  'macos': {'.g.dart', '.bridge.g.swift', '.bridge.g.h', '.bridge.g.cpp', '.CMakeLists.g.txt'},
-  'apple': {'.g.dart', '.bridge.g.swift', '.bridge.g.h', '.bridge.g.cpp', '.CMakeLists.g.txt'},
-  'cpp': {'.bridge.g.h', '.bridge.g.cpp', '.native.g.h'},
-  'cbridge': {'.bridge.g.h', '.bridge.g.cpp'},
-  'c_bridge': {'.bridge.g.h', '.bridge.g.cpp'},
-  'bridge': {'.bridge.g.h', '.bridge.g.cpp'},
-  'cmake': {'.CMakeLists.g.txt'},
-  'build': {'.CMakeLists.g.txt'},
-  'native': {'.native.g.h'},
-  'cpp_native': {'.native.g.h', '.mock.g.h', '.test.g.cpp'},
-  'test': {'.mock.g.h', '.test.g.cpp'},
-  'windows': {'.g.dart', '.bridge.g.h', '.bridge.g.cpp', '.CMakeLists.g.txt', '.native.g.h'},
-  'linux': {'.g.dart', '.bridge.g.h', '.bridge.g.cpp', '.CMakeLists.g.txt', '.native.g.h'},
-  'desktop': {'.g.dart', '.bridge.g.h', '.bridge.g.cpp', '.CMakeLists.g.txt', '.native.g.h'},
-};

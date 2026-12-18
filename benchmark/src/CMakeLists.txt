@@ -23,6 +23,14 @@ set(NITRO_NATIVE "${CMAKE_CURRENT_SOURCE_DIR}/native")
 set(GENERATED_CPP "${CMAKE_CURRENT_SOURCE_DIR}/../lib/src/generated/cpp")
 
 # ── Swift/Kotlin bridge (NativeImpl.swift / NativeImpl.kotlin) ────────────────
+# ── Android: keep the static libc++ private ──────────────────────────────────
+# The NDK links libc++ statically into each library below and by default
+# re-exports every libc++ symbol from it, which also stops the linker dropping
+# the unused ones (about 150 KB per ABI). The included file hides them, but
+# only in a project whose libraries share their libc++ with no other library.
+# Comment the include out to keep them exported.
+include("${CMAKE_CURRENT_SOURCE_DIR}/native/nitro_libcxx.cmake" OPTIONAL)
+
 add_library(benchmark SHARED
   "${CMAKE_CURRENT_SOURCE_DIR}/../lib/src/generated/cpp/benchmark.bridge.g.cpp"
   "benchmark.cpp"

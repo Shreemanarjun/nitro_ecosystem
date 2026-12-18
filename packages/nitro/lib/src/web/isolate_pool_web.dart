@@ -18,15 +18,16 @@ class IsolatePool {
   /// executor and it never grows.
   int get workerCount => 1;
 
-  /// Runs [fn] inline after one event-loop hop. [getError]/[clearError] are
-  /// the native error-slot function pointers on the VM; on web the generated
-  /// bridge checks its own error slot, so they are ignored.
+  /// Runs [fn] inline (no event-queue hop; see the web `callAsync` note).
+  /// [getError]/[clearError] are the native error-slot function pointers on
+  /// the VM; on web the generated bridge checks its own error slot, so they
+  /// are ignored.
   Future<T> dispatch<T>(
     Function fn,
     List<Object?> args, {
     Object? getError,
     Object? clearError,
-  }) => Future<T>(() => Function.apply(fn, args) as T);
+  }) => Future<T>.sync(() => Function.apply(fn, args) as T);
 
   void dispose() {}
 }

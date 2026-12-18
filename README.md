@@ -880,6 +880,10 @@ Use `NitroAnyMap` (a class wrapping a string-keyed map of `NitroAnyValue` entrie
 
 ## Performance
 
+> Native C vs pure Dart
+costs per platform (compute, sync bridge, async
+> dispatch, and where to optimize next): [doc/platform_perf_breakdown.md](doc/platform_perf_breakdown.md).
+
 ### Call latency (OnePlus CPH2447, Android 16, profile build, medians, device cooled below 46 °C)
 
 | Bridge | Latency | vs Method Channel |

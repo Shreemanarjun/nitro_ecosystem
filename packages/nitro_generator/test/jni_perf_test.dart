@@ -7,9 +7,10 @@
 //     declared as static globals and initialized once in JNI_OnLoad, eliminating
 //     per-call classloader traversal.
 //
-//   Fix 2 — Async thread pool: Kotlin bridge previously used runBlocking{} directly
-//     in _call methods, blocking the calling thread. Now a private _asyncExecutor
-//     (newCachedThreadPool) is used so blocking is moved off the Dart isolate threads.
+//   Fix 2 — Async dispatch: @nitroAsync _call methods run runBlocking directly on
+//     the dedicated bridge/isolate worker thread that invoked them (no second
+//     executor hop). @nitroNativeAsync keeps a daemon _asyncExecutor because Dart
+//     calls it synchronously from the UI thread and expects an immediate return.
 //
 //   Fix 3 — Exception method ID caching: nitro_report_jni_exception previously
 //     called FindClass("java/lang/Class") and FindClass("java/lang/Throwable") on
@@ -498,24 +499,23 @@ void main() {
     });
   });
 
-  // ── Fix 2: Kotlin async executor ─────────────────────────────────────────────
+  // ── Fix 2: Kotlin async dispatch (no nested executor hop) ───────────────────
 
-  group('KotlinGenerator — Fix 2: async executor', () {
-    test('JniBridge object declares _asyncExecutor', () {
+  group('KotlinGenerator — Fix 2: async dispatch', () {
+    test('plain @nitroAsync bridge declares no _asyncExecutor', () {
       final kotlin = KotlinGenerator.generate(_specWithFunctions());
-      expect(kotlin, contains('private val _asyncExecutor = java.util.concurrent.Executors.newCachedThreadPool()'));
+      expect(kotlin, isNot(contains('_asyncExecutor')));
     });
 
-    test('async function uses _asyncExecutor.submit with Callable wrapping runBlocking', () {
+    test('async function runs runBlocking directly on the worker thread', () {
       final kotlin = KotlinGenerator.generate(_specWithFunctions());
-      // The generated code may put runBlocking on the next line inside Callable
-      expect(kotlin, contains('_asyncExecutor.submit(java.util.concurrent.Callable {'));
       expect(kotlin, contains('runBlocking { impl.fetchData() }'));
+      expect(kotlin, isNot(contains('_asyncExecutor.submit')));
     });
 
-    test('async function result is retrieved with .get()', () {
+    test('async function result is not retrieved with Callable.get()', () {
       final kotlin = KotlinGenerator.generate(_specWithFunctions());
-      expect(kotlin, contains('}).get()'));
+      expect(kotlin, isNot(contains('}).get()')));
     });
 
     test('sync function does NOT use _asyncExecutor', () {
@@ -523,11 +523,11 @@ void main() {
       expect(kotlin, contains('return impl.multiply('));
     });
 
-    test('async enum return uses _asyncExecutor and .nativeValue', () {
+    test('async enum return uses runBlocking and .nativeValue without executor', () {
       final kotlin = KotlinGenerator.generate(_specWithEnum());
-      // Single-line emit for enum: Callable { runBlocking { impl.fetchColor() } }.get().nativeValue
-      expect(kotlin, contains('_asyncExecutor.submit(java.util.concurrent.Callable { runBlocking { impl.fetchColor('));
-      expect(kotlin, contains('.get().nativeValue'));
+      expect(kotlin, contains('runBlocking { impl.fetchColor('));
+      expect(kotlin, contains('.nativeValue'));
+      expect(kotlin, isNot(contains('_asyncExecutor')));
     });
 
     test('sync enum return does NOT use _asyncExecutor', () {
@@ -535,17 +535,15 @@ void main() {
       expect(kotlin, contains('return impl.getColor().nativeValue'));
     });
 
-    test('_asyncExecutor is declared once per bridge object', () {
+    test('_asyncExecutor is declared only when @nitroNativeAsync is present', () {
       final kotlin = KotlinGenerator.generate(_specWithFunctions());
-      final declarationCount = 'private val _asyncExecutor'.allMatches(kotlin).length;
-      expect(declarationCount, equals(1));
+      expect('private val _asyncExecutor'.allMatches(kotlin).length, equals(0));
     });
 
-    test('bare runBlocking is not used directly for async String return', () {
+    test('async String return uses runBlocking directly, not an executor Callable', () {
       final kotlin = KotlinGenerator.generate(_specWithFunctions());
-      // The old pattern was: return runBlocking {\n            impl.fetchData()
-      // It must not appear; instead it should be wrapped in _asyncExecutor.submit
-      expect(kotlin, isNot(matches(r'return runBlocking \{\s+impl\.fetchData')));
+      expect(kotlin, contains('return runBlocking { impl.fetchData() }'));
+      expect(kotlin, isNot(contains('Callable')));
     });
   });
 

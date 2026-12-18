@@ -112,14 +112,20 @@ void _emitMethod(CodeWriter w, BridgeSpec spec, BridgeFunction func) {
     w.blankLine();
     return;
   }
-  w.line('    return NitroRuntime.callSync(() {');
+  // Inline body between syncStart/syncEnd — no per-call closure, mirroring
+  // the native FFI emitter. On dart2wasm a closure capturing the args is a
+  // heap allocation on every sync bridge call.
+  w.line("    final t0 = NitroRuntime.syncStart('${func.dartName}');");
+  w.line('    try {');
   _openArena(w, needsArena, '      ');
   final inner = needsArena ? '        ' : '      ';
   w.line('${inner}final _res = $call;');
   w.line('${inner}NitroRuntime.throwIfOutParamError(_err);');
   _emitReturnDecode(w, spec, func.returnType, '_res', inner, borrowed: true, zeroCopy: func.zeroCopyReturn, func: func);
   _closeArena(w, needsArena, '      ');
-  w.line("    }, methodName: '${func.dartName}');");
+  w.line('    } finally {');
+  w.line("      NitroRuntime.syncEnd(t0, '${func.dartName}');");
+  w.line('    }');
   w.line('  }');
   w.blankLine();
 }
@@ -285,7 +291,7 @@ void _emitProperty(CodeWriter w, BridgeSpec spec, BridgeProperty prop) {
     w.line('  @override');
     w.line('  $rt get ${prop.dartName} {');
     w.line('    checkDisposed();');
-    w.line("    final _res = _m.call('${prop.getSymbol}', [jsI64(_instanceId), _err.ptr.toJS]);");
+    w.line("    final _res = _m.call('${prop.getSymbol}', [_instanceIdJs, _errPtrJs]);");
     w.line('    assert(() { NitroRuntime.throwIfOutParamError(_err); return true; }());');
     _emitReturnDecode(w, spec, prop.type, '_res', '    ', borrowed: true, zeroCopy: false, func: null);
     w.line('  }');
@@ -294,11 +300,14 @@ void _emitProperty(CodeWriter w, BridgeSpec spec, BridgeProperty prop) {
     w.line('  @override');
     w.line('  $rt get ${prop.dartName} {');
     w.line('    checkDisposed();');
-    w.line('    return NitroRuntime.callSync(() {');
-    w.line("      final _res = _m.call('${prop.getSymbol}', [jsI64(_instanceId), _err.ptr.toJS]);");
+    w.line("    final t0 = NitroRuntime.syncStart('${prop.dartName}');");
+    w.line('    try {');
+    w.line("      final _res = _m.call('${prop.getSymbol}', [_instanceIdJs, _errPtrJs]);");
     w.line('      NitroRuntime.throwIfOutParamError(_err);');
     _emitReturnDecode(w, spec, prop.type, '_res', '      ', borrowed: true, zeroCopy: false, func: null);
-    w.line("    }, methodName: '${prop.dartName}');");
+    w.line('    } finally {');
+    w.line("      NitroRuntime.syncEnd(t0, '${prop.dartName}');");
+    w.line('    }');
     w.line('  }');
     w.blankLine();
   }
@@ -315,20 +324,23 @@ void _emitProperty(CodeWriter w, BridgeSpec spec, BridgeProperty prop) {
       // A setter cannot `return withWasmArena(...)`: plain call.
       if (needsArena) w.line('    withWasmArena(_m, (arena) {');
       final fastInner = needsArena ? '      ' : '    ';
-      w.line("${fastInner}_m.call('${prop.setSymbol}', [jsI64(_instanceId), $arg, _err.ptr.toJS]);");
+      w.line("${fastInner}_m.call('${prop.setSymbol}', [_instanceIdJs, $arg, _errPtrJs]);");
       w.line('${fastInner}assert(() { NitroRuntime.throwIfOutParamError(_err); return true; }());');
       if (needsArena) w.line('    });');
       w.line('  }');
       w.blankLine();
       return;
     }
-    w.line('    NitroRuntime.callSync(() {');
+    w.line("    final t0 = NitroRuntime.syncStart('${prop.dartName}=');");
+    w.line('    try {');
     _openArena(w, needsArena, '      ');
     final inner = needsArena ? '        ' : '      ';
-    w.line("${inner}_m.call('${prop.setSymbol}', [jsI64(_instanceId), $arg, _err.ptr.toJS]);");
+    w.line("${inner}_m.call('${prop.setSymbol}', [_instanceIdJs, $arg, _errPtrJs]);");
     w.line('${inner}NitroRuntime.throwIfOutParamError(_err);');
     _closeArena(w, needsArena, '      ');
-    w.line("    }, methodName: '${prop.dartName}=');");
+    w.line('    } finally {');
+    w.line("      NitroRuntime.syncEnd(t0, '${prop.dartName}=');");
+    w.line('    }');
     w.line('  }');
     w.blankLine();
   }
@@ -352,7 +364,7 @@ void _emitStream(CodeWriter w, BridgeSpec spec, BridgeStream stream) {
   w.line('  $sig {');
   w.line('    checkDisposed();');
 
-  final register = "(port) => _m.call('${stream.registerSymbol}', [jsI64(_instanceId), jsI64(port)])";
+  final register = "(port) => _m.call('${stream.registerSymbol}', [_instanceIdJs, jsI64(port)])";
   final release = "(port) => _m.call('${stream.releaseSymbol}', [jsI64(port)])";
 
   // Web has no batcher: a batch stream is posted per item, same as the rest.
@@ -406,7 +418,7 @@ void _closeArena(CodeWriter w, bool needsArena, String indent) {
 }
 
 List<String> _buildCallArgs(BridgeSpec spec, List<BridgeParam> params, {required bool includeErr, required String ownerFn}) {
-  final args = <String>['jsI64(_instanceId)'];
+  final args = <String>['_instanceIdJs'];
   for (final p in params) {
     args.add(_jsArgExpr(spec, p.type, p.name, ownerFn));
     if (p.type.isTypedData) {
@@ -414,7 +426,7 @@ List<String> _buildCallArgs(BridgeSpec spec, List<BridgeParam> params, {required
       args.add(p.type.name.endsWith('?') ? '(${p.name}?.length ?? 0).toJS' : '${p.name}.length.toJS');
     }
   }
-  if (includeErr) args.add('_err.ptr.toJS');
+  if (includeErr) args.add('_errPtrJs');
   return args;
 }
 

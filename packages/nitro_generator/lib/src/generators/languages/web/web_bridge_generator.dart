@@ -144,6 +144,11 @@ class WebBridgeGenerator {
     w.line('  late final NitroWasmModule _m;');
     w.line('  late final WebNitroErrorSlot _err;');
     w.line('  late final int _instanceId;');
+    // Cache the JS-side call tokens once per instance: i64 arguments cross the
+    // wasm JS-API boundary as BigInt (jsI64), and the error-slot pointer is
+    // constant — rebuilding either per call dominated dart2wasm scalar calls.
+    w.line('  late final JSAny _instanceIdJs = jsI64(_instanceId);');
+    w.line('  late final JSAny _errPtrJs = _err.ptr.toJS;');
     w.blankLine();
     w.line('  // Disposal state lives in HybridObject, NOT in a private field here.');
     w.line('  // A local `_disposed` SHADOWED the base state: dispose() set the copy,');
@@ -158,7 +163,7 @@ class WebBridgeGenerator {
     w.line('  @override');
     w.line('  void dispose() {');
     w.line('    if (isDisposed) return;');
-    w.line("    _m.call('${libStem}_destroy_instance', [jsI64(_instanceId)]);");
+    w.line("    _m.call('${libStem}_destroy_instance', [_instanceIdJs]);");
     w.line('    _err.free();');
     w.line('    _instances.remove(_key);');
     w.line('    NitroRuntime.releaseLib(_libName);');

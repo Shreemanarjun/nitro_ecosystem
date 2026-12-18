@@ -8,7 +8,7 @@ import 'kotlin_type_mapper.dart';
 ///
 /// Handles all three dispatch paths:
 /// - `@NitroNativeAsync` — coroutine + Dart_PostCObject_DL
-/// - `@nitroAsync` — `_asyncExecutor.submit` + `runBlocking`
+/// - `@nitroAsync` — direct `runBlocking` on the caller's dedicated worker thread
 /// - Sync — direct `impl.fn(params)`
 class KotlinFunctionEmitter {
   static void emit(
@@ -622,7 +622,7 @@ class KotlinFunctionEmitter {
   ) {
     if (func.isAsync) {
       final rb = KotlinTypeMapper.runBlockingCall(func, 'impl.${func.dartName}($callParams)');
-      writer.line('        val result = _asyncExecutor.submit(java.util.concurrent.Callable { $rb }).get()');
+      writer.line('        val result = $rb');
     } else {
       writer.line('        val result = ${KotlinTypeMapper.syncImplCall(func, "impl.${func.dartName}($callParams)")}');
     }
@@ -653,7 +653,7 @@ class KotlinFunctionEmitter {
   ) {
     if (func.isAsync) {
       final rb = KotlinTypeMapper.runBlockingCall(func, 'impl.${func.dartName}($callParams)');
-      writer.line('        val result = _asyncExecutor.submit(java.util.concurrent.Callable { $rb }).get()');
+      writer.line('        val result = $rb');
     } else {
       writer.line('        val result = ${KotlinTypeMapper.syncImplCall(func, "impl.${func.dartName}($callParams)")}');
     }
@@ -693,9 +693,7 @@ class KotlinFunctionEmitter {
   static void _emitMapReturnBody(CodeWriter writer, BridgeFunction func, BridgeSpec spec, String callParams) {
     final call = 'impl.${func.dartName}($callParams)';
     writer.line(
-      func.isAsync
-          ? '        val _result = _asyncExecutor.submit(java.util.concurrent.Callable { ${KotlinTypeMapper.runBlockingCall(func, call)} }).get()'
-          : '        val _result = ${KotlinTypeMapper.syncImplCall(func, call)}',
+      func.isAsync ? '        val _result = ${KotlinTypeMapper.runBlockingCall(func, call)}' : '        val _result = ${KotlinTypeMapper.syncImplCall(func, call)}',
     );
     writer.line('        return ${KotlinMapEmitter.encodeExpr(func.returnType, spec, '_result')}');
   }
@@ -711,7 +709,7 @@ class KotlinFunctionEmitter {
     String rb,
   ) {
     if (func.isAsync) {
-      writer.line('        val result = _asyncExecutor.submit(java.util.concurrent.Callable { $rb }).get()');
+      writer.line('        val result = $rb');
     } else {
       writer.line('        val result = ${KotlinTypeMapper.syncImplCall(func, "impl.${func.dartName}($callParams)")}');
     }
@@ -792,28 +790,28 @@ class KotlinFunctionEmitter {
     bool isNullableDouble,
     String rb,
   ) {
+    // `@nitroAsync` methods are invoked by the native bridge's worker pool (or
+    // the Dart isolate pool for timeout/other shapes) on a dedicated thread per
+    // call, so running the suspend impl directly via runBlocking avoids a second
+    // executor thread + Callable/Future `.get()` hop.
     if (isEnum) {
       if (isNullableEnum) {
-        writer.line('        val _enumResult = _asyncExecutor.submit(java.util.concurrent.Callable { $rb }).get()');
+        writer.line('        val _enumResult = $rb');
         writer.line('        return if (_enumResult == null) -1L else _enumResult.nativeValue');
       } else {
-        writer.line('        return _asyncExecutor.submit(java.util.concurrent.Callable { $rb }).get().nativeValue');
+        writer.line('        return $rb.nativeValue');
       }
     } else if (isNullableBool) {
-      writer.line('        val _boolResult = _asyncExecutor.submit(java.util.concurrent.Callable {');
-      writer.line('            $rb');
-      writer.line('        }).get()');
+      writer.line('        val _boolResult = $rb');
       writer.line('        return NitroOptBool(_boolResult).encode()');
     } else if (isNullableInt) {
-      writer.line('        val _intResult = _asyncExecutor.submit(java.util.concurrent.Callable { $rb }).get()');
+      writer.line('        val _intResult = $rb');
       writer.line('        return NitroOptInt64(_intResult).encode()');
     } else if (isNullableDouble) {
-      writer.line('        val _doubleResult = _asyncExecutor.submit(java.util.concurrent.Callable { $rb }).get()');
+      writer.line('        val _doubleResult = $rb');
       writer.line('        return NitroOptFloat64(_doubleResult).encode()');
     } else {
-      writer.line('        return _asyncExecutor.submit(java.util.concurrent.Callable {');
-      writer.line('            $rb');
-      writer.line('        }).get()');
+      writer.line('        return $rb');
     }
   }
 
@@ -837,7 +835,7 @@ class KotlinFunctionEmitter {
     writer.line('        return try {');
     if (func.isAsync) {
       final rb = KotlinTypeMapper.runBlockingCall(func, 'impl.${func.dartName}($callParams)');
-      writer.line('            val _result = _asyncExecutor.submit(java.util.concurrent.Callable { $rb }).get()');
+      writer.line('            val _result = $rb');
     } else {
       writer.line('            val _result = ${KotlinTypeMapper.syncImplCall(func, "impl.${func.dartName}($callParams)")}');
     }
@@ -895,7 +893,7 @@ class KotlinFunctionEmitter {
   ) {
     if (func.isAsync) {
       final rb = KotlinTypeMapper.runBlockingCall(func, 'impl.${func.dartName}($callParams)');
-      writer.line('        val _vResult = _asyncExecutor.submit(java.util.concurrent.Callable { $rb }).get()');
+      writer.line('        val _vResult = $rb');
     } else {
       writer.line('        val _vResult = ${KotlinTypeMapper.syncImplCall(func, "impl.${func.dartName}($callParams)")}');
     }

@@ -6,7 +6,12 @@ NativeGeneratorBundle kotlinGeneratorBundle() {
     language: NativeGeneratorLanguage.kotlin,
     directory: 'kotlin',
     generators: [
-      FunctionNativeCodeGenerator(NativeGeneratorTarget.kotlin, '.bridge.g.kt', KotlinGenerator.generate),
+      FunctionNativeCodeGenerator(
+        NativeGeneratorTarget.kotlin,
+        '.bridge.g.kt',
+        KotlinGenerator.generate,
+        outputTemplate: 'lib/{{dir}}/generated/kotlin/{{file}}.bridge.g.kt',
+      ),
     ],
     commands: const [
       NativeGeneratorCommand(
@@ -15,5 +20,9 @@ NativeGeneratorBundle kotlinGeneratorBundle() {
         defaultArgs: ['jvm-inline'],
       ),
     ],
+    aliases: const {
+      'kotlin': [NativeGeneratorTarget.kotlin],
+      'android': [NativeGeneratorTarget.kotlin],
+    },
   );
 }

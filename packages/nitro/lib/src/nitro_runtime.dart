@@ -76,9 +76,10 @@ class NitroRuntime {
   /// get spun-for instead of parked) — the macOS lone-call benchmark showed a
   /// 40 µs desktop window slightly losing to no-spin on a cold worker, which
   /// this corrects.
-  static final int _defaultSpinUs = Platform.isAndroid
-      ? 100
-      : Platform.isIOS
+  static final int _defaultSpinUs =
+      Platform.isAndroid
+          ? 100
+          : Platform.isIOS
           ? 40
           : 20;
 
@@ -545,9 +546,7 @@ class NitroRuntime {
     // throws. This keeps the sub-µs sync path allocation-free out of the box
     // (previously the default `error` level allocated 'callSync(<method>)' on
     // every single call for a _log that immediately no-ops).
-    if (effective != NitroLogLevel.verbose &&
-        !traceTimeline &&
-        cfg.slowCallThresholdUs == 0) {
+    if (effective != NitroLogLevel.verbose && !traceTimeline && cfg.slowCallThresholdUs == 0) {
       if (effective == NitroLogLevel.none) return call();
       try {
         return call();
@@ -627,9 +626,7 @@ class NitroRuntime {
     // survives, its tag built lazily on throw; `dispatch` keeps the pool/legacy
     // branch from being duplicated across the none/try paths.
     if (effective != NitroLogLevel.verbose && !traceTimeline && cfg.slowCallThresholdUs == 0) {
-      Future<T> dispatch() => !_poolReady
-          ? _runLegacyIsolate<T>(fn, args, getError, clearError)
-          : _pool!.dispatch<T>(fn, args, getError: getError, clearError: clearError);
+      Future<T> dispatch() => !_poolReady ? _runLegacyIsolate<T>(fn, args, getError, clearError) : _pool!.dispatch<T>(fn, args, getError: getError, clearError: clearError);
       if (effective == NitroLogLevel.none) return await dispatch();
       try {
         return await dispatch();
@@ -789,10 +786,14 @@ class NitroRuntime {
     int spinUs,
   ) {
     final completer = Completer<T>();
+    var terminated = false;
     void terminate() {
+      if (terminated) return;
+      terminated = true;
       cleanup?.call();
       if (traceTimeline) developer.Timeline.finishSync();
     }
+
     // Single-in-flight completion spin (issue #57): only when enabled and no
     // other native-async call is outstanding, so we never busy-wait while the
     // isolate already has work to run on the next turn. armSpin may still
@@ -803,6 +804,7 @@ class NitroRuntime {
       if (completer.isCompleted) return;
       if (sw != null) _logCallTiming(sw, tag());
       _completeUnpacked(completer, unpack, raw, tag, effective);
+      terminate();
     });
     if (spin) spin = batch.armSpin(id);
     try {
@@ -825,10 +827,14 @@ class NitroRuntime {
       }
       // Parked: the worker posts to the port; fall through to the port wait.
     }
-    return _finish(completer, terminate, timeoutMs, () {
+    if (timeoutMs <= 0) return completer.future;
+    final timer = Timer(Duration(milliseconds: timeoutMs), () {
+      if (completer.isCompleted) return;
       batch.forget(id);
       completer.completeError(TimeoutException('${tag()} did not post a result within ${timeoutMs}ms', Duration(milliseconds: timeoutMs)));
+      terminate();
     });
+    return completer.future.whenComplete(timer.cancel);
   }
 
   static void _completeUnpacked<T>(Completer<T> completer, T Function(dynamic raw) unpack, dynamic raw, String Function() tag, NitroLogLevel effective) {
@@ -838,19 +844,6 @@ class NitroRuntime {
       if (effective != NitroLogLevel.none) _log(NitroLogLevel.error, tag(), 'threw during unpack: $e', e, st);
       completer.completeError(e, st);
     }
-  }
-
-  /// The call's future with [terminate] run at the end and, for a positive
-  /// [timeoutMs], [onTimeout] fired if nothing completed it by then.
-  static Future<T> _finish<T>(Completer<T> completer, void Function() terminate, int timeoutMs, void Function() onTimeout) {
-    if (timeoutMs <= 0) return completer.future.whenComplete(terminate);
-    final timer = Timer(Duration(milliseconds: timeoutMs), () {
-      if (!completer.isCompleted) onTimeout();
-    });
-    return completer.future.whenComplete(() {
-      timer.cancel();
-      terminate();
-    });
   }
 
   // ── Stream ───────────────────────────────────────────────────────────────
@@ -993,8 +986,7 @@ class NitroRuntime {
   /// automatic**: it starts with one worker and grows toward the CPU count as
   /// concurrent async calls demand it — there is no size to configure.
   static Future<void> init({
-    @Deprecated('Pool size is automatic and adaptive now (one worker, growing toward the CPU count under load). This argument is ignored.')
-    int? isolatePoolSize,
+    @Deprecated('Pool size is automatic and adaptive now (one worker, growing toward the CPU count under load). This argument is ignored.') int? isolatePoolSize,
   }) async {
     _log(NitroLogLevel.verbose, 'init', 'spawning adaptive isolate pool (1 → $_autoMaxWorkers)…');
     _pool = await IsolatePool.create(1, maxWorkers: _autoMaxWorkers);

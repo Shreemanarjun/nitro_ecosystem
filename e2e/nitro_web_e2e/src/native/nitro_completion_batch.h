@@ -45,6 +45,13 @@
 
 class NitroCompletionBatch {
  public:
+  NitroCompletionBatch() {
+    // Steady-state async traffic keeps a small live id/port set; reserving
+    // avoids the first-call rehash allocations on the completion hot path.
+    bound_.reserve(64);
+    coalesced_.reserve(8);
+    ports_.reserve(8);
+  }
   // Single-in-flight completion spin (issue #57; workaround for dart-lang/sdk#53156).
   // A lone @nitroNativeAsync completion otherwise pays a full isolate wake (~15-20µs
   // to reschedule the awaiting isolate). When armed (single in flight, spin enabled)
@@ -365,26 +372,43 @@ class NitroCompletionBatch {
     return dst;
   }
 
+  // Per-thread reusable node/link storage for the flattened post messages.
+  // Posting is synchronous and non-reentrant (Dart_PostCObject copies the
+  // message before returning), so one scratch pair per thread eliminates the
+  // three heap allocations every completion batch used to pay.
+  struct Scratch {
+    std::vector<Dart_CObject> nodes;
+    std::vector<Dart_CObject*> links;
+    void reset(size_t n, size_t l) {
+      nodes.clear();
+      links.clear();
+      nodes.reserve(n);
+      links.reserve(l);
+    }
+  };
+  static Scratch& scratch() {
+    static thread_local Scratch s;
+    return s;
+  }
+
   // A message the caller built itself (an unbound port).
   static bool postFlat(int64_t port, Dart_CObject* message) {
     size_t n = 0, l = 0;
     countNodes(message, &n, &l);
     if (n == 1) return (Dart_PostCObject_DL)(port, message);  // one node has nothing to collide with
-    std::vector<Dart_CObject> nodes;
-    std::vector<Dart_CObject*> links;
-    nodes.reserve(n);
-    links.reserve(l);
-    return (Dart_PostCObject_DL)(port, flatten(message, nodes, links));
+    Scratch& sc = scratch();
+    sc.reset(n, l);
+    return (Dart_PostCObject_DL)(port, flatten(message, sc.nodes, sc.links));
   }
 
   // [id0, obj0, id1, obj1, ...] as one kArray message.
   static bool postPairs(int64_t batchPort, const std::vector<std::pair<int64_t, Dart_CObject*>>& pairs) {
     size_t n = 1 + pairs.size(), l = pairs.size() * 2;
     for (const auto& p : pairs) countNodes(p.second, &n, &l);
-    std::vector<Dart_CObject> nodes;
-    std::vector<Dart_CObject*> links;
-    nodes.reserve(n);
-    links.reserve(l);
+    Scratch& sc = scratch();
+    sc.reset(n, l);
+    auto& nodes = sc.nodes;
+    auto& links = sc.links;
     nodes.emplace_back();  // the array itself; filled in below
     links.resize(pairs.size() * 2);
     for (size_t i = 0; i < pairs.size(); i++) {
@@ -417,11 +441,9 @@ class NitroCompletionBatch {
     batch.value.as_array.values = const_cast<Dart_CObject**>(items.data());
     size_t n = 0, l = 0;
     countNodes(&batch, &n, &l);
-    std::vector<Dart_CObject> nodes;
-    std::vector<Dart_CObject*> links;
-    nodes.reserve(n);
-    links.reserve(l);
-    return (Dart_PostCObject_DL)(port, flatten(&batch, nodes, links));
+    Scratch& sc = scratch();
+    sc.reset(n, l);
+    return (Dart_PostCObject_DL)(port, flatten(&batch, sc.nodes, sc.links));
   }
 
   std::mutex mu_;

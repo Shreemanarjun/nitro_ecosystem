@@ -141,9 +141,10 @@ class BenchResult {
   bool get isSkipped => stats == null;
 
   /// bytes/µs numerically equals MB/s (10^6 bytes per second).
-  double? get mbPerSec => bytesPerOp == null || stats == null
-      ? null
-      : bytesPerOp! / stats!.medianUs;
+  double? get mbPerSec =>
+      bytesPerOp == null || stats == null
+          ? null
+          : bytesPerOp! / stats!.medianUs;
 
   Map<String, Object?> toJson() => {
     'label': label,
@@ -275,7 +276,10 @@ class BenchReport {
     ),
     // Second algorithm (sieve): language-vs-language compute with near-zero
     // marshalling. dart_over_ffi ≈ Dart AOT vs C on identical work.
+    'hash_dart_over_raw_ffi': _ratio('dart_hash', 'raw_ffi_hash'),
+    'hash_dart_over_cpp': _ratio('dart_hash', 'nitro_cpp_hash'),
     'sieve_dart_over_raw_ffi': _ratio('dart_sieve', 'raw_ffi_sieve'),
+    'sieve_dart_over_cpp': _ratio('dart_sieve', 'nitro_cpp_sieve'),
     'sieve_cpp_over_raw_ffi': _ratio('nitro_cpp_sieve', 'raw_ffi_sieve'),
     'sieve_platform_over_raw_ffi': _ratio(
       'nitro_platform_sieve',
@@ -311,13 +315,15 @@ class BenchReport {
         lines.add('  ${r.label.padRight(28)}    skipped — ${r.skipReason}');
         continue;
       }
-      final vsFfi = rawFfi == null || rawFfi == 0
-          ? ''
-          : ' · ${(stats.medianUs / rawFfi).toStringAsFixed(2)}× raw FFI';
-      final vsChan = channel == null || stats.medianUs == 0
-          ? ''
-          : ' · ${(channel / stats.medianUs).toStringAsFixed(1)}× faster '
-                'than channel';
+      final vsFfi =
+          rawFfi == null || rawFfi == 0
+              ? ''
+              : ' · ${(stats.medianUs / rawFfi).toStringAsFixed(2)}× raw FFI';
+      final vsChan =
+          channel == null || stats.medianUs == 0
+              ? ''
+              : ' · ${(channel / stats.medianUs).toStringAsFixed(1)}× faster '
+                  'than channel';
       lines.add(
         '  ${r.label.padRight(28)} '
         '${stats.medianUs.toStringAsFixed(3).padLeft(10)} µs$vsFfi$vsChan',
@@ -704,9 +710,11 @@ class BenchHarness {
     // loop turn with no OS wake). A real app with work between calls hits ~100%.
     final spin = NitroSpinStats.instance;
     // ignore: avoid_print
-    print('BENCHX|spin hitRate=${(spin.hitRate * 100).toStringAsFixed(1)}% '
-        'hits=${spin.hits} misses=${spin.misses} avgHitUs=${spin.avgHitUs.toStringAsFixed(2)} '
-        'avgMissUs=${spin.avgMissUs.toStringAsFixed(2)}');
+    print(
+      'BENCHX|spin hitRate=${(spin.hitRate * 100).toStringAsFixed(1)}% '
+      'hits=${spin.hits} misses=${spin.misses} avgHitUs=${spin.avgHitUs.toStringAsFixed(2)} '
+      'avgMissUs=${spin.avgMissUs.toStringAsFixed(2)}',
+    );
     NitroConfig.instance.nativeAsyncSpinUs = 0;
 
     // Lone-serial, idle-isolate latency (issue #57) — the scenario the spin
@@ -728,27 +736,54 @@ class BenchHarness {
         const loneSamples = 150;
         final perOp = <double>[];
         for (var s = 0; s < loneSamples; s++) {
-          await Future<void>.delayed(const Duration(milliseconds: 1)); // isolate parks → true lone wake
+          await Future<void>.delayed(
+            const Duration(milliseconds: 1),
+          ); // isolate parks → true lone wake
           final sw = Stopwatch()..start();
           sink += (await cpp.nativeAsyncEchoFromThread(s)).toDouble();
           sw.stop();
           perOp.add(sw.elapsedMicroseconds.toDouble());
         }
-        results.add(BenchResult(id: id, label: label, kind: BenchKind.latency, iterations: 1, stats: BenchStats(perOp)));
+        results.add(
+          BenchResult(
+            id: id,
+            label: label,
+            kind: BenchKind.latency,
+            iterations: 1,
+            stats: BenchStats(perOp),
+          ),
+        );
         if (spinUs != 0) {
           final st = NitroSpinStats.instance;
           // ignore: avoid_print
-          print('BENCHX|lone-spin hitRate=${(st.hitRate * 100).toStringAsFixed(1)}% avgHitUs=${st.avgHitUs.toStringAsFixed(2)} (should be ~100% — no duty throttle when idle)');
+          print(
+            'BENCHX|lone-spin hitRate=${(st.hitRate * 100).toStringAsFixed(1)}% avgHitUs=${st.avgHitUs.toStringAsFixed(2)} (should be ~100% — no duty throttle when idle)',
+          );
         }
       } catch (e) {
-        results.add(BenchResult.skipped(id: id, label: label, kind: BenchKind.latency, reason: '${e.runtimeType}: $e'.split('\n').first));
+        results.add(
+          BenchResult.skipped(
+            id: id,
+            label: label,
+            kind: BenchKind.latency,
+            reason: '${e.runtimeType}: $e'.split('\n').first,
+          ),
+        );
       } finally {
         NitroConfig.instance.nativeAsyncSpinUs = 0;
       }
     }
 
-    await loneCase('nitro_native_async_lone_nospin', 'Nitro @nitroNativeAsync (lone serial, idle isolate, spin off)', 0);
-    await loneCase('nitro_native_async_lone_spin', 'Nitro @nitroNativeAsync (lone serial, idle isolate, spin auto)', null);
+    await loneCase(
+      'nitro_native_async_lone_nospin',
+      'Nitro @nitroNativeAsync (lone serial, idle isolate, spin off)',
+      0,
+    );
+    await loneCase(
+      'nitro_native_async_lone_spin',
+      'Nitro @nitroNativeAsync (lone serial, idle isolate, spin auto)',
+      null,
+    );
 
     // ── Coalesced completion experiment (issue #39) ──────────────────────────
     // Sweep burst sizes: per-call posts vs coalesced (worker batches the drained
@@ -1007,12 +1042,33 @@ class BenchHarness {
     // Raw dart:ffi tier — native-only (null on web, where the row is skipped).
     final rawFfiHash = rawFfiHashProbe(workload, workloadRounds);
 
+    // Pure-Dart FNV-1a: same algorithm, no bridge. On dart2js ints are 53-bit
+    // doubles, so a 64-bit hash cannot match C there — that tier is skipped
+    // with a reason instead of silently comparing different math.
+    final canComputeDartHash = !identical(1, 1.0);
+    int dartFnv1a(Uint8List data, int rounds) {
+      // Compose the 64-bit offset basis from two 32-bit halves: dart2js rejects
+      // a literal > 2^53 at compile time even though this tier is skipped there.
+      const offsetHi = 0xcbf29ce4;
+      const offsetLo = 0x84222325;
+      var hash = (offsetHi << 32) | offsetLo;
+      for (var r = 0; r < rounds; r++) {
+        for (var i = 0; i < data.length; i++) {
+          hash ^= data[i];
+          hash *= 0x100000001b3;
+        }
+      }
+      return hash;
+    }
+
     final verification = <String, Object?>{
       'workload': 'fnv1a-64 · 1 KiB × $workloadRounds rounds',
     };
     {
       final ffiH = rawFfiHash?.call();
       final cppH = cpp.hashBuffer(workload, workloadRounds);
+      final dartH =
+          canComputeDartHash ? dartFnv1a(workload, workloadRounds) : null;
       int? platH;
       try {
         platH = platformBridge.hashBuffer(workload, workloadRounds);
@@ -1026,9 +1082,10 @@ class BenchHarness {
       } catch (_) {}
       if (ffiH != null) verification['rawFfiHash'] = ffiH;
       verification['nitroCppHash'] = cppH;
+      if (dartH != null) verification['dartHash'] = dartH;
       if (platH != null) verification['nitroPlatformHash'] = platH;
       if (chanH != null) verification['methodChannelHash'] = chanH;
-      final hashes = [ffiH, cppH, platH, chanH].nonNulls;
+      final hashes = [ffiH, cppH, dartH, platH, chanH].nonNulls;
       final agree = hashes.every((h) => h == cppH);
       verification['allTiersAgree'] = agree;
       verification['tiersVerified'] = hashes.length;
@@ -1053,6 +1110,29 @@ class BenchHarness {
       );
     }
 
+    if (canComputeDartHash) {
+      await latencyCase(
+        'dart_hash',
+        'Pure Dart + FNV-1a work (no bridge)',
+        config.asyncIters,
+        (n) {
+          for (var i = 0; i < n; i++) {
+            sink += dartFnv1a(workload, workloadRounds).toDouble();
+          }
+        },
+      );
+    } else {
+      results.add(
+        BenchResult.skipped(
+          id: 'dart_hash',
+          label: 'Pure Dart + FNV-1a work (no bridge)',
+          kind: BenchKind.latency,
+          reason:
+              'dart2js ints are 53-bit doubles; a 64-bit FNV-1a hash would not match C',
+        ),
+      );
+    }
+
     await latencyCase(
       'nitro_cpp_hash',
       'Nitro C++ + FNV-1a work',
@@ -1070,9 +1150,8 @@ class BenchHarness {
       config.asyncIters,
       (n) {
         for (var i = 0; i < n; i++) {
-          sink += platformBridge
-              .hashBuffer(workload, workloadRounds)
-              .toDouble();
+          sink +=
+              platformBridge.hashBuffer(workload, workloadRounds).toDouble();
         }
       },
     );
@@ -1138,7 +1217,8 @@ class BenchHarness {
       verification['nitroCppSieve'] = cppCount;
       if (platCount != null) verification['nitroPlatformSieve'] = platCount;
       if (chanCount != null) verification['methodChannelSieve'] = chanCount;
-      final counts = [dartCount, ffiCount, cppCount, platCount, chanCount].nonNulls;
+      final counts =
+          [dartCount, ffiCount, cppCount, platCount, chanCount].nonNulls;
       final sieveAgree = counts.every((c) => c == dartCount);
       verification['sieveTiersAgree'] = sieveAgree;
       verification['sieveTiersVerified'] = counts.length;
@@ -1284,12 +1364,13 @@ class BenchHarness {
           n,
         ) {
           for (var i = 0; i < n; i++) {
-            sink += cpp
-                .sendLargeBufferUnsafe(
-                  unsafeBuf.ptr as dynamic,
-                  config.bufferBytes,
-                )
-                .toDouble();
+            sink +=
+                cpp
+                    .sendLargeBufferUnsafe(
+                      unsafeBuf.ptr as dynamic,
+                      config.bufferBytes,
+                    )
+                    .toDouble();
           }
         });
       } finally {

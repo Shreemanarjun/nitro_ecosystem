@@ -65,21 +65,19 @@ class NitroGeneratorBuilder implements Builder {
       final outputs = buildStep.allowedOutputs;
 
       for (final outId in outputs) {
+        final generator = _nativeGenerators.generatorForOutputPath(outId.path);
+        if (generator == null) continue;
+
         // Type-only files skip implementation outputs (no bridge class, no CMake, etc.).
-        if (spec.isTypeOnly) {
-          if (outId.path.endsWith('.bridge.g.cpp') || outId.path.endsWith('.CMakeLists.g.txt') || outId.path.endsWith('.native.g.h') || outId.path.endsWith('.mock.g.h') || outId.path.endsWith('.test.g.cpp')) {
-            // Write a minimal placeholder so build_runner is satisfied.
-            await buildStep.writeAsString(outId, '// Type-only file — no bridge implementation generated.\n');
-            continue;
-          }
+        if (spec.isTypeOnly && generator.typeOnlyPlaceholder) {
+          // Write a minimal placeholder so build_runner is satisfied.
+          await buildStep.writeAsString(outId, '// Type-only file — no bridge implementation generated.\n');
+          continue;
         }
 
-        final target = _nativeGenerators.targetForOutputPath(outId.path);
-        if (target == null) continue;
-
-        if (target == NativeGeneratorTarget.dartFfi || target == NativeGeneratorTarget.webBridge || target == NativeGeneratorTarget.dartFfiLibrary || target == NativeGeneratorTarget.dartPlatformShim) {
-          // All Dart-producing generators format for readability.
-          final rawCode = _nativeGenerators.generate(target, spec);
+        final rawCode = generator.generate(spec);
+        if (generator.formatOutput) {
+          // Dart-producing generators format for readability.
           String formattedCode;
           try {
             formattedCode = _formatter.format(rawCode);
@@ -89,7 +87,7 @@ class NitroGeneratorBuilder implements Builder {
           }
           await buildStep.writeAsString(outId, formattedCode);
         } else {
-          await buildStep.writeAsString(outId, _nativeGenerators.generate(target, spec));
+          await buildStep.writeAsString(outId, rawCode);
         }
       }
     } catch (e, st) {

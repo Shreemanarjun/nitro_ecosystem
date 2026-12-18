@@ -124,18 +124,19 @@ void main(List<String> args) {
     return calls.toStringAsFixed(0);
   }
 
-  final out = StringBuffer()
-    ..writeln('## Nitro bridge benchmark — $platform ($buildMode, $mode)')
-    ..writeln()
-    ..writeln('### Latency')
-    ..writeln()
-    ..write(
-      '| Case | Median | Overhead vs raw FFI | vs MethodChannel '
-      '| Calls per 16.7ms frame |',
-    )
-    ..writeln(baseCases != null ? ' Δ vs baseline |' : '')
-    ..write('|---|---|---|---|---|')
-    ..writeln(baseCases != null ? '---|' : '');
+  final out =
+      StringBuffer()
+        ..writeln('## Nitro bridge benchmark — $platform ($buildMode, $mode)')
+        ..writeln()
+        ..writeln('### Latency')
+        ..writeln()
+        ..write(
+          '| Case | Median | Overhead vs raw FFI | vs MethodChannel '
+          '| Calls per 16.7ms frame |',
+        )
+        ..writeln(baseCases != null ? ' Δ vs baseline |' : '')
+        ..write('|---|---|---|---|---|')
+        ..writeln(baseCases != null ? '---|' : '');
 
   for (final entry in cases.entries) {
     final c = entry.value as Map<String, dynamic>;
@@ -148,14 +149,16 @@ void main(List<String> args) {
       continue;
     }
     final median = (c['medianUs'] as num).toDouble();
-    final overhead = rawFfi == null
-        ? '—'
-        : entry.key == 'raw_ffi_add'
-        ? '— (floor)'
-        : '+${(median - rawFfi).toStringAsFixed(3)} µs';
-    final vsChannel = channel == null || median == 0
-        ? '—'
-        : '${(channel / median).toStringAsFixed(1)}× faster';
+    final overhead =
+        rawFfi == null
+            ? '—'
+            : entry.key == 'raw_ffi_add'
+            ? '— (floor)'
+            : '+${(median - rawFfi).toStringAsFixed(3)} µs';
+    final vsChannel =
+        channel == null || median == 0
+            ? '—'
+            : '${(channel / median).toStringAsFixed(1)}× faster';
     out
       ..write(
         '| ${c['label']} | ${median.toStringAsFixed(3)} µs '
@@ -164,9 +167,12 @@ void main(List<String> args) {
       ..writeln(baseCases != null ? deltaCell(entry.key, median) : '');
   }
 
-  final throughputRows = cases.entries
-      .where((e) => (e.value as Map<String, dynamic>)['kind'] == 'throughput')
-      .toList();
+  final throughputRows =
+      cases.entries
+          .where(
+            (e) => (e.value as Map<String, dynamic>)['kind'] == 'throughput',
+          )
+          .toList();
   if (throughputRows.isNotEmpty) {
     out
       ..writeln()
@@ -188,9 +194,10 @@ void main(List<String> args) {
       final mb = (c['mbPerSec'] as num).toDouble();
       final payloadMiB = ((c['bytesPerOp'] as num) / (1024 * 1024))
           .toStringAsFixed(0);
-      final vsCopy = channelMb == null || entry.key == 'channel_buffer'
-          ? '—'
-          : '${(mb / channelMb).toStringAsFixed(1)}× bandwidth';
+      final vsCopy =
+          channelMb == null || entry.key == 'channel_buffer'
+              ? '—'
+              : '${(mb / channelMb).toStringAsFixed(1)}× bandwidth';
       out.writeln(
         '| ${c['label']} | ${mb.toStringAsFixed(0)} MB/s '
         '| $payloadMiB MiB | $vsCopy |',
@@ -210,13 +217,87 @@ void main(List<String> args) {
       ..writeln(
         agree
             ? '✅ All $tiers bridge tiers returned the **identical** 64-bit '
-                  'FNV-1a hash for the same payload '
-                  '(`${verification['workload']}`) — the `+ FNV-1a work` rows '
-                  'above compare the exact same computation; only the bridge '
-                  'differs.'
+                'FNV-1a hash for the same payload '
+                '(`${verification['workload']}`) — the `+ FNV-1a work` rows '
+                'above compare the exact same computation; only the bridge '
+                'differs.'
             : '❌ Bridge tiers disagreed on the workload hash — the comparison '
-                  'is INVALID: `$verification`',
+                'is INVALID: `$verification`',
       );
+  }
+
+  // ── Native C vs Dart cost breakdown ────────────────────────────────────────
+  final dartHash = medianOf(cases, 'dart_hash');
+  final cppHash = medianOf(cases, 'nitro_cpp_hash');
+  final platHash = medianOf(cases, 'nitro_platform_hash');
+  final rawHash = medianOf(cases, 'raw_ffi_hash');
+  final channelHash = medianOf(cases, 'channel_hash');
+  final dartSieve = medianOf(cases, 'dart_sieve');
+  final cppSieve = medianOf(cases, 'nitro_cpp_sieve');
+  final platSieve = medianOf(cases, 'nitro_platform_sieve');
+  final rawSieve = medianOf(cases, 'raw_ffi_sieve');
+  final chanSieve = medianOf(cases, 'channel_sieve');
+  final hasDartComparison = [
+    dartHash,
+    cppHash,
+    platHash,
+    rawHash,
+    dartSieve,
+    cppSieve,
+    platSieve,
+    rawSieve,
+  ].any((v) => v != null);
+  if (hasDartComparison) {
+    String cell(num? v) => v == null ? '—' : '${v.toStringAsFixed(2)} µs';
+    String ratio(num? a, num? b) =>
+        a == null || b == null || b == 0
+            ? '—'
+            : '${(a / b).toStringAsFixed(2)}×';
+    out
+      ..writeln()
+      ..writeln('### Native C vs Dart — where the time goes')
+      ..writeln()
+      ..writeln('| Tier | FNV-1a (1 KiB × 16) | Sieve (limit 4096) |')
+      ..writeln('|---|---|---|')
+      ..writeln(
+        '| Pure Dart (no bridge) | ${cell(dartHash)} | ${cell(dartSieve)} |',
+      )
+      ..writeln(
+        '| Native C++ via Nitro | ${cell(cppHash)} | ${cell(cppSieve)} |',
+      )
+      ..writeln(
+        '| Native platform impl (Swift/Kotlin/C++) | ${cell(platHash)} | ${cell(platSieve)} |',
+      )
+      ..writeln(
+        '| Raw FFI → C (manual copy) | ${cell(rawHash)} | ${cell(rawSieve)} |',
+      )
+      ..writeln('| MethodChannel | ${cell(channelHash)} | ${cell(chanSieve)} |')
+      ..writeln()
+      ..writeln(
+        '- **Pure compute (Sieve, one int crosses):** Dart is '
+        '${ratio(dartSieve, cppSieve)} native C++ (Nitro) and '
+        '${ratio(dartSieve, rawSieve)} raw FFI→C — the language/runtime gap '
+        'with no marshalling.',
+      );
+    out.writeln(
+      '- **With payload (FNV-1a, 1 KiB crosses):** Dart is '
+      '${ratio(dartHash, cppHash)} native C++ via Nitro and '
+      '${ratio(dartHash, rawHash)} raw FFI→C — includes the Dart-side copy '
+      'and bridge call.',
+    );
+    out.writeln(
+      '- **Bridge tax:** Nitro C++ is ${ratio(cppSieve, rawSieve)} raw FFI on '
+      'Sieve and ${ratio(cppHash, rawHash)} on FNV-1a; the platform '
+      'implementation (Swift/Kotlin) is ${ratio(platSieve, cppSieve)} Nitro C++ '
+      'and ${ratio(platHash, cppHash)} on FNV-1a.',
+    );
+    if (chanSieve != null) {
+      out.writeln(
+        '- **Channel tax:** MethodChannel is ${ratio(chanSieve, cppSieve)} '
+        'Nitro C++ on Sieve — overhead that does not disappear when real work '
+        'is added.',
+      );
+    }
   }
 
   // ── Practical interpretation — what the numbers mean for real apps ────────
@@ -248,9 +329,10 @@ void main(List<String> args) {
   }
   if (asyncRec != null && channel != null) {
     final ratio = asyncRec / channel;
-    final comparison = ratio > 1.5
-        ? 'the isolate hop dominates'
-        : 'the persistent worker pool keeps dispatch overhead low';
+    final comparison =
+        ratio > 1.5
+            ? 'the isolate hop dominates'
+            : 'the persistent worker pool keeps dispatch overhead low';
     out.writeln(
       '- **Sync vs async:** `@nitroAsync` (${asyncRec.toStringAsFixed(1)} µs) '
       'costs about ${ratio.toStringAsFixed(1)}× a MethodChannel round-trip — '
@@ -303,12 +385,13 @@ void main(List<String> args) {
       ((cases['raw_ffi_buffer'] as Map<String, dynamic>?)?['mbPerSec'] as num?)
           ?.toDouble();
   if (pinnedMb != null && copyMb != null) {
-    final rawFfiClause = rawCopyMb == null
-        ? ''
-        : ' Hand-written FFI with a manual arena copy reaches '
-              '${rawCopyMb.toStringAsFixed(0)} MB/s — Nitro is '
-              '${(pinnedMb / rawCopyMb).toStringAsFixed(1)}× that without the '
-              'unsafe boilerplate, because pinning skips the copy entirely.';
+    final rawFfiClause =
+        rawCopyMb == null
+            ? ''
+            : ' Hand-written FFI with a manual arena copy reaches '
+                '${rawCopyMb.toStringAsFixed(0)} MB/s — Nitro is '
+                '${(pinnedMb / rawCopyMb).toStringAsFixed(1)}× that without the '
+                'unsafe boilerplate, because pinning skips the copy entirely.';
     out.writeln(
       '- **Large payloads:** MethodChannel copies every byte '
       '(${copyMb.toStringAsFixed(0)} MB/s); Nitro pins the Dart buffer for '
@@ -394,9 +477,12 @@ void main(List<String> args) {
         ..writeln('| Case | ${platforms.join(' | ')} |')
         ..writeln('|---|${'---|' * platforms.length}');
       for (final id in caseIds) {
-        final label = (others.values
-            .map((c) => (c[id] as Map<String, dynamic>?)?['label'] as String?)
-            .firstWhere((l) => l != null, orElse: () => id))!;
+        final label =
+            (others.values
+                .map(
+                  (c) => (c[id] as Map<String, dynamic>?)?['label'] as String?,
+                )
+                .firstWhere((l) => l != null, orElse: () => id))!;
         final row = platforms
             .map((p) {
               final m = medianOf(others[p]!, id);
@@ -417,15 +503,17 @@ void main(List<String> args) {
 
   final reportJson = const JsonEncoder.withIndent('  ').convert(report);
   if (outDir != null) {
-    final f = File('$outDir/$platform-$mode.json')
-      ..createSync(recursive: true)
-      ..writeAsStringSync('$reportJson\n');
+    final f =
+        File('$outDir/$platform-$mode.json')
+          ..createSync(recursive: true)
+          ..writeAsStringSync('$reportJson\n');
     stderr.writeln('report archived: ${f.path}');
   }
   if (baselineDir != null) {
-    final f = File('$baselineDir/$platform.json')
-      ..createSync(recursive: true)
-      ..writeAsStringSync('$reportJson\n');
+    final f =
+        File('$baselineDir/$platform.json')
+          ..createSync(recursive: true)
+          ..writeAsStringSync('$reportJson\n');
     stderr.writeln('baseline updated: ${f.path}');
   }
 }

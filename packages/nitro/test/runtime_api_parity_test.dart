@@ -32,7 +32,25 @@ void main() {
     final web = _publicStaticMembers(webSrc);
 
     // Sanity: the scan actually found the core API.
-    for (final expected in ['callSync', 'callAsync', 'openNativeAsync', 'openStream', 'loadLib', 'releaseLib', 'checkAbiVersion', 'checkLinkChecksum', 'init', 'dispose', 'expectedAbiVersion', 'useNativeBindings', 'deferredClose', 'logLifecycle', 'checkError', 'loadLibForTargets', 'checkSupportedPlatform']) {
+    for (final expected in [
+      'callSync',
+      'callAsync',
+      'openNativeAsync',
+      'openStream',
+      'loadLib',
+      'releaseLib',
+      'checkAbiVersion',
+      'checkLinkChecksum',
+      'init',
+      'dispose',
+      'expectedAbiVersion',
+      'useNativeBindings',
+      'deferredClose',
+      'logLifecycle',
+      'checkError',
+      'loadLibForTargets',
+      'checkSupportedPlatform',
+    ]) {
       expect(native, contains(expected), reason: 'scan regression: native runtime should declare $expected');
     }
 
@@ -49,7 +67,8 @@ void main() {
     expect(
       missingOnWeb,
       isEmpty,
-      reason: 'web NitroRuntime is missing native members — add them to '
+      reason:
+          'web NitroRuntime is missing native members — add them to '
           'lib/src/web/nitro_runtime_web.dart (or to the allowlist here with '
           'a reason): $missingOnWeb',
     );
@@ -58,7 +77,8 @@ void main() {
     expect(
       extraOnWeb,
       isEmpty,
-      reason: 'web NitroRuntime grew members the native runtime lacks — port '
+      reason:
+          'web NitroRuntime grew members the native runtime lacks — port '
           'them to native or add to the webOnly allowlist: $extraOnWeb',
     );
   });
@@ -69,6 +89,17 @@ void main() {
     final webSrc = File('lib/src/web/isolate_pool_web.dart').readAsStringSync();
     expect(webSrc, contains('Future<T> dispatch<T>'));
     expect(webSrc, contains('void dispose()'));
+  });
+
+  test('web async dispatch resolves on the microtask queue, not the event queue', () {
+    // `Future(...)` maps to setTimeout(0) in dart2js, which browsers clamp to
+    // ~4 ms once nested. Keep both web async paths on Future.sync/microtasks.
+    final webRuntime = File('lib/src/web/nitro_runtime_web.dart').readAsStringSync();
+    expect(webRuntime, contains('Future<T>.sync(() => Function.apply(fn, args) as T)'));
+    expect(webRuntime, isNot(contains('Future<T>(() => Function.apply(fn, args) as T)')));
+    final webPool = File('lib/src/web/isolate_pool_web.dart').readAsStringSync();
+    expect(webPool, contains('Future<T>.sync(() => Function.apply(fn, args) as T)'));
+    expect(webPool, isNot(contains('Future<T>(() => Function.apply(fn, args) as T)')));
   });
 
   test('web NitroCoalescer keeps the native member surface', () {

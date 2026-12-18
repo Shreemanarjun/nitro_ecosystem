@@ -168,6 +168,21 @@ void main() {
 
       expect(command.exitCode, 1);
     });
+
+    test('--targets=web resolves from the web bundle metadata and checks only web output', () async {
+      final specFile = _writePluginFixture(tempDir);
+      final webOutput =
+          File(p.join(tempDir.path, 'lib', 'src', 'generated', 'web', 'camera.web.bridge.g.dart'))
+            ..parent.createSync(recursive: true)
+            ..writeAsStringSync(_generatedHeader(specFile));
+      expect(webOutput.existsSync(), isTrue);
+
+      final command = _TestGenerateCommand();
+      final runner = CommandRunner<void>('nitrogen', 'test')..addCommand(command);
+      await runner.run(['generate', '--check', '--targets=web', '--no-ui', '--directory=${tempDir.path}']);
+
+      expect(command.exitCode, 0, reason: 'web alias should gate only the web bridge output');
+    });
   });
 
   group('IncrementalGenerationCache', () {
@@ -421,15 +436,21 @@ List<File> _expectedGeneratedOutputs(Directory root) {
     File(p.join(base, 'generated', 'cpp', 'camera.bridge.g.cpp')),
     File(p.join(base, 'generated', 'cmake', 'camera.CMakeLists.g.txt')),
     File(p.join(base, 'generated', 'cpp', 'camera.native.g.h')),
+    File(p.join(base, 'generated', 'cpp', 'camera.impl.g.cpp')),
     File(p.join(base, 'generated', 'cpp', 'test', 'camera.mock.g.h')),
     File(p.join(base, 'generated', 'cpp', 'test', 'camera.test.g.cpp')),
+    File(p.join(base, 'generated', 'web', 'camera.web.bridge.g.dart')),
+    File(p.join(base, 'generated', 'native', 'camera.ffi.g.dart')),
+    File(p.join(base, 'camera.platform.g.dart')),
   ];
 }
 
-/// The always-regenerated, stamp-bearing outputs --check gates on (the 9
-/// expected outputs minus the three write-once/conditional C++ starters).
+/// The always-regenerated, stamp-bearing outputs --check gates on (all
+/// expected outputs minus the write-once/conditional C++ starters).
 List<File> _coreGeneratedOutputs(Directory root) =>
-    _expectedGeneratedOutputs(root).where((f) => !f.path.endsWith('.native.g.h') && !f.path.endsWith('.mock.g.h') && !f.path.endsWith('.test.g.cpp')).toList();
+    _expectedGeneratedOutputs(
+      root,
+    ).where((f) => !f.path.endsWith('.native.g.h') && !f.path.endsWith('.impl.g.cpp') && !f.path.endsWith('.mock.g.h') && !f.path.endsWith('.test.g.cpp')).toList();
 
 /// The header nitro_generator 0.7.4+ writes: --check reads the spec hash from it.
 String _generatedHeader(File spec) {

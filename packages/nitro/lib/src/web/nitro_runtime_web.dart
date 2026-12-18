@@ -100,34 +100,36 @@ class NitroRuntime {
         return m;
       });
     }
-    return _loading.putIfAbsent(libName, () async {
-      final url = jsUrl ?? (assetPackage != null ? 'assets/packages/$assetPackage/assets/web/$libName.js' : 'assets/web/$libName.js');
-      _log(NitroLogLevel.verbose, 'loadWebModule', 'Loading WASM module: $libName from $url');
-      final sw = Stopwatch()..start();
+    return _loading
+        .putIfAbsent(libName, () async {
+          final url = jsUrl ?? (assetPackage != null ? 'assets/packages/$assetPackage/assets/web/$libName.js' : 'assets/web/$libName.js');
+          _log(NitroLogLevel.verbose, 'loadWebModule', 'Loading WASM module: $libName from $url');
+          final sw = Stopwatch()..start();
 
-      await _injectScript(url, libName);
+          await _injectScript(url, libName);
 
-      final factoryName = nitroWebExportName(libName);
-      final factory = globalContext.getProperty(factoryName.toJS);
-      if (factory == null || !factory.typeofEquals('function')) {
-        throw StateError(
-          '$libName: $url loaded but did not define $factoryName(). Build the '
-          'module with -sMODULARIZE=1 -sEXPORT_NAME=$factoryName '
-          '(web/build_web.sh does this).',
-        );
-      }
-      final promise = (factory as JSFunction).callAsFunction(null, JSObject())! as JSPromise;
-      final raw = await promise.toDart;
-      final module = NitroWasmModule(libName, EmscriptenModule(raw! as JSObject));
+          final factoryName = nitroWebExportName(libName);
+          final factory = globalContext.getProperty(factoryName.toJS);
+          if (factory == null || !factory.typeofEquals('function')) {
+            throw StateError(
+              '$libName: $url loaded but did not define $factoryName(). Build the '
+              'module with -sMODULARIZE=1 -sEXPORT_NAME=$factoryName '
+              '(web/build_web.sh does this).',
+            );
+          }
+          final promise = (factory as JSFunction).callAsFunction(null, JSObject())! as JSPromise;
+          final raw = await promise.toDart;
+          final module = NitroWasmModule(libName, EmscriptenModule(raw! as JSObject));
 
-      _registerPostFn(module);
+          _registerPostFn(module);
 
-      sw.stop();
-      _log(NitroLogLevel.verbose, 'loadWebModule', 'Loaded: $libName in ${sw.elapsedMicroseconds} µs');
-      _moduleCache[libName] = module;
-      _libRefCount[libName] = (_libRefCount[libName] ?? 0) + 1;
-      return module;
-    }).whenComplete(() => _loading.remove(libName));
+          sw.stop();
+          _log(NitroLogLevel.verbose, 'loadWebModule', 'Loaded: $libName in ${sw.elapsedMicroseconds} µs');
+          _moduleCache[libName] = module;
+          _libRefCount[libName] = (_libRefCount[libName] ?? 0) + 1;
+          return module;
+        })
+        .whenComplete(() => _loading.remove(libName));
   }
 
   /// Returns the loaded module for [libName], or throws with the fix.
@@ -298,7 +300,8 @@ class NitroRuntime {
       'error'.toJS,
       ((JSAny? _) => completer.completeError(
             StateError('$libName: failed to load $url — is the .js/.wasm asset bundled? (flutter: assets: [assets/web/])'),
-          )).toJS,
+          ))
+          .toJS,
     );
     final head = doc.getProperty('head'.toJS)! as JSObject;
     head.callMethod('appendChild'.toJS, script);
@@ -423,12 +426,37 @@ class NitroRuntime {
 
   // ── Synchronous call ───────────────────────────────────────────────────────
 
-  /// Calls a bridge function synchronously, with the same logging and
-  /// slow-call detection as the native runtime.
-  /// Generated native code brackets sync calls with these; the web bridge
-  /// still uses [callSync], so they are parity stubs.
-  static int syncStart(String methodName) => -1;
-  static void syncEnd(int start, String methodName) {}
+  static final Stopwatch _clock = Stopwatch()..start();
+
+  /// Generated sync calls run inline between [syncStart] and [syncEnd], with
+  /// the same verbose logging, timeline and slow-call semantics as the native
+  /// runtime — and no per-call closure allocation.
+  static int syncStart(String methodName) {
+    final cfg = NitroConfig.instance;
+    final level = cfg.effectiveLogLevel;
+    final trace = cfg.timelineTracingEnabled;
+    if (level != NitroLogLevel.verbose && !trace && cfg.slowCallThresholdUs == 0) return -1;
+    if (level == NitroLogLevel.verbose) _log(NitroLogLevel.verbose, 'callSync($methodName)', 'calling');
+    if (trace) developer.Timeline.startSync(_timelineLabel('callSync($methodName)'));
+    return _clock.elapsedMicroseconds;
+  }
+
+  /// Pairs with [syncStart]; runs from the generated `finally`.
+  static void syncEnd(int start, String methodName) {
+    if (start < 0) return;
+    final cfg = NitroConfig.instance;
+    final us = _clock.elapsedMicroseconds - start;
+    if (cfg.effectiveLogLevel == NitroLogLevel.verbose || cfg.slowCallThresholdUs > 0) _logElapsed(us, 'callSync($methodName)');
+    if (cfg.timelineTracingEnabled) developer.Timeline.finishSync();
+  }
+
+  static void _logElapsed(int us, String tag) {
+    if (_verboseOn) _log(NitroLogLevel.verbose, tag, 'completed in $us µs');
+    final threshold = NitroConfig.instance.slowCallThresholdUs;
+    if (threshold > 0 && us > threshold) {
+      _log(NitroLogLevel.warning, tag, 'slow call: $us µs exceeded threshold of $threshold µs');
+    }
+  }
 
   static T callSync<T>(T Function() call, {String methodName = ''}) {
     final cfg = NitroConfig.instance;
@@ -499,7 +527,11 @@ class NitroRuntime {
     final effective = cfg.effectiveLogLevel;
     final traceTimeline = cfg.timelineTracingEnabled;
 
-    Future<T> dispatch() => Future<T>(() => Function.apply(fn, args) as T);
+    // Future.sync runs inline and resolves on the microtask queue. `Future(...)`
+    // goes through the event queue (setTimeout(0) in dart2js), which browsers
+    // clamp to ~4 ms once nested — a ~4,700 µs async overhead unrelated to any
+    // native work.
+    Future<T> dispatch() => Future<T>.sync(() => Function.apply(fn, args) as T);
 
     if (effective != NitroLogLevel.verbose && !traceTimeline && cfg.slowCallThresholdUs == 0) {
       if (effective == NitroLogLevel.none) return await dispatch();
@@ -527,11 +559,14 @@ class NitroRuntime {
 
   // ── Native-async (zero-hop) ────────────────────────────────────────────────
 
-  /// Opens a single-use [WebReceivePort], hands its port id to [call] so the
-  /// WASM implementation can post the result through the module post
-  /// callback, then waits for exactly one message and converts it with
-  /// [unpack]. Mirrors the native contract, including
-  /// [NitroConfig.nativeAsyncTimeoutMs].
+  /// Reserves a single-use port id directly in [NitroWebPorts], hands it to
+  /// [call] so the WASM implementation can post the result through the module
+  /// post callback, then converts it with [unpack]. Mirrors the native
+  /// contract, including [NitroConfig.nativeAsyncTimeoutMs].
+  ///
+  /// No [WebReceivePort]/[StreamController] is allocated per call: the port
+  /// registry invokes the completion callback directly, and the port is
+  /// removed on every terminal path.
   static Future<T> openNativeAsync<T>({
     required void Function(int dartPort) call,
     required T Function(dynamic raw) unpack,
@@ -551,17 +586,35 @@ class NitroRuntime {
 
     if (effective == NitroLogLevel.verbose) _log(NitroLogLevel.verbose, tag(), 'calling');
 
-    final port = WebReceivePort();
     if (traceTimeline) developer.Timeline.startSync(_timelineLabel(tag()));
 
+    final completer = Completer<T>();
+    late final int portId;
+    var terminated = false;
     void terminate() {
-      port.close();
+      if (terminated) return;
+      terminated = true;
+      NitroWebPorts.close(portId);
       cleanup?.call();
       if (traceTimeline) developer.Timeline.finishSync();
     }
 
+    portId = NitroWebPorts.allocate((dynamic raw) {
+      if (completer.isCompleted) return;
+      if (sw != null) _logCallTiming(sw, tag());
+      try {
+        completer.complete(unpack(raw));
+      } catch (e, st) {
+        if (effective != NitroLogLevel.none) {
+          _log(NitroLogLevel.error, tag(), 'threw during unpack: $e', e, st);
+        }
+        completer.completeError(e, st);
+      }
+      terminate();
+    });
+
     try {
-      call(port.sendPort.nativePort);
+      call(portId);
     } catch (e, st) {
       terminate();
       if (effective != NitroLogLevel.none) {
@@ -570,38 +623,16 @@ class NitroRuntime {
       rethrow;
     }
 
-    T handle(dynamic raw) {
-      if (sw != null) _logCallTiming(sw, tag());
-      try {
-        return unpack(raw);
-      } catch (e, st) {
-        if (effective != NitroLogLevel.none) {
-          _log(NitroLogLevel.error, tag(), 'threw during unpack: $e', e, st);
-        }
-        rethrow;
-      }
-    }
+    if (timeoutMs <= 0) return completer.future;
 
-    if (timeoutMs <= 0) {
-      return port.first.then(handle).whenComplete(terminate);
-    }
-
-    final completer = Completer<dynamic>();
     final timer = Timer(Duration(milliseconds: timeoutMs), () {
-      if (!completer.isCompleted) {
-        completer.completeError(
-          TimeoutException('${tag()} did not post a result within ${timeoutMs}ms', Duration(milliseconds: timeoutMs)),
-        );
-      }
-    });
-    final sub = port.listen((msg) {
-      if (!completer.isCompleted) completer.complete(msg);
-    });
-    return completer.future.then(handle).whenComplete(() {
-      timer.cancel();
-      sub.cancel();
+      if (completer.isCompleted) return;
+      completer.completeError(
+        TimeoutException('${tag()} did not post a result within ${timeoutMs}ms', Duration(milliseconds: timeoutMs)),
+      );
       terminate();
     });
+    return completer.future.whenComplete(timer.cancel);
   }
 
   // ── Stream ─────────────────────────────────────────────────────────────────
@@ -708,8 +739,7 @@ class NitroRuntime {
   /// Initialises the runtime. On web there is no isolate pool to warm — this
   /// exists for API parity so `main()` code runs unchanged.
   static Future<void> init({
-    @Deprecated('The isolate pool is automatic and adaptive now; this argument is ignored (and web has no isolates anyway).')
-    int? isolatePoolSize,
+    @Deprecated('The isolate pool is automatic and adaptive now; this argument is ignored (and web has no isolates anyway).') int? isolatePoolSize,
   }) async {
     _log(NitroLogLevel.verbose, 'init', 'web runtime ready (no isolate pool on web)');
   }
@@ -721,5 +751,4 @@ class NitroRuntime {
     _libRefCount.clear();
     _log(NitroLogLevel.verbose, 'dispose', 'done');
   }
-
 }

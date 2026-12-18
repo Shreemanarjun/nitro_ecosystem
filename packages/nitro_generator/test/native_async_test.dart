@@ -945,6 +945,12 @@ void main() {
       expect(out, contains('_asyncExecutor.execute'));
     });
 
+    test('_asyncExecutor threads are named daemons so idle bridges never block JVM exit', () {
+      final out = KotlinGenerator.generate(_nativeAsyncIntSpec());
+      expect(out, contains('Thread(runnable, "nitro-async").apply { isDaemon = true }'));
+      expect(out, contains('java.util.concurrent.ThreadFactory'));
+    });
+
     test('posts result via postInt64ToPort for int return', () {
       final out = KotlinGenerator.generate(_nativeAsyncIntSpec());
       expect(out, contains('postInt64ToPort(dartPort,'));

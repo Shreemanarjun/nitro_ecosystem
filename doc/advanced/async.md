@@ -47,9 +47,14 @@ abstract class FileProcessor extends HybridObject {
 
 ```
 UI isolate → bridge worker pool → native call → shared completion port → UI isolate
-Measured total round-trip: ~24 µs on macOS (~28 µs for the isolate-pool shapes; near-zero
-native work — see the README "Async overhead" table), roughly at parity with a method channel.
 ```
+
+Measured total round-trip on macOS after the worker-pool spin optimization:
+**~2.5–6.6 µs** for `@nitroAsync` bridge dispatch (was ~24 µs: the worker now
+spins briefly between jobs before parking, avoiding a condvar wake on
+back-to-back calls), and ~28–36 µs for the isolate-pool shapes. See
+[../platform_perf_breakdown.md](../platform_perf_breakdown.md) for the
+per-platform breakdown.
 
 Isolate-pool dispatch (the shapes listed above) uses the adaptive pool described below: one persistent worker that grows toward the CPU count under load and retires the extra workers when idle.
 
@@ -300,3 +305,12 @@ Notes:
   not your caller) or `@nitroNativeAsync` (blocks nothing).
 - Swift impls of `@mainThread` async methods are `@MainActor`-isolated —
   UIKit calls inside them need no extra dispatch.
+
+## Platform cost breakdown
+
+Measured C-vs-Dart compute, sync bridge, and async dispatch costs per platform
+are tracked in [../platform_perf_breakdown.md](../platform_perf_breakdown.md).
+Notable optimizations there: web `@nitroAsync` runs on a microtask
+(`Future.sync`) rather than the browser's ~4 ms nested-timer event queue, and
+Kotlin `@nitroAsync` runs `runBlocking` directly on the dedicated bridge worker
+thread instead of a second executor hop.

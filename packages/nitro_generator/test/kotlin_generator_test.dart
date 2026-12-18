@@ -139,7 +139,7 @@ void main() {
     test('async bridge imports runBlocking but not stream-only coroutine APIs', () {
       final out = KotlinGenerator.generate(simpleSpec());
       expect(out, contains('import kotlinx.coroutines.runBlocking'));
-      expect(out, contains('_asyncExecutor'));
+      expect(out, isNot(contains('_asyncExecutor')));
       expect(out, isNot(contains('import kotlinx.coroutines.flow.Flow')));
       expect(out, isNot(contains('import kotlinx.coroutines.launch')));
       expect(out, isNot(contains('import kotlinx.coroutines.CoroutineScope')));

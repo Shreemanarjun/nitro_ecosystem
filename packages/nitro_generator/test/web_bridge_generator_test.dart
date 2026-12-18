@@ -151,8 +151,11 @@ void main() {
       expect(out, contains("_m.call('math_greet'"));
       expect(out, contains("_m.call('math_reset'"));
       // instanceId leads every call; the sync error slot follows the params.
-      expect(out, contains('jsI64(_instanceId)'));
-      expect(out, contains('_err.ptr.toJS'));
+      // Both JS-side tokens are cached once per instance (not rebuilt per call).
+      expect(out, contains('late final JSAny _instanceIdJs = jsI64(_instanceId);'));
+      expect(out, contains('late final JSAny _errPtrJs = _err.ptr.toJS;'));
+      expect(out, isNot(contains('[jsI64(_instanceId)')));
+      expect(out, isNot(contains('jsI64(_instanceId),')));
     });
 
     test('@nitroAsync runs inline with the legacy error check', () {
@@ -164,7 +167,7 @@ void main() {
 
     test('properties call the get/set symbols with the error slot', () {
       final out = WebBridgeGenerator.generate(_webSpec());
-      expect(out, contains("_m.call('math_get_precision', [jsI64(_instanceId), _err.ptr.toJS])"));
+      expect(out, contains("_m.call('math_get_precision', [_instanceIdJs, _errPtrJs])"));
       expect(out, contains("_m.call('math_set_precision'"));
       expect(out, contains('NitroRuntime.throwIfOutParamError(_err);'));
     });
@@ -178,7 +181,10 @@ void main() {
       final out = WebBridgeGenerator.generate(_webSpec());
       expect(out, contains('double add(double a, double b)'));
       expect(out, contains('.toDartDouble'));
-      expect(out, contains('NitroRuntime.callSync'));
+      // Body runs inline between syncStart/syncEnd (no per-call closure).
+      expect(out, contains("final t0 = NitroRuntime.syncStart('add');"));
+      expect(out, contains("NitroRuntime.syncEnd(t0, 'add');"));
+      expect(out, isNot(contains('NitroRuntime.callSync(() {')));
     });
 
     test('web impl overrides void method', () {

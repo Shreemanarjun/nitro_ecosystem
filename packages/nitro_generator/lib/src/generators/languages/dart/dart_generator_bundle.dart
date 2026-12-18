@@ -6,9 +6,27 @@ NativeGeneratorBundle dartGeneratorBundle() {
     language: NativeGeneratorLanguage.dart,
     directory: 'dart',
     generators: [
-      FunctionNativeCodeGenerator(NativeGeneratorTarget.dartFfi, '.g.dart', DartFfiGenerator.generate),
-      FunctionNativeCodeGenerator(NativeGeneratorTarget.dartFfiLibrary, '.ffi.g.dart', DartFfiGenerator.generateFfiLibrary),
-      FunctionNativeCodeGenerator(NativeGeneratorTarget.dartPlatformShim, '.platform.g.dart', DartFfiGenerator.generatePlatformShim),
+      FunctionNativeCodeGenerator(
+        NativeGeneratorTarget.dartFfi,
+        '.g.dart',
+        DartFfiGenerator.generate,
+        outputTemplate: 'lib/{{dir}}/{{file}}.g.dart',
+        formatOutput: true,
+      ),
+      FunctionNativeCodeGenerator(
+        NativeGeneratorTarget.dartFfiLibrary,
+        '.ffi.g.dart',
+        DartFfiGenerator.generateFfiLibrary,
+        outputTemplate: 'lib/{{dir}}/generated/native/{{file}}.ffi.g.dart',
+        formatOutput: true,
+      ),
+      FunctionNativeCodeGenerator(
+        NativeGeneratorTarget.dartPlatformShim,
+        '.platform.g.dart',
+        DartFfiGenerator.generatePlatformShim,
+        outputTemplate: 'lib/{{dir}}/{{file}}.platform.g.dart',
+        formatOutput: true,
+      ),
     ],
     commands: const [
       NativeGeneratorCommand(
@@ -17,5 +35,16 @@ NativeGeneratorBundle dartGeneratorBundle() {
         defaultArgs: ['dart', 'format'],
       ),
     ],
+    aliases: const {
+      'dart': [NativeGeneratorTarget.dartFfi],
+      'ffi': [NativeGeneratorTarget.dartFfi],
+      'android': [NativeGeneratorTarget.dartFfi],
+      'ios': [NativeGeneratorTarget.dartFfi],
+      'macos': [NativeGeneratorTarget.dartFfi],
+      'apple': [NativeGeneratorTarget.dartFfi],
+      'windows': [NativeGeneratorTarget.dartFfi],
+      'linux': [NativeGeneratorTarget.dartFfi],
+      'desktop': [NativeGeneratorTarget.dartFfi],
+    },
   );
 }
