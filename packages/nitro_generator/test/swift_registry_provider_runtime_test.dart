@@ -26,6 +26,49 @@ void main() {
     setUpAll(() {
       tmp = Directory.systemTemp.createTempSync('nitro_swift_registry_');
       File('${tmp.path}/bridge.swift').writeAsStringSync(SwiftGenerator.generate(simpleSpec()));
+      // The real `Nitro<Module>Cpp` SwiftPM target supplies these C types; the
+      // bridge-dispatched `@nitroAsync` stub calls the posted-object API.
+      final include = Directory('${tmp.path}/include')..createSync();
+      File('${include.path}/shim.h').writeAsStringSync('''
+#include <stdint.h>
+#include <stdbool.h>
+typedef struct {
+  int8_t hasError;
+  const char* name;
+  const char* message;
+  const char* code;
+  const char* stackTrace;
+} NitroError;
+typedef enum {
+  Dart_CObject_kNull = 0,
+  Dart_CObject_kBool,
+  Dart_CObject_kInt32,
+  Dart_CObject_kInt64,
+  Dart_CObject_kDouble,
+  Dart_CObject_kString
+} Dart_CObject_Type;
+typedef struct _Dart_CObject {
+  Dart_CObject_Type type;
+  union {
+    bool as_bool;
+    int32_t as_int32;
+    int64_t as_int64;
+    double as_double;
+    const char* as_string;
+  } value;
+} Dart_CObject;
+bool my_camera_nitro_post(int64_t port, Dart_CObject* obj);
+''');
+      File('${include.path}/module.modulemap').writeAsStringSync('''
+module MyCameraCpp {
+    header "shim.h"
+    export *
+}
+''');
+      File('${tmp.path}/poststub.swift').writeAsStringSync(r'''
+@_cdecl("my_camera_nitro_post")
+public func myCameraNitroPost(_ port: Int64, _ obj: UnsafeMutableRawPointer?) -> Bool { true }
+''');
     });
     tearDownAll(() => tmp.deleteSync(recursive: true));
 
@@ -33,7 +76,15 @@ void main() {
     ProcessResult run(String name, String mainSwift) {
       final dir = Directory('${tmp.path}/$name')..createSync();
       File('${dir.path}/main.swift').writeAsStringSync(mainSwift);
-      final build = Process.runSync('swiftc', ['${tmp.path}/bridge.swift', '${dir.path}/main.swift', '-o', '${dir.path}/probe']);
+      final build = Process.runSync('swiftc', [
+        '${tmp.path}/bridge.swift',
+        '${tmp.path}/poststub.swift',
+        '${dir.path}/main.swift',
+        '-I',
+        '${tmp.path}/include',
+        '-o',
+        '${dir.path}/probe',
+      ]);
       expect(build.exitCode, 0, reason: '${build.stderr}');
       return Process.runSync('${dir.path}/probe', const []);
     }

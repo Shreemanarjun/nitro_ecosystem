@@ -4,6 +4,9 @@
 // spec-sha256: c91562ed0f1cd1348245b76494c6d26d3cea0e3ed70d06d13a9a92896144f1e9
 import Foundation
 import Combine
+#if canImport(NitroArCpp)
+import NitroArCpp
+#endif
 
 @inline(__always)
 private func _nitroStringFromCString(_ ptr: UnsafePointer<CChar>?) -> String {
@@ -926,25 +929,42 @@ public func _nitro_ar_call_add(_ a: Double, _ b: Double) -> Double {
 }
 
 // source: nitro_ar.native.dart:108
-@_cdecl("_nitro_ar_call_getGreeting")
-public func _nitro_ar_call_getGreeting(_ name: UnsafePointer<CChar>?) -> UnsafeMutablePointer<CChar>? {
+@_cdecl("_nitro_ar_call_getGreeting_async")
+public func _nitro_ar_call_getGreeting_async(_ name: UnsafePointer<CChar>?, _ errPtr: Int64, _ dartPort: Int64) {
+    let _errPtr = UnsafeMutablePointer<NitroError>(bitPattern: UInt(bitPattern: Int(errPtr)))
     let nameStr = _nitroStringFromCString(name)
-    guard let impl = NitroArRegistry.impl else { NitroArRegistry.raiseNotRegistered(); return _nitroStringToCString("") }
-    let sema = DispatchSemaphore(value: 0)
-    var result: String? = nil
-    var _thrownError: Error? = nil
+    guard let impl = NitroArRegistry.impl else {
+        if let _errPtr = _errPtr {
+            _errPtr.pointee.hasError = 1
+            _errPtr.pointee.name = UnsafePointer(strdup("NotRegistered"))
+            _errPtr.pointee.message = UnsafePointer(strdup(NitroArRegistry.notRegisteredReason))
+        }
+        var _null = Dart_CObject()
+        _null.type = Dart_CObject_kNull
+        _ = nitro_ar_nitro_post(dartPort, &_null)
+        return
+    }
     Task.detached {
-        do { result = try await impl.getGreeting(name: nameStr) }
-        catch { _thrownError = error }
-        sema.signal()
+        do {
+        let _result = try await impl.getGreeting(name: nameStr)
+        _result.withCString { cStr in
+            var _obj = Dart_CObject()
+            _obj.type = Dart_CObject_kString
+            _obj.value.as_string = cStr
+            _ = nitro_ar_nitro_post(dartPort, &_obj)
+        }
+        } catch {
+            if let _errPtr = _errPtr {
+                let _nsErr = error as NSError
+                _errPtr.pointee.hasError = 1
+                _errPtr.pointee.name = UnsafePointer(strdup(_nsErr.domain))
+                _errPtr.pointee.message = UnsafePointer(strdup(_nsErr.localizedDescription))
+            }
+            var _null = Dart_CObject()
+            _null.type = Dart_CObject_kNull
+            _ = nitro_ar_nitro_post(dartPort, &_null)
+        }
     }
-    sema.wait()
-    if let _e = _thrownError {
-        NSException(name: NSExceptionName((_e as NSError).domain),
-                    reason: (_e as NSError).localizedDescription,
-                    userInfo: nil).raise()
-    }
-    return _nitroStringToCString(result ?? "")
 }
 
 // source: nitro_ar.native.dart:110
@@ -983,120 +1003,214 @@ public func _nitro_ar_call_estimateVolume(_ anchor: UnsafePointer<CChar>?) -> Do
 }
 
 // source: nitro_ar.native.dart:118
-@_cdecl("_nitro_ar_call_checkCameraPermission")
-public func _nitro_ar_call_checkCameraPermission() -> Int8 {
-    guard let impl = NitroArRegistry.impl else { NitroArRegistry.raiseNotRegistered(); return 0 }
-    let sema = DispatchSemaphore(value: 0)
-    var result: Bool? = nil
-    var _thrownError: Error? = nil
+@_cdecl("_nitro_ar_call_checkCameraPermission_async")
+public func _nitro_ar_call_checkCameraPermission_async(_ errPtr: Int64, _ dartPort: Int64) {
+    let _errPtr = UnsafeMutablePointer<NitroError>(bitPattern: UInt(bitPattern: Int(errPtr)))
+    guard let impl = NitroArRegistry.impl else {
+        if let _errPtr = _errPtr {
+            _errPtr.pointee.hasError = 1
+            _errPtr.pointee.name = UnsafePointer(strdup("NotRegistered"))
+            _errPtr.pointee.message = UnsafePointer(strdup(NitroArRegistry.notRegisteredReason))
+        }
+        var _null = Dart_CObject()
+        _null.type = Dart_CObject_kNull
+        _ = nitro_ar_nitro_post(dartPort, &_null)
+        return
+    }
     Task.detached {
-        do { result = try await impl.checkCameraPermission() }
-        catch { _thrownError = error }
-        sema.signal()
+        do {
+        let _result = try await impl.checkCameraPermission()
+        var _obj = Dart_CObject()
+        _obj.type = Dart_CObject_kBool
+        _obj.value.as_bool = _result
+        _ = nitro_ar_nitro_post(dartPort, &_obj)
+        } catch {
+            if let _errPtr = _errPtr {
+                let _nsErr = error as NSError
+                _errPtr.pointee.hasError = 1
+                _errPtr.pointee.name = UnsafePointer(strdup(_nsErr.domain))
+                _errPtr.pointee.message = UnsafePointer(strdup(_nsErr.localizedDescription))
+            }
+            var _null = Dart_CObject()
+            _null.type = Dart_CObject_kNull
+            _ = nitro_ar_nitro_post(dartPort, &_null)
+        }
     }
-    sema.wait()
-    if let _e = _thrownError {
-        NSException(name: NSExceptionName((_e as NSError).domain),
-                    reason: (_e as NSError).localizedDescription,
-                    userInfo: nil).raise()
-    }
-    return Int8((result ?? false) ? 1 : 0)
 }
 
 // source: nitro_ar.native.dart:121
-@_cdecl("_nitro_ar_call_requestCameraPermission")
-public func _nitro_ar_call_requestCameraPermission() -> Int8 {
-    guard let impl = NitroArRegistry.impl else { NitroArRegistry.raiseNotRegistered(); return 0 }
-    let sema = DispatchSemaphore(value: 0)
-    var result: Bool? = nil
-    var _thrownError: Error? = nil
+@_cdecl("_nitro_ar_call_requestCameraPermission_async")
+public func _nitro_ar_call_requestCameraPermission_async(_ errPtr: Int64, _ dartPort: Int64) {
+    let _errPtr = UnsafeMutablePointer<NitroError>(bitPattern: UInt(bitPattern: Int(errPtr)))
+    guard let impl = NitroArRegistry.impl else {
+        if let _errPtr = _errPtr {
+            _errPtr.pointee.hasError = 1
+            _errPtr.pointee.name = UnsafePointer(strdup("NotRegistered"))
+            _errPtr.pointee.message = UnsafePointer(strdup(NitroArRegistry.notRegisteredReason))
+        }
+        var _null = Dart_CObject()
+        _null.type = Dart_CObject_kNull
+        _ = nitro_ar_nitro_post(dartPort, &_null)
+        return
+    }
     Task.detached {
-        do { result = try await impl.requestCameraPermission() }
-        catch { _thrownError = error }
-        sema.signal()
+        do {
+        let _result = try await impl.requestCameraPermission()
+        var _obj = Dart_CObject()
+        _obj.type = Dart_CObject_kBool
+        _obj.value.as_bool = _result
+        _ = nitro_ar_nitro_post(dartPort, &_obj)
+        } catch {
+            if let _errPtr = _errPtr {
+                let _nsErr = error as NSError
+                _errPtr.pointee.hasError = 1
+                _errPtr.pointee.name = UnsafePointer(strdup(_nsErr.domain))
+                _errPtr.pointee.message = UnsafePointer(strdup(_nsErr.localizedDescription))
+            }
+            var _null = Dart_CObject()
+            _null.type = Dart_CObject_kNull
+            _ = nitro_ar_nitro_post(dartPort, &_null)
+        }
     }
-    sema.wait()
-    if let _e = _thrownError {
-        NSException(name: NSExceptionName((_e as NSError).domain),
-                    reason: (_e as NSError).localizedDescription,
-                    userInfo: nil).raise()
-    }
-    return Int8((result ?? false) ? 1 : 0)
 }
 
 // source: nitro_ar.native.dart:125
-@_cdecl("_nitro_ar_call_startSession")
-public func _nitro_ar_call_startSession() -> Void {
-    guard let impl = NitroArRegistry.impl else { NitroArRegistry.raiseNotRegistered(); return }
-    let sema = DispatchSemaphore(value: 0)
-    var _thrownError: Error? = nil
-    Task.detached {
-        do { try await impl.startSession() }
-        catch { _thrownError = error }
-        sema.signal()
+@_cdecl("_nitro_ar_call_startSession_async")
+public func _nitro_ar_call_startSession_async(_ errPtr: Int64, _ dartPort: Int64) {
+    let _errPtr = UnsafeMutablePointer<NitroError>(bitPattern: UInt(bitPattern: Int(errPtr)))
+    guard let impl = NitroArRegistry.impl else {
+        if let _errPtr = _errPtr {
+            _errPtr.pointee.hasError = 1
+            _errPtr.pointee.name = UnsafePointer(strdup("NotRegistered"))
+            _errPtr.pointee.message = UnsafePointer(strdup(NitroArRegistry.notRegisteredReason))
+        }
+        var _null = Dart_CObject()
+        _null.type = Dart_CObject_kNull
+        _ = nitro_ar_nitro_post(dartPort, &_null)
+        return
     }
-    sema.wait()
-    if let _e = _thrownError {
-        NSException(name: NSExceptionName((_e as NSError).domain),
-                    reason: (_e as NSError).localizedDescription,
-                    userInfo: nil).raise()
+    Task.detached {
+        do {
+        try await impl.startSession()
+        var _null = Dart_CObject()
+        _null.type = Dart_CObject_kNull
+        _ = nitro_ar_nitro_post(dartPort, &_null)
+        } catch {
+            if let _errPtr = _errPtr {
+                let _nsErr = error as NSError
+                _errPtr.pointee.hasError = 1
+                _errPtr.pointee.name = UnsafePointer(strdup(_nsErr.domain))
+                _errPtr.pointee.message = UnsafePointer(strdup(_nsErr.localizedDescription))
+            }
+            var _null = Dart_CObject()
+            _null.type = Dart_CObject_kNull
+            _ = nitro_ar_nitro_post(dartPort, &_null)
+        }
     }
 }
 
 // source: nitro_ar.native.dart:128
-@_cdecl("_nitro_ar_call_stopSession")
-public func _nitro_ar_call_stopSession() -> Void {
-    guard let impl = NitroArRegistry.impl else { NitroArRegistry.raiseNotRegistered(); return }
-    let sema = DispatchSemaphore(value: 0)
-    var _thrownError: Error? = nil
-    Task.detached {
-        do { try await impl.stopSession() }
-        catch { _thrownError = error }
-        sema.signal()
+@_cdecl("_nitro_ar_call_stopSession_async")
+public func _nitro_ar_call_stopSession_async(_ errPtr: Int64, _ dartPort: Int64) {
+    let _errPtr = UnsafeMutablePointer<NitroError>(bitPattern: UInt(bitPattern: Int(errPtr)))
+    guard let impl = NitroArRegistry.impl else {
+        if let _errPtr = _errPtr {
+            _errPtr.pointee.hasError = 1
+            _errPtr.pointee.name = UnsafePointer(strdup("NotRegistered"))
+            _errPtr.pointee.message = UnsafePointer(strdup(NitroArRegistry.notRegisteredReason))
+        }
+        var _null = Dart_CObject()
+        _null.type = Dart_CObject_kNull
+        _ = nitro_ar_nitro_post(dartPort, &_null)
+        return
     }
-    sema.wait()
-    if let _e = _thrownError {
-        NSException(name: NSExceptionName((_e as NSError).domain),
-                    reason: (_e as NSError).localizedDescription,
-                    userInfo: nil).raise()
+    Task.detached {
+        do {
+        try await impl.stopSession()
+        var _null = Dart_CObject()
+        _null.type = Dart_CObject_kNull
+        _ = nitro_ar_nitro_post(dartPort, &_null)
+        } catch {
+            if let _errPtr = _errPtr {
+                let _nsErr = error as NSError
+                _errPtr.pointee.hasError = 1
+                _errPtr.pointee.name = UnsafePointer(strdup(_nsErr.domain))
+                _errPtr.pointee.message = UnsafePointer(strdup(_nsErr.localizedDescription))
+            }
+            var _null = Dart_CObject()
+            _null.type = Dart_CObject_kNull
+            _ = nitro_ar_nitro_post(dartPort, &_null)
+        }
     }
 }
 
 // source: nitro_ar.native.dart:131
-@_cdecl("_nitro_ar_call_pauseSession")
-public func _nitro_ar_call_pauseSession() -> Void {
-    guard let impl = NitroArRegistry.impl else { NitroArRegistry.raiseNotRegistered(); return }
-    let sema = DispatchSemaphore(value: 0)
-    var _thrownError: Error? = nil
-    Task.detached {
-        do { try await impl.pauseSession() }
-        catch { _thrownError = error }
-        sema.signal()
+@_cdecl("_nitro_ar_call_pauseSession_async")
+public func _nitro_ar_call_pauseSession_async(_ errPtr: Int64, _ dartPort: Int64) {
+    let _errPtr = UnsafeMutablePointer<NitroError>(bitPattern: UInt(bitPattern: Int(errPtr)))
+    guard let impl = NitroArRegistry.impl else {
+        if let _errPtr = _errPtr {
+            _errPtr.pointee.hasError = 1
+            _errPtr.pointee.name = UnsafePointer(strdup("NotRegistered"))
+            _errPtr.pointee.message = UnsafePointer(strdup(NitroArRegistry.notRegisteredReason))
+        }
+        var _null = Dart_CObject()
+        _null.type = Dart_CObject_kNull
+        _ = nitro_ar_nitro_post(dartPort, &_null)
+        return
     }
-    sema.wait()
-    if let _e = _thrownError {
-        NSException(name: NSExceptionName((_e as NSError).domain),
-                    reason: (_e as NSError).localizedDescription,
-                    userInfo: nil).raise()
+    Task.detached {
+        do {
+        try await impl.pauseSession()
+        var _null = Dart_CObject()
+        _null.type = Dart_CObject_kNull
+        _ = nitro_ar_nitro_post(dartPort, &_null)
+        } catch {
+            if let _errPtr = _errPtr {
+                let _nsErr = error as NSError
+                _errPtr.pointee.hasError = 1
+                _errPtr.pointee.name = UnsafePointer(strdup(_nsErr.domain))
+                _errPtr.pointee.message = UnsafePointer(strdup(_nsErr.localizedDescription))
+            }
+            var _null = Dart_CObject()
+            _null.type = Dart_CObject_kNull
+            _ = nitro_ar_nitro_post(dartPort, &_null)
+        }
     }
 }
 
 // source: nitro_ar.native.dart:134
-@_cdecl("_nitro_ar_call_resumeSession")
-public func _nitro_ar_call_resumeSession() -> Void {
-    guard let impl = NitroArRegistry.impl else { NitroArRegistry.raiseNotRegistered(); return }
-    let sema = DispatchSemaphore(value: 0)
-    var _thrownError: Error? = nil
-    Task.detached {
-        do { try await impl.resumeSession() }
-        catch { _thrownError = error }
-        sema.signal()
+@_cdecl("_nitro_ar_call_resumeSession_async")
+public func _nitro_ar_call_resumeSession_async(_ errPtr: Int64, _ dartPort: Int64) {
+    let _errPtr = UnsafeMutablePointer<NitroError>(bitPattern: UInt(bitPattern: Int(errPtr)))
+    guard let impl = NitroArRegistry.impl else {
+        if let _errPtr = _errPtr {
+            _errPtr.pointee.hasError = 1
+            _errPtr.pointee.name = UnsafePointer(strdup("NotRegistered"))
+            _errPtr.pointee.message = UnsafePointer(strdup(NitroArRegistry.notRegisteredReason))
+        }
+        var _null = Dart_CObject()
+        _null.type = Dart_CObject_kNull
+        _ = nitro_ar_nitro_post(dartPort, &_null)
+        return
     }
-    sema.wait()
-    if let _e = _thrownError {
-        NSException(name: NSExceptionName((_e as NSError).domain),
-                    reason: (_e as NSError).localizedDescription,
-                    userInfo: nil).raise()
+    Task.detached {
+        do {
+        try await impl.resumeSession()
+        var _null = Dart_CObject()
+        _null.type = Dart_CObject_kNull
+        _ = nitro_ar_nitro_post(dartPort, &_null)
+        } catch {
+            if let _errPtr = _errPtr {
+                let _nsErr = error as NSError
+                _errPtr.pointee.hasError = 1
+                _errPtr.pointee.name = UnsafePointer(strdup(_nsErr.domain))
+                _errPtr.pointee.message = UnsafePointer(strdup(_nsErr.localizedDescription))
+            }
+            var _null = Dart_CObject()
+            _null.type = Dart_CObject_kNull
+            _ = nitro_ar_nitro_post(dartPort, &_null)
+        }
     }
 }
 

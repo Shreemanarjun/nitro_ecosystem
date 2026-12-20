@@ -124,17 +124,28 @@ class BridgeSpec {
   /// Dart isolate pool (28 µs → the native-async floor), on every platform:
   /// the `<sym>_dispatch` twin runs the same sync export (JNI, Swift shim or
   /// C++ virtual dispatch) on the bridge worker pool. Plain argument and
-  /// return kinds only; no per-method timeout (its semantics stay Dart-side
-  /// on the pool). Struct and nullable-primitive returns qualify too: an
-  /// `@nitroAsync` export `malloc`s them on every backend (sync calls borrow
-  /// a per-thread slot; async ones do not), and the native-async unpack frees
-  /// them exactly as the pool path does.
+  /// return kinds, `@NitroResult` blobs and typed-data returns (copied or
+  /// `@zeroCopy`) qualify; no per-method timeout (its semantics stay
+  /// Dart-side on the pool). Struct and nullable-primitive returns qualify
+  /// too: an `@nitroAsync` export `malloc`s them on every backend (sync calls
+  /// borrow a per-thread slot; async ones do not), and the native-async
+  /// unpack frees them exactly as the pool path does.
   bool dispatchesAsync(BridgeFunction f) {
-    if (!f.isAsync || f.isNativeAsync || f.isResult || f.zeroCopyReturn || f.asyncTimeout != null || f.mainThread) return false;
+    if (!f.isAsync || f.isNativeAsync || f.asyncTimeout != null || f.mainThread) return false;
+    if (f.zeroCopyReturn && !f.returnType.isTypedData) return false;
+    if (f.isResult && (f.returnType.name == 'void' || resultCarrier(f) is NoCarrier)) return false;
     final rt = f.returnType;
     final base = rt.baseName;
     final retOk =
-        rt.name == 'void' || const {'int', 'double', 'bool', 'String', 'DateTime', 'uint64'}.contains(base) || isEnumName(base) || isStructName(base) || isVariantName(base) || rt.isAnyMap || (rt.isRecord && !rt.isMap);
+        f.isResult ||
+        rt.name == 'void' ||
+        const {'int', 'double', 'bool', 'String', 'DateTime', 'uint64'}.contains(base) ||
+        isEnumName(base) ||
+        isStructName(base) ||
+        isVariantName(base) ||
+        rt.isAnyMap ||
+        rt.isTypedData ||
+        (rt.isRecord && !rt.isMap);
     if (!retOk) return false;
     return f.params.every((p) {
       final t = p.type;

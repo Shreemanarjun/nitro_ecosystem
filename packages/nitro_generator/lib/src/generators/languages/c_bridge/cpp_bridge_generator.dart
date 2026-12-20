@@ -135,8 +135,8 @@ class CppBridgeGenerator {
   /// the unchanged sync export on the worker pool and posts the result (the
   /// thread-local error becomes the per-call slot; a kNull post tells Dart to
   /// read it). Emitted by both C++ dispatch paths after the sync functions.
-  static void emitCppWorkerDispatch(CodeWriter w, BridgeSpec spec, String libStem) {
-    final funcs = spec.functions.where(spec.dispatchesAsync).toList();
+  static void emitCppWorkerDispatch(CodeWriter w, BridgeSpec spec, String libStem, {bool swiftAsyncDirect = false}) {
+    final funcs = spec.functions.where(spec.dispatchesAsync).where((f) => !swiftAsyncDirect).toList();
     final fnf = spec.functions.where(spec.fireAndForget).toList();
     if (funcs.isEmpty && fnf.isEmpty) return;
     if (spec.targetsWeb) w.line('#ifndef __EMSCRIPTEN__');
@@ -408,7 +408,7 @@ class CppBridgeGenerator {
         if (includeIos) {
           writer.line('#else  // iOS: NativeImpl.swift — call through Swift bridge');
           _emitSwiftBridgeSection(writer, spec, libStem, enumNames, structNames);
-          emitCppWorkerDispatch(writer, spec, libStem);
+          emitCppWorkerDispatch(writer, spec, libStem, swiftAsyncDirect: true);
         }
         writer.line('#endif  // TARGET_OS_OSX');
       } else if (appleMixedIosCpp) {
@@ -419,13 +419,13 @@ class CppBridgeGenerator {
         if (spec.targetsMacos) {
           writer.line('#else  // macOS: NativeImpl.swift — call through Swift bridge');
           _emitSwiftBridgeSection(writer, spec, libStem, enumNames, structNames);
-          emitCppWorkerDispatch(writer, spec, libStem);
+          emitCppWorkerDispatch(writer, spec, libStem, swiftAsyncDirect: true);
         }
         writer.line('#endif  // TARGET_OS_IOS');
       } else if (includeIos) {
         // Pure Swift on all Apple platforms (legacy / default path).
         _emitSwiftBridgeSection(writer, spec, libStem, enumNames, structNames);
-        emitCppWorkerDispatch(writer, spec, libStem);
+        emitCppWorkerDispatch(writer, spec, libStem, swiftAsyncDirect: true);
       }
     }
     // ── Desktop C++ section: Windows / Linux ────────────────────────────────

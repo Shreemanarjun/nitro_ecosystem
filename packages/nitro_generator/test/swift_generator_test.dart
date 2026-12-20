@@ -146,13 +146,16 @@ void main() {
       expect(out, contains('? 1 : 0'));
     });
 
-    test('async struct return uses DispatchSemaphore + Task.detached', () {
+    test('async struct return posts the C shadow pointer from Task.detached', () {
       final out = SwiftGenerator.generate(richSpec());
-      expect(out, contains('DispatchSemaphore(value: 0)'));
       expect(out, contains('Task.detached'));
+      expect(out, contains('let _result: Reading? = try await impl.fetchReading()'));
+      expect(out, contains('UnsafeMutablePointer<_ReadingC>.allocate'));
+      expect(out, contains('_obj.type = Dart_CObject_kInt64'));
+      expect(out, isNot(contains('DispatchSemaphore')));
     });
 
-    test('async void return uses DispatchSemaphore pattern', () {
+    test('async void return posts kNull from Task.detached', () {
       final spec = BridgeSpec(
         dartClassName: 'Foo',
         lib: 'foo',
@@ -171,8 +174,10 @@ void main() {
         ],
       );
       final out = SwiftGenerator.generate(spec);
-      expect(out, contains('DispatchSemaphore'));
       expect(out, contains('Task.detached'));
+      expect(out, contains('_null.type = Dart_CObject_kNull'));
+      expect(out, contains('_ = foo_nitro_post(dartPort, &_null)'));
+      expect(out, isNot(contains('DispatchSemaphore')));
     });
 
     test('bool property getter returns Int8 with ternary', () {
@@ -560,7 +565,7 @@ void main() {
 
     // ── Async nullable return sentinels ───────────────────────────────────────
 
-    group('async nullable return sentinels', () {
+    group('async nullable return encoding', () {
       BridgeSpec asyncNullableSpec(String returnType) => BridgeSpec(
         dartClassName: 'Mod',
         lib: 'mod',
@@ -579,24 +584,31 @@ void main() {
         ],
       );
 
-      test('async nullable int? returns -1 for nil (Dart sentinel)', () {
+      test('async nullable int? posts a NitroOptInt64 pointer', () {
         final out = SwiftGenerator.generate(asyncNullableSpec('int'));
-        expect(out, contains('return result ?? Int64.min'));
-        expect(out, isNot(contains('return result ?? 0\n')));
+        expect(out, contains('let _result = try await impl.getValue()'));
+        expect(out, contains('let _out_ni = UnsafeMutablePointer<UInt8>.allocate(capacity: 9)'));
+        expect(out, contains('_out_ni[0] = _result != nil ? 1 : 0'));
+        expect(out, contains('_obj.type = Dart_CObject_kInt64'));
+        expect(out, isNot(contains('return result ?? 0')));
       });
 
-      test('async nullable double? returns Double.nan for nil (Dart sentinel)', () {
+      test('async nullable double? posts a NitroOptFloat64 pointer', () {
         final out = SwiftGenerator.generate(asyncNullableSpec('double'));
-        expect(out, contains('return result ?? Double.nan'));
+        expect(out, contains('let _out_nf = UnsafeMutablePointer<UInt8>.allocate(capacity: 9)'));
+        expect(out, contains('_out_nf[0] = _result != nil ? 1 : 0'));
+        expect(out, contains('_obj.type = Dart_CObject_kInt64'));
         expect(out, isNot(contains('return result ?? 0.0')));
       });
 
-      test('async nullable bool? returns -1 for nil and 1/0 for true/false', () {
+      test('async nullable bool? posts a NitroOptBool pointer', () {
         final out = SwiftGenerator.generate(asyncNullableSpec('bool'));
-        expect(out, contains('guard let b = result else { return -1 }'));
-        expect(out, contains('return b ? 1 : 0'));
+        expect(out, contains('let _out_nb = UnsafeMutablePointer<UInt8>.allocate(capacity: 2)'));
+        expect(out, contains('_out_nb[0] = (_result ?? nil) != nil ? 1 : 0'));
+        expect(out, contains('_out_nb[1] = (_result ?? nil) == true ? 1 : 0'));
+        expect(out, contains('_obj.type = Dart_CObject_kInt64'));
         // Must not fall back to false-default path.
-        expect(out, isNot(contains('result ?? false')));
+        expect(out, isNot(contains('?? false')));
       });
     });
 

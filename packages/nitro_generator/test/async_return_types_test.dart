@@ -102,59 +102,94 @@ void main() {
     });
   });
 
-  // ── Swift: C bridge stub uses DispatchSemaphore ───────────────────────────
+  // ── Swift: C bridge stub posts the result to Dart ─────────────────────────
 
-  group('SwiftGenerator — async C bridge stub uses DispatchSemaphore', () {
-    test('Future<void> stub calls sema.wait()', () {
+  group('SwiftGenerator — async C bridge stub posts the result', () {
+    test('Future<void> stub posts kNull from Task.detached', () {
       final out = SwiftGenerator.generate(_asyncSpec('void'));
-      expect(out, contains('sema.wait()'));
+      expect(out, contains('@_cdecl("_mod_call_work_async")'));
+      expect(out, contains('Task.detached'));
+      expect(out, contains('_null.type = Dart_CObject_kNull'));
+      expect(out, contains('_ = mod_nitro_post(dartPort, &_null)'));
+      expect(out, isNot(contains('DispatchSemaphore')));
     });
 
-    test('Future<bool> stub returns Int8 (bool bridge type)', () {
+    test('Future<bool> stub posts kBool', () {
       final out = SwiftGenerator.generate(_asyncSpec('bool'));
-      expect(out, contains('-> Int8'));
-      expect(out, contains('sema.wait()'));
+      expect(out, contains('_obj.type = Dart_CObject_kBool'));
+      expect(out, contains('_obj.value.as_bool = _result'));
+      expect(out, contains('_ = mod_nitro_post(dartPort, &_obj)'));
     });
 
-    test('Future<int> stub returns result via sema', () {
+    test('Future<int> stub posts kInt64', () {
       final out = SwiftGenerator.generate(_asyncSpec('int'));
-      expect(out, contains('sema.wait()'));
-      expect(out, contains('return result'));
+      expect(out, contains('_obj.type = Dart_CObject_kInt64'));
+      expect(out, contains('_obj.value.as_int64 = Int64(_result)'));
     });
 
-    test('Future<String> stub copies result via _nitroStringToCString (byte-exact, no BOM strip)', () {
+    test('Future<String> stub posts kString from the awaited value', () {
       final out = SwiftGenerator.generate(_asyncSpec('String'));
-      expect(out, contains('_nitroStringToCString(result ?? "")'));
+      expect(out, contains('_result.withCString { cStr in'));
+      expect(out, contains('_obj.type = Dart_CObject_kString'));
+      expect(out, contains('_obj.value.as_string = cStr'));
     });
 
-    test('Future<String?> stub returns a null pointer for nil, not an empty string', () {
+    test('Future<String?> stub posts kNull for nil, not an empty string', () {
       final out = SwiftGenerator.generate(_asyncSpec('String?'));
-      expect(out, contains('return result.map { _nitroStringToCString(\$0) }'));
-      expect(out, isNot(contains('_nitroStringToCString(result ?? "")')));
+      expect(out, contains('guard let _value = _result ?? nil else {'));
+      expect(out, contains('_ = mod_nitro_post(dartPort, &_null)'));
+      expect(out, contains('_value.withCString { cStr in'));
+      expect(out, isNot(contains('return result.map { _nitroStringToCString')));
     });
 
-    // Issue #66: `try?` dropped the error, so a throw resolved to 0 / "" or
-    // posted a null struct pointer that crashed Dart.
+    // Issue #66: `try?` dropped the error, so a throw posted a zero/empty value.
     for (final t in ['void', 'int', 'int?', 'double', 'double?', 'bool', 'bool?', 'String', 'String?', 'DateTime', 'DateTime?']) {
-      test('Future<$t> stub raises what the impl threw', () {
+      test('Future<$t> stub reports what the impl threw through the error slot', () {
         final out = SwiftGenerator.generate(_asyncSpec(t));
         expect(out, isNot(contains('try?')));
-        expect(out, contains('catch { _thrownError = error }'));
-        expect(out, contains('if let _e = _thrownError {'));
+        expect(out, contains('_errPtr.pointee.hasError = 1'));
+        expect(out, contains('_nsErr.domain'));
+        expect(out, contains('_ = mod_nitro_post(dartPort, &_null)'));
       });
     }
 
-    test('Future<@HybridStruct> stub raises what the impl threw', () {
+    test('Future<@HybridStruct> stub reports a thrown error through the error slot', () {
       final out = SwiftGenerator.generate(_asyncStructSpec('Sensor'));
       expect(out, isNot(contains('try?')));
-      expect(out, contains('do { result = try await impl.'));
-      expect(out, contains('if let _e = _thrownError {'));
-      expect(out, contains('var result: Sensor? = nil'));
+      expect(out, contains('let _result: Sensor? = try await impl.work()'));
+      expect(out, contains('_errPtr.pointee.hasError = 1'));
+      expect(out, isNot(contains('_thrownError')));
     });
 
     test('Future<@HybridStruct> stub allocates C shadow pointer', () {
       final out = SwiftGenerator.generate(_asyncStructSpec('Sensor'));
       expect(out, contains('UnsafeMutablePointer<_SensorC>.allocate'));
+      expect(out, contains('_obj.type = Dart_CObject_kInt64'));
+    });
+
+    test('timeout fallback still uses the synchronous semaphore stub', () {
+      final spec = BridgeSpec(
+        dartClassName: 'Mod',
+        lib: 'mod',
+        namespace: 'mod',
+        iosImpl: NativeImpl.swift,
+        androidImpl: NativeImpl.kotlin,
+        sourceUri: 'mod.native.dart',
+        functions: [
+          BridgeFunction(
+            dartName: 'work',
+            cSymbol: 'mod_work',
+            isAsync: true,
+            asyncTimeout: 500,
+            returnType: BridgeType(name: 'int', isFuture: true),
+            params: [],
+          ),
+        ],
+      );
+      final out = SwiftGenerator.generate(spec);
+      expect(out, contains('sema.wait()'));
+      expect(out, contains('-> Int64'));
+      expect(out, isNot(contains('_mod_call_work_async')));
     });
   });
 

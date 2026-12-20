@@ -85,12 +85,16 @@ bool _takesCallback(BridgeFunction func) => func.params.any((p) => p.type.isFunc
 
 /// The Dart type parameter for openNativeAsync`<T>` for this function.
 String _nativeAsyncOpenType(BridgeFunction func, BridgeSpec spec) {
-  final rt = func.returnType.name;
   // openNativeAsync<T> returns the unpacked Dart API type. The raw transport
   // shape (kInt64, kDouble, pointer address, etc.) is handled inside `unpack`.
+  if (func.isResult) return 'NitroResultValue<${_nitroResultInnerType(func.returnType).name}>';
+  final rt = func.returnType.name;
   if (rt == 'void') return 'void';
   return rt;
 }
+
+/// Collapses a generated closure to one line for inline `unpack:` fields.
+String _oneLineClosure(CodeWriter w) => w.toString().trim().replaceAll(RegExp(r'\s*\n\s*'), ' ');
 
 /// Returns the unpack lambda expression for a @NitroNativeAsync method.
 ///
@@ -107,6 +111,20 @@ String _nativeAsyncUnpack(BridgeFunction func, BridgeSpec spec) {
   final isNullable = rt.endsWith('?');
 
   if (rt == 'void') return '(_) {}';
+
+  // @NitroResult — the bridge returns/posts the [1B tag][payload] blob pointer
+  // (0/null when the bridge itself failed, which wrappedUnpack reports from the
+  // error slot first). Decode exactly as the sync path does.
+  if (func.isResult) {
+    final w = CodeWriter();
+    w.line('(raw) {');
+    w.indent(() {
+      w.line('final _res = Pointer<Uint8>.fromAddress(raw == null ? 0 : raw as int);');
+      _emitResultDecode(w, func, _nitroResultInnerType(func.returnType), '_res', '', spec);
+    });
+    w.line('}');
+    return _oneLineClosure(w);
+  }
 
   // bool / bool?  — non-null: posts kBool; nullable: posts kInt64 (pointer address to NitroOptBool)
   if (rtBase == 'bool') {
@@ -125,6 +143,19 @@ String _nativeAsyncUnpack(BridgeFunction func, BridgeSpec spec) {
   // `[8B byteLength][bytes]` block; 0 is null), or the list itself as
   // kTypedData / kExternalTypedData, which is what a C++ impl usually does.
   if (func.returnType.isTypedData) {
+    // @zeroCopy: the export returns a malloc'd 3×int64 envelope
+    // [byteLength, dataAddress, owner]; the view owns the native buffer
+    // through `_nitroAdoptTypedDataReturn`, exactly as on the sync path.
+    if (func.zeroCopyReturn) {
+      final w = CodeWriter();
+      w.line('(raw) {');
+      w.indent(() {
+        w.line('final _res = Pointer<Uint8>.fromAddress(raw == null ? 0 : raw as int);');
+        _emitTypedDataDecodeReturn(w, func.returnType, '_res', '', zeroCopy: true, nullable: isNullable);
+      });
+      w.line('}');
+      return _oneLineClosure(w);
+    }
     final onNull = isNullable ? 'return null;' : 'throw StateError("${func.dartName} (native-async): native posted null for a non-nullable $rt result — post the list, or make the return type nullable");';
     return '(raw) { if (raw is $rtBase) return raw; if (raw == null || raw == 0) { $onNull } final rawPtr = Pointer<Uint8>.fromAddress(raw as int); ${_typedDataBlockDecode(rtBase, 'rawPtr').join(' ')} }';
   }

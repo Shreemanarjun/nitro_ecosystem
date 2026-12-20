@@ -231,17 +231,17 @@ void main() {
 
   // ── Bug fix 1: async bool return ─────────────────────────────────────────────
 
-  group('Async bool return — Int8 casting (Bug 1)', () {
-    test('checkCameraPermission returns Int8 using ternary cast', () {
-      expect(swiftBridge, contains('return Int8((result ?? false) ? 1 : 0)'));
+  group('Async bool return — posts kBool (Bug 1)', () {
+    test('checkCameraPermission posts kBool from the awaited value', () {
+      expect(swiftBridge, contains('_obj.type = Dart_CObject_kBool'));
+      expect(swiftBridge, contains('_obj.value.as_bool = _result'));
+      expect(swiftBridge, contains('_ = nitro_ar_nitro_post(dartPort, &_obj)'));
     });
 
-    test('requestCameraPermission returns Int8 using ternary cast', () {
-      // Two async bool functions → two occurrences of the pattern
-      expect(
-        RegExp(r'return Int8\(\(result \?\? false\) \? 1 : 0\)').allMatches(swiftBridge).length,
-        greaterThanOrEqualTo(2),
-      );
+    test('both async bool methods post through their _async stubs', () {
+      expect(RegExp(r'_obj\.value\.as_bool = _result').allMatches(swiftBridge).length, greaterThanOrEqualTo(2));
+      expect(swiftBridge, contains('_nitro_ar_call_checkCameraPermission_async'));
+      expect(swiftBridge, contains('_nitro_ar_call_requestCameraPermission_async'));
     });
 
     test('async bool stub does NOT use result ?? 0 (Swift type error)', () {
@@ -249,8 +249,9 @@ void main() {
       expect(swiftBridge, isNot(matches(RegExp(r'result \?\? 0'))));
     });
 
-    test('async bool stub declares result as Bool? not Int8?', () {
-      expect(swiftBridge, contains('var result: Bool? = nil'));
+    test('async bool stub declares and awaits Bool without coercing to Int8?', () {
+      expect(swiftBridge, contains('let _result = try await impl.checkCameraPermission()'));
+      expect(swiftBridge, isNot(contains('var result: Bool? = nil')));
     });
 
     test('sync bool still uses simple ternary (non-async path unchanged)', () {

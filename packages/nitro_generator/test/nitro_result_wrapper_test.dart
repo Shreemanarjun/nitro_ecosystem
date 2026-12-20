@@ -222,8 +222,11 @@ void main() {
       expect(swift, contains('public struct ResIntsOk: NitroEncodable {'));
       expect(swift, contains('return _nitroEncodeResultRecord(ResIntsOk(value: result))'));
       expect(swift, contains('return _nitroEncodeResultRecord(ResOptIntOk(value: result))'));
-      // @nitroAsync: the awaited value.
-      expect(swift, contains('return _nitroEncodeResultRecord(ResLaterIntsOk(value: _ok))'));
+      // @nitroAsync: the awaited value, posted from the detached task.
+      expect(swift, contains('let _result = try await impl.laterInts(code: code)'));
+      expect(swift, contains('return _nitroEncodeResultRecord(ResLaterIntsOk(value: _result))'));
+      expect(swift, contains('_ = res_nitro_post(dartPort, &_obj)'));
+      expect(swift, isNot(contains('DispatchSemaphore')));
     });
 
     test('an enum goes out as its raw value', () {
@@ -241,14 +244,15 @@ void main() {
     });
 
     test('every exit is a result blob, never nil', () {
-      expect(swift, contains('else { return _nitroEncodeResultError("Res is not registered") }'));
-      expect(swift, contains('else { return _nitroEncodeResultError("laterInts produced no result") }'));
-      expect(RegExp(r'Registry\.impl else \{ return nil \}\n    do \{').hasMatch(swift), isFalse);
+      expect(swift, contains('let _blob = _nitroEncodeResultError("Res is not registered")'));
+      expect(swift, contains('let _blob = _nitroEncodeResultError(error)'));
+      expect(RegExp(r'Registry\.impl else \{ return nil \}').hasMatch(swift), isFalse);
     });
 
     test('an async nullable result keeps "no result" apart from a nil value', () {
       final s = SwiftGenerator.generate(_spec(functions: [_result('later', 'int?', RecordFieldKind.primitive, isAsync: true)]));
-      expect(s, contains('var _nitroOk: Optional<Int64?> = nil'));
+      expect(s, contains('let _result = try await impl.later(code: code)'));
+      expect(s, contains('return _nitroEncodeResultRecord(ResLaterOk(value: _result))'));
     });
   });
 

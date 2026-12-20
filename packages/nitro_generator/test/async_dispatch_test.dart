@@ -1,6 +1,8 @@
 // @nitroAsync on C++-only specs: bridge-side dispatch instead of the Dart
 // isolate pool. The sync export stays; a `<sym>_dispatch` twin runs it on
 // the worker pool and posts through the completion batcher.
+import 'package:nitro_annotations/nitro_annotations.dart';
+import 'package:nitro_generator/src/bridge_spec.dart';
 import 'package:nitro_generator/src/generators/languages/c_bridge/cpp_bridge_generator.dart';
 import 'package:nitro_generator/src/generators/languages/c_bridge/cpp_header_generator.dart';
 import 'package:nitro_generator/src/generators/languages/dart/dart_ffi_generator.dart';
@@ -33,6 +35,8 @@ abstract class Demo extends HybridObject {
   Future<Pt> where(int id);
   @nitroAsync
   Future<int?> maybe(int id);
+  @ZeroCopy()
+  Future<Uint8List> borrowed(int n);
 }
 ''';
 
@@ -40,12 +44,12 @@ void main() {
   final spec = SpecFromSource.parse(_cpp, sourceUri: 'package:demo/src/demo.native.dart');
   final mixed = SpecFromSource.parse(_cpp.replaceFirst('ios: NativeImpl.cpp, android: NativeImpl.cpp,', 'ios: NativeImpl.swift, android: NativeImpl.kotlin,'), sourceUri: 'package:demo/src/demo.native.dart');
 
-  test('eligibility: plain, struct and nullable-prim returns dispatch on every backend; typed-data returns and per-method timeouts stay on the pool', () {
-    const want = {'echo': true, 'name': true, 'load': true, 'ping': true, 'raw': false, 'slow': false, 'where': true, 'maybe': true};
+  test('eligibility: plain, typed-data and @zeroCopy returns dispatch on every backend; per-method timeouts stay on the pool', () {
+    const want = {'echo': true, 'name': true, 'load': true, 'ping': true, 'raw': true, 'slow': false, 'where': true, 'maybe': true, 'borrowed': true};
     expect({for (final f in spec.functions) f.dartName: spec.dispatchesAsync(f)}, want);
     expect({for (final f in mixed.functions) f.dartName: mixed.dispatchesAsync(f)}, want, reason: 'Kotlin/Swift specs dispatch too');
     expect(spec.nativeSymbol(spec.functions.first), 'demo_echo_dispatch');
-    expect(spec.nativeSymbol(spec.functions.firstWhere((f) => f.dartName == 'raw')), 'demo_raw');
+    expect(spec.nativeSymbol(spec.functions.firstWhere((f) => f.dartName == 'raw')), 'demo_raw_dispatch');
   });
 
   test('C++: on a mixed spec every twin sits inside the platform section that defines its sync export', () {
@@ -81,14 +85,60 @@ void main() {
   test('Dart: dispatched methods bind <sym>_dispatch with the native-async signature and complete through the batch', () {
     final dart = DartFfiGenerator.generate(spec);
     expect(dart, contains("('demo_echo_dispatch')"));
-    expect(dart, contains("('demo_raw')"), reason: 'pool function keeps the sync symbol');
+    expect(dart, contains("('demo_raw_dispatch')"));
     final echo = dart.substring(dart.indexOf('Future<int> echo('), dart.indexOf('Future<String> name('));
     expect(echo, contains('NitroRuntime.openNativeAsync<int>('));
     expect(echo, contains('batch: _nitroBatch,'));
     expect(echo, contains('_nitroErr, port)'), reason: 'error slot then port, like native-async');
     expect(echo, isNot(contains('callAsync')));
     final raw = dart.substring(dart.indexOf('Future<Uint8List> raw('), dart.indexOf('Future<int> slow('));
-    expect(raw, contains('NitroRuntime.callAsync'));
+    expect(raw, contains('NitroRuntime.openNativeAsync<Uint8List>('));
+    expect(raw, contains('batch: _nitroBatch,'));
+    expect(raw, isNot(contains('callAsync')));
+    final borrowed = dart.substring(dart.indexOf('Future<Uint8List> borrowed('));
+    expect(borrowed.substring(0, borrowed.indexOf('\n  }')), contains('_nitroAdoptTypedDataReturn(view, _res.cast<Void>(), byteLength)'));
+    expect(borrowed, contains('nitroRegisterZeroCopyView(view, payloadPtr.cast<Void>())'));
+  });
+
+  test('Dart/C++: @NitroResult async methods dispatch and decode the tagged result blob', () {
+    final resSpec = BridgeSpec(
+      dartClassName: 'Res',
+      lib: 'res',
+      namespace: 'res',
+      iosImpl: NativeImpl.cpp,
+      androidImpl: NativeImpl.cpp,
+      macosImpl: NativeImpl.cpp,
+      linuxImpl: NativeImpl.cpp,
+      windowsImpl: NativeImpl.cpp,
+      sourceUri: 'package:demo/src/res.native.dart',
+      functions: [
+        BridgeFunction(
+          dartName: 'loadAsync',
+          cSymbol: 'res_load_async',
+          isAsync: true,
+          isResult: true,
+          returnType: BridgeType(name: 'String', isFuture: true),
+          resultField: BridgeRecordField(name: 'value', dartType: 'String', kind: RecordFieldKind.primitive),
+          params: const [],
+        ),
+      ],
+    );
+    expect(resSpec.dispatchesAsync(resSpec.functions.single), isTrue);
+    final dart = DartFfiGenerator.generate(resSpec);
+    expect(dart, contains("('res_load_async_dispatch')"));
+    expect(dart, contains('NitroRuntime.openNativeAsync<NitroResultValue<String>>('));
+    expect(dart, contains('final _res = Pointer<Uint8>.fromAddress(raw == null ? 0 : raw as int);'));
+    expect(dart, contains('if (_res == nullptr) { return NitroErr('));
+    expect(dart, contains('final _tag = _res[0];'));
+    expect(dart, contains('return NitroOk(_r.readString());'));
+    expect(dart, contains('_nitroFree(_res);'));
+    expect(dart, isNot(contains('callAsync')));
+    final cpp = CppBridgeGenerator.generate(resSpec);
+    final start = cpp.indexOf('NITRO_EXPORT void res_load_async_dispatch(');
+    final twin = cpp.substring(start, cpp.indexOf('\n}\n', start));
+    expect(twin, contains('uint8_t* _r = res_load_async(instanceId);'));
+    expect(twin, contains('_nitro_post_ptr(dart_port, (const void*)_r);'));
+    expect(CppHeaderGenerator.generate(resSpec), contains('NITRO_EXPORT void res_load_async_dispatch(int64_t instanceId, NitroError* _nitro_err, int64_t dart_port);'));
   });
 
   test('C header: the dispatch twin is declared next to the sync export', () {
@@ -100,7 +150,13 @@ void main() {
         'NITRO_EXPORT void demo_echo_dispatch(int64_t instanceId, int64_t v, const char* label, uint8_t* bytes, size_t bytes_length, void* at, void* job, const uint8_t* maybe, NitroError* _nitro_err, int64_t dart_port);',
       ),
     );
-    expect(h, isNot(contains('demo_raw_dispatch')));
+    expect(
+      h,
+      contains(
+        'NITRO_EXPORT void demo_raw_dispatch(int64_t instanceId, int64_t n, NitroError* _nitro_err, int64_t dart_port);',
+      ),
+    );
+    expect(h, contains('demo_borrowed_dispatch'));
   });
 
   test('C++: the twin copies every pointer argument, runs the sync export on the pool, forwards the TLS error, posts by kind', () {
@@ -132,6 +188,7 @@ void main() {
     expect(cpp, contains('_nitro_post_str_owned(dart_port, (char*)_r);'));
     expect(cpp, contains('_nitro_post_ptr(dart_port, (const void*)_r);'));
     expect(cpp, contains('NITRO_EXPORT void demo_ping_dispatch(int64_t instanceId, NitroError* _nitro_err, int64_t dart_port) {'));
-    expect(cpp, isNot(contains('demo_raw_dispatch')));
+    expect(cpp, contains('NITRO_EXPORT void demo_raw_dispatch('));
+    expect(cpp, contains('NITRO_EXPORT void demo_borrowed_dispatch('));
   });
 }

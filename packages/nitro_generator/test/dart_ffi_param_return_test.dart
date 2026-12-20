@@ -127,14 +127,15 @@ void main() {
       expect(out, contains('Future<Uint8List>'));
     });
 
-    test('async Uint8List uses NitroRuntime.callAsync', () {
+    test('async Uint8List dispatches on the bridge', () {
       final out = DartFfiGenerator.generate(asyncUint8ListReturnSpec());
-      expect(out, contains('callAsync'));
+      expect(out, contains('NitroRuntime.openNativeAsync<Uint8List>'));
+      expect(out, isNot(contains('callAsync')));
     });
 
     test('async Uint8List decodes length-prefixed native buffer and frees it', () {
       final out = DartFfiGenerator.generate(asyncUint8ListReturnSpec());
-      expect(out, contains('NitroRuntime.callAsync<Pointer<Uint8>>'));
+      expect(out, contains('NitroRuntime.openNativeAsync<Uint8List>'));
       expect(out, contains('final byteLength = rawPtr.cast<Int64>().value;'));
       expect(out, contains('final payload = Pointer<Uint8>.fromAddress(rawPtr.address + 8).asTypedList(byteLength);'));
       // A large block is handed to the list that views it; a small one is copied.
@@ -149,7 +150,7 @@ void main() {
     test('async Float32List decodes by element size from byte envelope', () {
       final out = DartFfiGenerator.generate(_asyncTypedDataReturnSpec('Float32List'));
       expect(out, contains('Future<Float32List>'));
-      expect(out, contains('NitroRuntime.callAsync<Pointer<Uint8>>'));
+      expect(out, contains('NitroRuntime.openNativeAsync<Float32List>'));
       expect(out, contains('final payload = Pointer<Float>.fromAddress(rawPtr.address + 8).asTypedList(byteLength ~/ 4);'));
       expect(out, contains('return Float32List.fromList(payload);'));
       expect(out, contains('_nitroFree(rawPtr);'));

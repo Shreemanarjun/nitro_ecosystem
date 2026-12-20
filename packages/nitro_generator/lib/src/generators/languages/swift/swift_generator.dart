@@ -93,13 +93,14 @@ class SwiftGenerator {
       writer.line('import Flutter');
       writer.line('#endif');
     }
-    // @nitroNativeAsync stubs use Dart_CObject / Dart_PostCObject_DL, which are
+    // @nitroNativeAsync stubs and bridge-dispatched @nitroAsync stubs use
+    // Dart_CObject / Dart_PostCObject_DL, which are
     // C types from dart_api.h — exposed by the module's own SPM C++ target
     // (issue #15: `nitrogen link` creates one `<Module>Cpp` target per module).
     // The canImport guard keeps this same file compiling under CocoaPods,
     // where no such Swift module exists and the types arrive through the
     // pod's umbrella header instead.
-    final hasNativeAsync = spec.functions.any((f) => f.isNativeAsync) || spec.entryPoints.isNotEmpty;
+    final hasNativeAsync = spec.functions.any((f) => f.isNativeAsync || (f.isAsync && spec.dispatchesAsync(f))) || spec.entryPoints.isNotEmpty;
     if (hasNativeAsync) {
       writer.line('#if canImport(${spec.dartClassName}Cpp)');
       writer.line('import ${spec.dartClassName}Cpp');

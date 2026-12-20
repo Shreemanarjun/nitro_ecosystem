@@ -87,15 +87,18 @@ void main() {
 
   // ── Section 2: Future<Uint8List> async C bridge stub ────────────────────────
 
-  group('SwiftGenerator — Future<Uint8List> async C bridge stub', () {
-    test('Future<Uint8List> async stub emits DispatchSemaphore pattern', () {
+  group('SwiftGenerator — Future<Uint8List> async C bridge stub (Swift direct-post)', () {
+    test('Future<Uint8List> async stub posts through Task.detached, not a semaphore', () {
       final out = SwiftGenerator.generate(_asyncTypedDataSpec('Uint8List'));
-      expect(out, contains('sema.wait()'));
+      expect(out, contains('Task.detached'));
+      expect(out, contains('_ = buf_nitro_post(dartPort, &_obj)'));
+      expect(out, isNot(contains('DispatchSemaphore')));
+      expect(out, isNot(contains('sema.wait()')));
     });
 
-    test('Future<Uint8List> async stub stores result as Data?', () {
+    test('Future<Uint8List> async stub awaits Data? and stores it', () {
       final out = SwiftGenerator.generate(_asyncTypedDataSpec('Uint8List'));
-      expect(out, contains('var result: Data?'));
+      expect(out, contains('let _result: Data? = try await impl.getData()'));
     });
 
     test('Future<Uint8List> async stub uses Task.detached', () {
@@ -105,14 +108,15 @@ void main() {
 
     test('Future<Uint8List> async stub awaits impl.getData and keeps a thrown error', () {
       final out = SwiftGenerator.generate(_asyncTypedDataSpec('Uint8List'));
-      expect(out, contains('do { result = try await impl.getData() }'));
-      expect(out, contains('catch { _thrownError = error }'));
+      expect(out, contains('let _result: Data? = try await impl.getData()'));
+      expect(out, contains('_errPtr.pointee.hasError = 1'));
       expect(out, isNot(contains('try? await impl.getData()')));
     });
 
-    test('Future<Uint8List> async stub signals semaphore after await', () {
+    test('Future<Uint8List> async stub posts the copied buffer address as kInt64', () {
       final out = SwiftGenerator.generate(_asyncTypedDataSpec('Uint8List'));
-      expect(out, contains('sema.signal()'));
+      expect(out, contains('_obj.type = Dart_CObject_kInt64'));
+      expect(out, contains('_obj.value.as_int64 = _recPtr != nil'));
     });
 
     test('Future<Uint8List> async stub returns malloc-owned length-prefixed buffer', () {
@@ -120,13 +124,13 @@ void main() {
       expect(out, contains('private func _nitroCopyTypedDataReturn(_ bytes: UnsafeRawBufferPointer)'));
       expect(out, contains('raw.storeBytes(of: Int64(byteLength), as: Int64.self)'));
       expect(out, contains('memcpy(raw.advanced(by: headerSize), base, byteLength)'));
-      expect(out, contains('return r.withUnsafeBytes { _nitroCopyTypedDataReturn(\$0) }'));
+      expect(out, contains('_result?.withUnsafeBytes { _nitroCopyTypedDataReturn(\$0) } ?? nil'));
     });
 
     test('Future<Float32List> async stub copies array return as bytes', () {
       final out = SwiftGenerator.generate(_asyncTypedDataSpec('Float32List'));
-      expect(out, contains('var result: [Float]?'));
-      expect(out, contains('return _nitroCopyTypedDataArrayReturn(r)'));
+      expect(out, contains('let _result: [Float]? = try await impl.getData()'));
+      expect(out, contains('_result.map { _nitroCopyTypedDataArrayReturn(\$0) } ?? nil'));
     });
   });
 

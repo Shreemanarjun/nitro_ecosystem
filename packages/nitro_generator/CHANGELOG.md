@@ -1,6 +1,7 @@
 ## 0.9.3
 
-- Coordinated 0.9.3 release; no changes.
+- **Perf (`@nitroAsync`):** `@NitroResult` and typed-data returns (copied or `@zeroCopy` typed data) now use the bridge `<sym>_dispatch` twin on every native backend instead of the Dart isolate pool. For Swift-impl modules on Apple, `<sym>_dispatch` forwards straight to a Swift `_async` `@_cdecl` stub that awaits the impl in `Task.detached` and posts the result (or `@NitroResult` error blob) directly, skipping the C++ worker-pool wrapper and sync Swift stub.
+- **Fix (Swift, `@nitroAsync`):** nullable returns normalize consistently in the async stub; `@NitroResult` async calls post encoded blobs and surface unregistered implementations as errors.
 
 ## 0.9.2
 

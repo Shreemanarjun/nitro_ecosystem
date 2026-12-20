@@ -77,6 +77,23 @@ void _emitSwiftBridgeSection(
       continue;
     }
 
+    // Bridge-dispatched @nitroAsync: forward straight to the Swift stub that
+    // launches Task.detached and posts the result itself — no worker pool
+    // thread blocked on a semaphore, no second hop back. The sync export is
+    // never called for these methods, so don't emit a wrapper for it.
+    if (func.isAsync && spec.dispatchesAsync(func)) {
+      final dispatchParams = ['int64_t instanceId', ...paramParts.skip(1), 'NitroError* _nitro_err', 'int64_t dart_port'].join(', ');
+      final swiftParams = [...externParamParts, 'int64_t err_ptr', 'int64_t dart_port'];
+      final swiftArgs = [...callParamParts, '(int64_t)(uintptr_t)_nitro_err', 'dart_port'];
+      writer.line('extern void _${spec.namespace}_call_${func.dartName}_async(${swiftParams.join(', ')});');
+      writer.line('void ${func.cSymbol}_dispatch($dispatchParams) {');
+      writer.line('    if (_nitro_err) { _nitro_err->hasError = 0; }');
+      writer.line('    _${spec.namespace}_call_${func.dartName}_async(${swiftArgs.join(', ')});');
+      writer.line('}');
+      writer.blankLine();
+      continue;
+    }
+
     // Nullable prim returns: raw byte pointer (matches Swift UnsafeMutablePointer<UInt8>? @_cdecl return).
     final cReturnType =
         func.isResult

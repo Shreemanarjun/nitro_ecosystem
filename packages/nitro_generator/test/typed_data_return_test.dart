@@ -180,16 +180,17 @@ void main() {
       expect(out, contains('func later(n: Int64) async throws -> [Float]?'));
     });
 
-    // `[Float]??` did not compile, and `try?` turned a thrown error into null.
-    test('@nitroAsync: one optional, and a thrown error is raised', () {
-      final body = _body(out, '_td_call_later');
-      expect(body, contains('var result: [Float]? = nil'));
-      expect(body, isNot(contains('??')));
-      expect(body, contains('do { result = try await impl.later(n: n) }'));
-      expect(body, contains('catch { _thrownError = error }'));
-      expect(body, contains('NSException('));
-      expect(body, contains('guard let r = result else { return nil }'));
-      expect(body, contains('return _nitroCopyTypedDataArrayReturn(r)'));
+    // Dispatched on the Swift side: one optional, and a thrown error is posted
+    // through the error slot instead of escaping as an NSException.
+    test('@nitroAsync: one optional, and a thrown error is posted', () {
+      final body = _body(out, '_td_call_later_async');
+      expect(body, contains('let _result: [Float]? = try await impl.later(n: n)'));
+      expect(body, isNot(contains('[Float]??')));
+      expect(body, isNot(contains('try?')));
+      expect(body, contains('_result.map { _nitroCopyTypedDataArrayReturn(\$0) } ?? nil'));
+      expect(body, contains('_errPtr.pointee.hasError = 1'));
+      expect(body, contains('_ = td_nitro_post(dartPort, &_null)'));
+      expect(body, isNot(contains('NSException(')));
     });
 
     test('@nitroNativeAsync posts the address of the copy, 0 for nil', () {

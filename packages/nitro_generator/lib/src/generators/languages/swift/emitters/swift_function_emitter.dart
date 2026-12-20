@@ -87,6 +87,32 @@ class SwiftFunctionEmitter {
       return;
     }
 
+    // Bridge-dispatched @nitroAsync: the `<sym>_dispatch` twin forwards
+    // straight here, so the Task posts its result to Dart itself instead of
+    // blocking a worker pool thread on a semaphore.
+    if (func.isAsync && spec.dispatchesAsync(func)) {
+      _emitNativeAsync(
+        writer,
+        func,
+        spec,
+        mapper,
+        params,
+        stringParams,
+        typedListParams,
+        isVoid: func.returnType.name == 'void',
+        isRecord: isRecord,
+        isRecordList: isRecordList,
+        isStruct: isStruct,
+        isMap: isMap,
+        isAnyMap: isAnyMap,
+        isTypedDataReturn: isTypedDataReturn,
+        isVariantRet: isVariantRet,
+        isCustomTypeReturn: isCustomTypeReturn,
+        symbolSuffix: '_async',
+      );
+      return;
+    }
+
     writer.line('@_cdecl("_${spec.namespace}_call_${func.dartName}")');
     writer.line('public func _${spec.namespace}_call_${func.dartName}($params) -> $cRetType {');
 

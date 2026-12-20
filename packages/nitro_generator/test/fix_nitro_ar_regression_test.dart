@@ -12,7 +12,7 @@ void main() {
       expect(out, isNot(contains('// Generator version: 0.3.5')));
     });
 
-    test('Swift: async bool return uses correct Int8 casting', () {
+    test('Swift: async bool return posts kBool', () {
       final spec = BridgeSpec(
         dartClassName: 'Test',
         lib: 'test',
@@ -31,8 +31,9 @@ void main() {
         ],
       );
       final out = SwiftGenerator.generate(spec);
-      // Verify correct casting to Int8 for async boolean results
-      expect(out, contains('return Int8((result ?? false) ? 1 : 0)'));
+      expect(out, contains('_obj.type = Dart_CObject_kBool'));
+      expect(out, contains('_obj.value.as_bool = _result'));
+      expect(out, isNot(contains('DispatchSemaphore')));
     });
 
     test('Swift: Stream<Record> uses .toNative() in unpacker', () {

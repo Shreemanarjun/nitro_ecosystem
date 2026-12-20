@@ -833,32 +833,31 @@ void main() {
       expect(out, isNot(contains('else { return () }')));
     });
 
-    test('@nitroAsync @NitroResult uses DispatchSemaphore + try/catch + encode', () {
+    test('@nitroAsync @NitroResult posts the encoded result from Task.detached', () {
       final out = SwiftGenerator.generate(asyncResultSpec());
-      expect(out, contains('DispatchSemaphore'));
-      expect(out, contains('var _nitroOk: Optional<Double> = nil'));
-      expect(out, contains('var _nitroErr: Error? = nil'));
-      expect(out, contains('do { _nitroOk = try await impl.asyncSafeDiv(a: a, b: b) }'));
-      expect(out, contains('catch { _nitroErr = error }'));
-      expect(out, contains('_nitroEncodeResultError'));
-      expect(out, contains('_nitroEncodeResultFloat64'));
+      expect(out, contains('@_cdecl("_calc_call_asyncSafeDiv_async")'));
+      expect(out, contains('Task.detached'));
+      expect(out, contains('let _result = try await impl.asyncSafeDiv(a: a, b: b)'));
+      expect(out, contains('_nitroEncodeResultFloat64(_result)'));
+      expect(out, contains('_nitroEncodeResultError(error)'));
+      expect(out, isNot(contains('DispatchSemaphore')));
     });
 
     test('@nitroAsync @NitroResult does not call impl synchronously', () {
       final out = SwiftGenerator.generate(asyncResultSpec());
-      // Must not have a direct synchronous try/do without sema.
+      // Must not have a direct synchronous try/do without an async hop.
       expect(out, isNot(contains('let result = try impl.asyncSafeDiv')));
     });
 
-    test('@nitroAsync @NitroVariant uses DispatchSemaphore + NitroRecordWriter', () {
+    test('@nitroAsync @NitroVariant posts the encoded variant from Task.detached', () {
       final out = SwiftGenerator.generate(asyncVariantSpec());
-      expect(out, contains('DispatchSemaphore'));
-      expect(out, contains('var _vResult: FilterResult? = nil'));
-      expect(out, contains('do { _vResult = try await impl.asyncProcess'));
-      expect(out, contains('guard let _vr = _vResult else { return nil }'));
+      expect(out, contains('@_cdecl("_mylib_call_asyncProcess_async")'));
+      expect(out, contains('let _vResult: FilterResult? = try await impl.asyncProcess'));
       expect(out, contains('NitroRecordWriter()'));
       expect(out, contains('_vr.writeFields(to: _vw)'));
-      expect(out, contains('_vw.toNative().map { UnsafeMutablePointer'));
+      expect(out, contains('_vw.toNative()'));
+      expect(out, contains('_obj.type = Dart_CObject_kInt64'));
+      expect(out, isNot(contains('DispatchSemaphore')));
     });
 
     test('@nitroAsync @NitroVariant does not call impl synchronously', () {

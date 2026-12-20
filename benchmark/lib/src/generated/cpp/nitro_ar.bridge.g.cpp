@@ -1013,29 +1013,10 @@ double nitro_ar_add(int64_t instanceId, double a, double b, NitroError* _nitro_e
 #endif
 }
 
-extern const char* _nitro_ar_call_getGreeting(const char* name);
-const char* nitro_ar_get_greeting(int64_t instanceId, const char* name) {
-    NitroError* _nitro_err = nullptr; // async: errors use TLS not out-param
-#ifdef __OBJC__
-    @try {
-        return _nitro_ar_call_getGreeting(name);
-    } @catch (NSException* e) {
-        if (_nitro_err) {
-            // sync: write exception to out-param error slot.
-            _nitro_err->hasError = 1;
-            _nitro_err->name    = strdup([e.name UTF8String]);
-            _nitro_err->message = strdup([e.reason UTF8String]);
-            _nitro_err->code = nullptr;
-            _nitro_err->stackTrace = nullptr;
-        } else {
-            // async: _nitro_err is null — route exception to TLS slot.
-            nitro_report_error([e.name UTF8String], [e.reason UTF8String], nullptr, nullptr);
-        }
-        return nullptr;
-    }
-#else
-    return _nitro_ar_call_getGreeting(name);
-#endif
+extern void _nitro_ar_call_getGreeting_async(const char* name, int64_t err_ptr, int64_t dart_port);
+void nitro_ar_get_greeting_dispatch(int64_t instanceId, const char* name, NitroError* _nitro_err, int64_t dart_port) {
+    if (_nitro_err) { _nitro_err->hasError = 0; }
+    _nitro_ar_call_getGreeting_async(name, (int64_t)(uintptr_t)_nitro_err, dart_port);
 }
 
 extern int8_t _nitro_ar_call_isDepthSupported(void);
@@ -1138,150 +1119,40 @@ double nitro_ar_estimate_volume(int64_t instanceId, const char* anchor, NitroErr
 #endif
 }
 
-extern int8_t _nitro_ar_call_checkCameraPermission(void);
-int8_t nitro_ar_check_camera_permission(int64_t instanceId) {
-    NitroError* _nitro_err = nullptr; // async: errors use TLS not out-param
-#ifdef __OBJC__
-    @try {
-        return _nitro_ar_call_checkCameraPermission();
-    } @catch (NSException* e) {
-        if (_nitro_err) {
-            // sync: write exception to out-param error slot.
-            _nitro_err->hasError = 1;
-            _nitro_err->name    = strdup([e.name UTF8String]);
-            _nitro_err->message = strdup([e.reason UTF8String]);
-            _nitro_err->code = nullptr;
-            _nitro_err->stackTrace = nullptr;
-        } else {
-            // async: _nitro_err is null — route exception to TLS slot.
-            nitro_report_error([e.name UTF8String], [e.reason UTF8String], nullptr, nullptr);
-        }
-        return false;
-    }
-#else
-    return _nitro_ar_call_checkCameraPermission();
-#endif
+extern void _nitro_ar_call_checkCameraPermission_async(int64_t err_ptr, int64_t dart_port);
+void nitro_ar_check_camera_permission_dispatch(int64_t instanceId, NitroError* _nitro_err, int64_t dart_port) {
+    if (_nitro_err) { _nitro_err->hasError = 0; }
+    _nitro_ar_call_checkCameraPermission_async((int64_t)(uintptr_t)_nitro_err, dart_port);
 }
 
-extern int8_t _nitro_ar_call_requestCameraPermission(void);
-int8_t nitro_ar_request_camera_permission(int64_t instanceId) {
-    NitroError* _nitro_err = nullptr; // async: errors use TLS not out-param
-#ifdef __OBJC__
-    @try {
-        return _nitro_ar_call_requestCameraPermission();
-    } @catch (NSException* e) {
-        if (_nitro_err) {
-            // sync: write exception to out-param error slot.
-            _nitro_err->hasError = 1;
-            _nitro_err->name    = strdup([e.name UTF8String]);
-            _nitro_err->message = strdup([e.reason UTF8String]);
-            _nitro_err->code = nullptr;
-            _nitro_err->stackTrace = nullptr;
-        } else {
-            // async: _nitro_err is null — route exception to TLS slot.
-            nitro_report_error([e.name UTF8String], [e.reason UTF8String], nullptr, nullptr);
-        }
-        return false;
-    }
-#else
-    return _nitro_ar_call_requestCameraPermission();
-#endif
+extern void _nitro_ar_call_requestCameraPermission_async(int64_t err_ptr, int64_t dart_port);
+void nitro_ar_request_camera_permission_dispatch(int64_t instanceId, NitroError* _nitro_err, int64_t dart_port) {
+    if (_nitro_err) { _nitro_err->hasError = 0; }
+    _nitro_ar_call_requestCameraPermission_async((int64_t)(uintptr_t)_nitro_err, dart_port);
 }
 
-extern void _nitro_ar_call_startSession(void);
-void nitro_ar_start_session(int64_t instanceId) {
-    NitroError* _nitro_err = nullptr; // async: errors use TLS not out-param
-#ifdef __OBJC__
-    @try {
-        _nitro_ar_call_startSession();
-    } @catch (NSException* e) {
-        if (_nitro_err) {
-            // sync: write exception to out-param error slot.
-            _nitro_err->hasError = 1;
-            _nitro_err->name    = strdup([e.name UTF8String]);
-            _nitro_err->message = strdup([e.reason UTF8String]);
-            _nitro_err->code = nullptr;
-            _nitro_err->stackTrace = nullptr;
-        } else {
-            // async: _nitro_err is null — route exception to TLS slot.
-            nitro_report_error([e.name UTF8String], [e.reason UTF8String], nullptr, nullptr);
-        }
-    }
-#else
-    _nitro_ar_call_startSession();
-#endif
+extern void _nitro_ar_call_startSession_async(int64_t err_ptr, int64_t dart_port);
+void nitro_ar_start_session_dispatch(int64_t instanceId, NitroError* _nitro_err, int64_t dart_port) {
+    if (_nitro_err) { _nitro_err->hasError = 0; }
+    _nitro_ar_call_startSession_async((int64_t)(uintptr_t)_nitro_err, dart_port);
 }
 
-extern void _nitro_ar_call_stopSession(void);
-void nitro_ar_stop_session(int64_t instanceId) {
-    NitroError* _nitro_err = nullptr; // async: errors use TLS not out-param
-#ifdef __OBJC__
-    @try {
-        _nitro_ar_call_stopSession();
-    } @catch (NSException* e) {
-        if (_nitro_err) {
-            // sync: write exception to out-param error slot.
-            _nitro_err->hasError = 1;
-            _nitro_err->name    = strdup([e.name UTF8String]);
-            _nitro_err->message = strdup([e.reason UTF8String]);
-            _nitro_err->code = nullptr;
-            _nitro_err->stackTrace = nullptr;
-        } else {
-            // async: _nitro_err is null — route exception to TLS slot.
-            nitro_report_error([e.name UTF8String], [e.reason UTF8String], nullptr, nullptr);
-        }
-    }
-#else
-    _nitro_ar_call_stopSession();
-#endif
+extern void _nitro_ar_call_stopSession_async(int64_t err_ptr, int64_t dart_port);
+void nitro_ar_stop_session_dispatch(int64_t instanceId, NitroError* _nitro_err, int64_t dart_port) {
+    if (_nitro_err) { _nitro_err->hasError = 0; }
+    _nitro_ar_call_stopSession_async((int64_t)(uintptr_t)_nitro_err, dart_port);
 }
 
-extern void _nitro_ar_call_pauseSession(void);
-void nitro_ar_pause_session(int64_t instanceId) {
-    NitroError* _nitro_err = nullptr; // async: errors use TLS not out-param
-#ifdef __OBJC__
-    @try {
-        _nitro_ar_call_pauseSession();
-    } @catch (NSException* e) {
-        if (_nitro_err) {
-            // sync: write exception to out-param error slot.
-            _nitro_err->hasError = 1;
-            _nitro_err->name    = strdup([e.name UTF8String]);
-            _nitro_err->message = strdup([e.reason UTF8String]);
-            _nitro_err->code = nullptr;
-            _nitro_err->stackTrace = nullptr;
-        } else {
-            // async: _nitro_err is null — route exception to TLS slot.
-            nitro_report_error([e.name UTF8String], [e.reason UTF8String], nullptr, nullptr);
-        }
-    }
-#else
-    _nitro_ar_call_pauseSession();
-#endif
+extern void _nitro_ar_call_pauseSession_async(int64_t err_ptr, int64_t dart_port);
+void nitro_ar_pause_session_dispatch(int64_t instanceId, NitroError* _nitro_err, int64_t dart_port) {
+    if (_nitro_err) { _nitro_err->hasError = 0; }
+    _nitro_ar_call_pauseSession_async((int64_t)(uintptr_t)_nitro_err, dart_port);
 }
 
-extern void _nitro_ar_call_resumeSession(void);
-void nitro_ar_resume_session(int64_t instanceId) {
-    NitroError* _nitro_err = nullptr; // async: errors use TLS not out-param
-#ifdef __OBJC__
-    @try {
-        _nitro_ar_call_resumeSession();
-    } @catch (NSException* e) {
-        if (_nitro_err) {
-            // sync: write exception to out-param error slot.
-            _nitro_err->hasError = 1;
-            _nitro_err->name    = strdup([e.name UTF8String]);
-            _nitro_err->message = strdup([e.reason UTF8String]);
-            _nitro_err->code = nullptr;
-            _nitro_err->stackTrace = nullptr;
-        } else {
-            // async: _nitro_err is null — route exception to TLS slot.
-            nitro_report_error([e.name UTF8String], [e.reason UTF8String], nullptr, nullptr);
-        }
-    }
-#else
-    _nitro_ar_call_resumeSession();
-#endif
+extern void _nitro_ar_call_resumeSession_async(int64_t err_ptr, int64_t dart_port);
+void nitro_ar_resume_session_dispatch(int64_t instanceId, NitroError* _nitro_err, int64_t dart_port) {
+    if (_nitro_err) { _nitro_err->hasError = 0; }
+    _nitro_ar_call_resumeSession_async((int64_t)(uintptr_t)_nitro_err, dart_port);
 }
 
 extern int8_t _nitro_ar_call_isTracking(void);
@@ -1400,89 +1271,6 @@ NITRO_EXPORT void nitro_ar_nitro_free(void* ptr) { if (ptr) { free(ptr); } }
 NITRO_EXPORT void* nitro_ar_nitro_alloc(size_t size) { return malloc(size); }
 
 } // extern "C"
-void nitro_ar_release_Vector3(void* ptr);
-void nitro_ar_release_Quaternion(void* ptr);
-void nitro_ar_release_BoundingBox(void* ptr);
-void nitro_ar_release_PackageDimensions(void* ptr);
-void nitro_ar_release_RawDepthMap(void* ptr);
-NITRO_EXPORT void nitro_ar_get_greeting_dispatch(int64_t instanceId, const char* name, NitroError* _nitro_err, int64_t dart_port) {
-    if (_nitro_err) { _nitro_err->hasError = 0; }
-    std::string _c_name(name ? name : ""); const bool _n_name = name == nullptr;
-    g_nitro_pool_nitro_ar.enqueue([=]() mutable {
-        nitro_ar_clear_error();
-        const char* _r = nitro_ar_get_greeting(instanceId, _n_name ? nullptr : _c_name.c_str());
-        NitroError* _e = nitro_ar_get_error();
-        if (_e->hasError) { _nitro_move_err(_nitro_err, _e); _nitro_post_null(dart_port); return; }
-        _nitro_post_str_owned(dart_port, (char*)_r);
-    });
-}
-
-NITRO_EXPORT void nitro_ar_check_camera_permission_dispatch(int64_t instanceId, NitroError* _nitro_err, int64_t dart_port) {
-    if (_nitro_err) { _nitro_err->hasError = 0; }
-    g_nitro_pool_nitro_ar.enqueue([=]() mutable {
-        nitro_ar_clear_error();
-        int8_t _r = nitro_ar_check_camera_permission(instanceId);
-        NitroError* _e = nitro_ar_get_error();
-        if (_e->hasError) { _nitro_move_err(_nitro_err, _e); _nitro_post_null(dart_port); return; }
-        _nitro_post_bool(dart_port, _r);
-    });
-}
-
-NITRO_EXPORT void nitro_ar_request_camera_permission_dispatch(int64_t instanceId, NitroError* _nitro_err, int64_t dart_port) {
-    if (_nitro_err) { _nitro_err->hasError = 0; }
-    g_nitro_pool_nitro_ar.enqueue([=]() mutable {
-        nitro_ar_clear_error();
-        int8_t _r = nitro_ar_request_camera_permission(instanceId);
-        NitroError* _e = nitro_ar_get_error();
-        if (_e->hasError) { _nitro_move_err(_nitro_err, _e); _nitro_post_null(dart_port); return; }
-        _nitro_post_bool(dart_port, _r);
-    });
-}
-
-NITRO_EXPORT void nitro_ar_start_session_dispatch(int64_t instanceId, NitroError* _nitro_err, int64_t dart_port) {
-    if (_nitro_err) { _nitro_err->hasError = 0; }
-    g_nitro_pool_nitro_ar.enqueue([=]() mutable {
-        nitro_ar_clear_error();
-        nitro_ar_start_session(instanceId);
-        NitroError* _e = nitro_ar_get_error();
-        if (_e->hasError) { _nitro_move_err(_nitro_err, _e); _nitro_post_null(dart_port); return; }
-        _nitro_post_null(dart_port);
-    });
-}
-
-NITRO_EXPORT void nitro_ar_stop_session_dispatch(int64_t instanceId, NitroError* _nitro_err, int64_t dart_port) {
-    if (_nitro_err) { _nitro_err->hasError = 0; }
-    g_nitro_pool_nitro_ar.enqueue([=]() mutable {
-        nitro_ar_clear_error();
-        nitro_ar_stop_session(instanceId);
-        NitroError* _e = nitro_ar_get_error();
-        if (_e->hasError) { _nitro_move_err(_nitro_err, _e); _nitro_post_null(dart_port); return; }
-        _nitro_post_null(dart_port);
-    });
-}
-
-NITRO_EXPORT void nitro_ar_pause_session_dispatch(int64_t instanceId, NitroError* _nitro_err, int64_t dart_port) {
-    if (_nitro_err) { _nitro_err->hasError = 0; }
-    g_nitro_pool_nitro_ar.enqueue([=]() mutable {
-        nitro_ar_clear_error();
-        nitro_ar_pause_session(instanceId);
-        NitroError* _e = nitro_ar_get_error();
-        if (_e->hasError) { _nitro_move_err(_nitro_err, _e); _nitro_post_null(dart_port); return; }
-        _nitro_post_null(dart_port);
-    });
-}
-
-NITRO_EXPORT void nitro_ar_resume_session_dispatch(int64_t instanceId, NitroError* _nitro_err, int64_t dart_port) {
-    if (_nitro_err) { _nitro_err->hasError = 0; }
-    g_nitro_pool_nitro_ar.enqueue([=]() mutable {
-        nitro_ar_clear_error();
-        nitro_ar_resume_session(instanceId);
-        NitroError* _e = nitro_ar_get_error();
-        if (_e->hasError) { _nitro_move_err(_nitro_err, _e); _nitro_post_null(dart_port); return; }
-        _nitro_post_null(dart_port);
-    });
-}
-
 #endif
 
 #if defined(__APPLE__)

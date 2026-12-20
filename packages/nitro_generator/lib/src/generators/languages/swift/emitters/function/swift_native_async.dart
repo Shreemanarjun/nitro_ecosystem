@@ -1,7 +1,8 @@
 part of '../swift_function_emitter.dart';
 
-// The `@_cdecl` stub body of a `@nitroNativeAsync` method: start a detached
-// task and post its result (or an error) to the Dart port.
+// The `@_cdecl` stub body of a `@nitroNativeAsync` method (and the
+// bridge-dispatched `@nitroAsync` twin, with [symbolSuffix] `_async`): start a
+// detached task and post its result (or an error) to the Dart port.
 
 void _emitNativeAsync(
   CodeWriter writer,
@@ -20,9 +21,11 @@ void _emitNativeAsync(
   required bool isTypedDataReturn,
   required bool isVariantRet,
   required bool isCustomTypeReturn,
+  String symbolSuffix = '',
 }) {
-  writer.line('@_cdecl("_${spec.namespace}_call_${func.dartName}")');
-  writer.line('public func _${spec.namespace}_call_${func.dartName}($params${params.isNotEmpty ? ", " : ""}_ errPtr: Int64, _ dartPort: Int64) {');
+  final cFunc = '_${spec.namespace}_call_${func.dartName}$symbolSuffix';
+  writer.line('@_cdecl("$cFunc")');
+  writer.line('public func $cFunc($params${params.isNotEmpty ? ", " : ""}_ errPtr: Int64, _ dartPort: Int64) {');
   // Fresh-per-call NitroError* whose address Dart passed as errPtr (see
   // NitroRuntime.throwIfOutParamErrorAndFree) — unlike sync's one
   // instance-owned slot, native-async calls aren't serialized so each call
@@ -91,15 +94,24 @@ void _emitNativeAsync(
       .join(', ');
 
   writer.line('    guard let impl = ${spec.dartClassName}Registry.impl else {');
-  writer.line('        if let _errPtr = _errPtr {');
-  writer.line('            _errPtr.pointee.hasError = 1');
-  writer.line('            _errPtr.pointee.name = UnsafePointer(strdup("NotRegistered"))');
-  writer.line('            _errPtr.pointee.message = UnsafePointer(strdup(${spec.dartClassName}Registry.notRegisteredReason))');
-  writer.line('        }');
-  writer.line('        var _null = Dart_CObject()');
-  writer.line('        _null.type = Dart_CObject_kNull');
-  writer.line('        _ = ${_libStem(spec)}_nitro_post(dartPort, &_null)');
-  writer.line('        return');
+  if (func.isResult) {
+    writer.line('        let _blob = _nitroEncodeResultError("${spec.dartClassName} is not registered")');
+    writer.line('        var _obj = Dart_CObject()');
+    writer.line('        _obj.type = Dart_CObject_kInt64');
+    writer.line('        _obj.value.as_int64 = _blob != nil ? Int64(bitPattern: UInt64(UInt(bitPattern: _blob!))) : 0');
+    writer.line('        _ = ${_libStem(spec)}_nitro_post(dartPort, &_obj)');
+    writer.line('        return');
+  } else {
+    writer.line('        if let _errPtr = _errPtr {');
+    writer.line('            _errPtr.pointee.hasError = 1');
+    writer.line('            _errPtr.pointee.name = UnsafePointer(strdup("NotRegistered"))');
+    writer.line('            _errPtr.pointee.message = UnsafePointer(strdup(${spec.dartClassName}Registry.notRegisteredReason))');
+    writer.line('        }');
+    writer.line('        var _null = Dart_CObject()');
+    writer.line('        _null.type = Dart_CObject_kNull');
+    writer.line('        _ = ${_libStem(spec)}_nitro_post(dartPort, &_null)');
+    writer.line('        return');
+  }
   writer.line('    }');
   // Pre-decode nullable prim/DateTime pointer params BEFORE Task.detached.
   // The Dart Arena holding these pointers is freed synchronously after the C fn returns,
@@ -159,9 +171,22 @@ void _emitNativeAsync(
   writer.line('    Task.detached {');
   writer.line('        do {');
 
-  final retName = func.returnType.name;
-  final retBaseName = bareTypeName(retName);
-  final isNullableRet = func.returnType.isNullable || retName.endsWith('?');
+  final rawRetName = func.returnType.name;
+  final retBaseName = bareTypeName(rawRetName);
+  final isNullableRet = func.returnType.isNullable || rawRetName.endsWith('?');
+  final retName = isNullableRet ? '$retBaseName?' : retBaseName;
+  if (func.isResult) {
+    writer.line('        let _result = try await impl.${func.dartName}($callArgs)');
+    writer.line('        let _blob: UnsafeMutablePointer<UInt8>? = { () -> UnsafeMutablePointer<UInt8>? in');
+    final encode = CodeWriter();
+    _emitResultOk(encode, func, spec, '_result', '            ');
+    writer.raw(encode.toString());
+    writer.line('        }()');
+    writer.line('        var _obj = Dart_CObject()');
+    writer.line('        _obj.type = Dart_CObject_kInt64');
+    writer.line('        _obj.value.as_int64 = _blob != nil ? Int64(bitPattern: UInt64(UInt(bitPattern: _blob!))) : 0');
+    writer.line('        _ = ${_libStem(spec)}_nitro_post(dartPort, &_obj)');
+  } else {
   switch (retName) {
     case _ when isVoid:
       writer.line('        try await impl.${func.dartName}($callArgs)');
@@ -390,21 +415,30 @@ void _emitNativeAsync(
       }
       writer.line('        _ = ${_libStem(spec)}_nitro_post(dartPort, &_obj)');
   }
+  }
 
   writer.line('        } catch {');
-  writer.line('            if let _errPtr = _errPtr {');
-  writer.line('                let _nsErr = error as NSError');
-  writer.line('                _errPtr.pointee.hasError = 1');
-  // NitroError.name/.message are `const char*` in C, bridged to Swift as
-  // UnsafePointer<CChar>? (immutable) — strdup returns UnsafeMutablePointer<CChar>?,
-  // which needs the explicit failable UnsafePointer(_:) conversion (Swift
-  // does not implicitly convert mutable->immutable pointers on assignment).
-  writer.line('                _errPtr.pointee.name = UnsafePointer(strdup(_nsErr.domain))');
-  writer.line('                _errPtr.pointee.message = UnsafePointer(strdup(_nsErr.localizedDescription))');
-  writer.line('            }');
-  writer.line('            var _null = Dart_CObject()');
-  writer.line('            _null.type = Dart_CObject_kNull');
-  writer.line('            _ = ${_libStem(spec)}_nitro_post(dartPort, &_null)');
+  if (func.isResult) {
+    writer.line('            let _blob = _nitroEncodeResultError(error)');
+    writer.line('            var _obj = Dart_CObject()');
+    writer.line('            _obj.type = Dart_CObject_kInt64');
+    writer.line('            _obj.value.as_int64 = _blob != nil ? Int64(bitPattern: UInt64(UInt(bitPattern: _blob!))) : 0');
+    writer.line('            _ = ${_libStem(spec)}_nitro_post(dartPort, &_obj)');
+  } else {
+    writer.line('            if let _errPtr = _errPtr {');
+    writer.line('                let _nsErr = error as NSError');
+    writer.line('                _errPtr.pointee.hasError = 1');
+    // NitroError.name/.message are `const char*` in C, bridged to Swift as
+    // UnsafePointer<CChar>? (immutable) — strdup returns UnsafeMutablePointer<CChar>?,
+    // which needs the explicit failable UnsafePointer(_:) conversion (Swift
+    // does not implicitly convert mutable->immutable pointers on assignment).
+    writer.line('                _errPtr.pointee.name = UnsafePointer(strdup(_nsErr.domain))');
+    writer.line('                _errPtr.pointee.message = UnsafePointer(strdup(_nsErr.localizedDescription))');
+    writer.line('            }');
+    writer.line('            var _null = Dart_CObject()');
+    writer.line('            _null.type = Dart_CObject_kNull');
+    writer.line('            _ = ${_libStem(spec)}_nitro_post(dartPort, &_null)');
+  }
   writer.line('        }');
   writer.line('    }');
   writer.line('}');
