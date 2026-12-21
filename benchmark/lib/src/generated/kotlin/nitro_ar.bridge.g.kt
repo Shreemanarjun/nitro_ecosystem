@@ -889,7 +889,7 @@ object NitroArJniBridge {
     @JvmStatic fun nitro_ar_register_detected_packages_stream_call(instanceId: Long, dartPort: Long) {
         val impl = _implementations[instanceId] ?: return
         _streamJobs[Pair("detectedPackages", dartPort)] = CoroutineScope(Dispatchers.Default).launch(start = CoroutineStart.UNDISPATCHED) {
-            impl.detectedPackages.collect { item -> 
+            impl.detectedPackages.collect { item ->
                 if (!emit_detectedPackages(dartPort, item.encode())) {
                     _streamJobs.remove(Pair("detectedPackages", dartPort))?.cancel()
                     return@collect
@@ -905,7 +905,7 @@ object NitroArJniBridge {
     @JvmStatic fun nitro_ar_register_live_tracking_updates_stream_call(instanceId: Long, dartPort: Long) {
         val impl = _implementations[instanceId] ?: return
         _streamJobs[Pair("liveTrackingUpdates", dartPort)] = CoroutineScope(Dispatchers.Default).launch(start = CoroutineStart.UNDISPATCHED) {
-            impl.liveTrackingUpdates.collect { item -> 
+            impl.liveTrackingUpdates.collect { item ->
                 if (!emit_liveTrackingUpdates(dartPort, item.encode())) {
                     _streamJobs.remove(Pair("liveTrackingUpdates", dartPort))?.cancel()
                     return@collect

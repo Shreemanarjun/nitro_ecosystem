@@ -277,11 +277,11 @@ void HybridBenchmarkCpp::emit_pointBurstPerItem(BenchmarkPoint item) {
     for (int64_t _port : _ports) {
         BenchmarkPoint* st_ptr = (BenchmarkPoint*)malloc(sizeof(BenchmarkPoint));
         if (!st_ptr) { break; }
-        *st_ptr = item;
+        *st_ptr = _nitro_clone_BenchmarkPoint(item);
         obj.type = Dart_CObject_kInt64;
         obj.value.as_int64 = (intptr_t)st_ptr;
         if (!Dart_PostCObject_DL(_port, &obj)) {
-            free(st_ptr);
+            benchmark_cpp_release_BenchmarkPoint(st_ptr);
             g_ports_pointBurstPerItem.remove(_port);
         }
     }
@@ -294,11 +294,11 @@ void HybridBenchmarkCpp::emit_pointBurstBatched(BenchmarkPoint item) {
     for (int64_t _port : _ports) {
         BenchmarkPoint* st_ptr = (BenchmarkPoint*)malloc(sizeof(BenchmarkPoint));
         if (!st_ptr) { break; }
-        *st_ptr = item;
+        *st_ptr = _nitro_clone_BenchmarkPoint(item);
         obj.type = Dart_CObject_kInt64;
         obj.value.as_int64 = (intptr_t)st_ptr;
         if (!Dart_PostCObject_DL(_port, &obj)) {
-            free(st_ptr);
+            benchmark_cpp_release_BenchmarkPoint(st_ptr);
             g_ports_pointBurstBatched.remove(_port);
         }
     }
@@ -333,11 +333,11 @@ void HybridBenchmarkCpp::emit_dataStream(BenchmarkPoint item) {
     for (int64_t _port : _ports) {
         BenchmarkPoint* st_ptr = (BenchmarkPoint*)malloc(sizeof(BenchmarkPoint));
         if (!st_ptr) { break; }
-        *st_ptr = item;
+        *st_ptr = _nitro_clone_BenchmarkPoint(item);
         obj.type = Dart_CObject_kInt64;
         obj.value.as_int64 = (intptr_t)st_ptr;
         if (!Dart_PostCObject_DL(_port, &obj)) {
-            free(st_ptr);
+            benchmark_cpp_release_BenchmarkPoint(st_ptr);
             g_ports_dataStream.remove(_port);
         }
     }
@@ -350,11 +350,11 @@ void HybridBenchmarkCpp::emit_boxStream(BenchmarkBox item) {
     for (int64_t _port : _ports) {
         BenchmarkBox* st_ptr = (BenchmarkBox*)malloc(sizeof(BenchmarkBox));
         if (!st_ptr) { break; }
-        *st_ptr = item;
+        *st_ptr = _nitro_clone_BenchmarkBox(item);
         obj.type = Dart_CObject_kInt64;
         obj.value.as_int64 = (intptr_t)st_ptr;
         if (!Dart_PostCObject_DL(_port, &obj)) {
-            free(st_ptr);
+            benchmark_cpp_release_BenchmarkBox(st_ptr);
             g_ports_boxStream.remove(_port);
         }
     }
