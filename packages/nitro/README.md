@@ -153,7 +153,7 @@ abstract class Camera extends HybridObject {
 | `Backpressure.bufferDrop` | Kotlin/Swift ring buffer — oldest item dropped when full |
 | `Backpressure.batch` | No producer-side buffer |
 
-Since 0.7.7 every stream is delivered through the library's completion batcher: items native emits while Dart is still handling the previous message travel together in the next one, in order, none dropped. The mode shapes only the Kotlin/Swift side, where the producer's `Flow`/Combine buffer applies it before the item reaches the bridge; C++ producers deliver every item.
+Since 0.7.7 every stream is delivered through the library's completion batcher: items native emits while Dart is still handling the previous message travel together in the next one, in order, none dropped. The mode shapes only the Kotlin/Swift side, where the producer's `Flow`/Combine buffer applies it before the item reaches the bridge; C++ producers deliver every item. Supported item types include `Map<String, V>`, `NitroAnyMap`, `AnyNativeObject`, `@HybridStruct` (the proxy path below), `@HybridRecord`, `@NitroVariant`, enums, TypedData, primitives and nullable variants.
 
 ### 5. Zero-copy proxy streaming for `@HybridStruct`
 

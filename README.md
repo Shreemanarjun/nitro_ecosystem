@@ -540,6 +540,8 @@ Stream<double> get audioSamples;
 
 Since 0.7.7 every stream is delivered through the library's completion batcher: items native emits while Dart is still handling the previous message travel together in the next one, in order, none dropped. The mode shapes only the Kotlin/Swift side, where the producer's `Flow`/Combine buffer applies it before the item reaches the bridge; C++ producers deliver every item.
 
+**Supported `Stream<T>` item types** (non-null and nullable where the type allows): primitives, `String`, `DateTime`, `uint64`, TypedData (`Uint8List`, `Float32List`, …), `@HybridEnum`, `@HybridStruct`, `@HybridRecord`, `@NitroVariant`, `Map<String, V>`, `NitroAnyMap`, and `AnyNativeObject`. Container-only or user-codec shapes — `List<T>`, tuples, `@NitroCustomType`, nested maps and non-String-key maps — are rejected at validation time rather than generating a broken bridge.
+
 #### Zero-copy proxy streaming for `@HybridStruct` items
 
 When a `@NitroStream` item type is a `@HybridStruct`, the generator emits a **proxy class** that extends the value type and reads every field lazily from native heap memory — no fields are copied until accessed, and a `NativeFinalizer` frees the native struct automatically on GC:
@@ -1052,7 +1054,6 @@ The generator validates your spec before emitting any code:
 | **W002** | Warning | Non-nullable `@HybridEnum` named param with no default |
 | **W003** | Warning | Non-nullable `@HybridStruct` named param with no default |
 | **W004** | Warning | `Stream<T>` getter without `@NitroStream` annotation |
-| **W005** | Warning | `Map<String, @HybridRecord>` stream item type is not type-safe |
 | **W008** | Warning | Web + `@nitroAsync` — runs inline on the main thread |
 | **W009** | Warning | Web + `@zeroCopy` — one bulk copy, not a true zero-copy view |
 

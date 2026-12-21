@@ -8,7 +8,6 @@
 
 import 'package:nitro_generator/src/bridge_item_kind.dart';
 import 'package:nitro_generator/src/generators/languages/c_bridge/cpp_bridge_generator.dart';
-import 'package:nitro_generator/src/generators/languages/c_bridge/cpp_header_generator.dart';
 import 'package:nitro_generator/src/generators/languages/cpp_native/cpp_interface_generator.dart';
 import 'package:nitro_generator/src/generators/languages/dart/dart_ffi_generator.dart';
 import 'package:nitro_generator/src/generators/languages/kotlin/kotlin_generator.dart';
