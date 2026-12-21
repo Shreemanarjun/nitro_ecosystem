@@ -431,6 +431,48 @@ void main() {
       expect(body, contains('else { obj.type = Dart_CObject_kInt64; obj.value.as_int64 = (intptr_t)item; }'));
     });
 
+    test('Swift struct shadow frees owned String, TypedData and nested fields on failed stream post', () {
+      final inner = BridgeStruct(
+        name: 'Inner',
+        packed: false,
+        fields: [
+          BridgeField(name: 'label', type: BridgeType(name: 'String')),
+          BridgeField(name: 'bytes', type: BridgeType(name: 'Uint8List')),
+        ],
+      );
+      final outer = BridgeStruct(
+        name: 'Outer',
+        packed: false,
+        fields: [
+          BridgeField(name: 'note', type: BridgeType(name: 'String?', isNullable: true)),
+          BridgeField(name: 'child', type: BridgeType(name: 'Inner')),
+          BridgeField(name: 'shared', type: BridgeType(name: 'Uint8List'), zeroCopy: true),
+        ],
+      );
+      final swift = SwiftGenerator.generate(_swiftSpec(BridgeType(name: 'Outer'), structs: [inner, outer]));
+      String helperBody(String name) {
+        final start = swift.indexOf('static func freeOwnedFields(_ ptr: UnsafeMutablePointer<_${name}C>)');
+        expect(start, isNot(-1), reason: '$name freeOwnedFields missing');
+        return swift.substring(start, swift.indexOf('\n  }', start));
+      }
+
+      final outerBody = helperBody('Outer');
+      expect(outerBody, contains('if let v = ptr.pointee.note { free(v); ptr.pointee.note = nil }'));
+      expect(outerBody, contains('_InnerC.freeOwnedFields(v)'));
+      expect(outerBody, contains('v.deallocate()'));
+      expect(outerBody, isNot(contains('shared')), reason: 'zero-copy buffers are borrowed, not owned');
+
+      final innerBody = helperBody('Inner');
+      expect(innerBody, contains('if let v = ptr.pointee.label { free(v); ptr.pointee.label = nil }'));
+      expect(innerBody, contains('if let v = ptr.pointee.bytes { v.deallocate(); ptr.pointee.bytes = nil }'));
+
+      final failStart = swift.indexOf('if !emitCb(dartPort, UnsafeMutableRawPointer(ptr)) {');
+      expect(failStart, isNot(-1));
+      final failBody = swift.substring(failStart, swift.indexOf('ModRegistry._eventsCancellables', failStart));
+      expect(failBody, contains('_OuterC.freeOwnedFields(ptr)'));
+      expect(failBody.indexOf('_OuterC.freeOwnedFields(ptr)'), lessThan(failBody.indexOf('ptr.deallocate()')));
+    });
+
     test('Swift shim handles AnyNativeObject non-null / nullable and pointer-backed maps', () {
       final nonNull = _swiftShimBody(CppBridgeGenerator.generate(_mixedSpec('events', _anyObjectType)));
       expect(nonNull, contains('static bool _emit_events_to_dart(int64_t dartPort, int64_t item)'));
@@ -471,6 +513,40 @@ void main() {
       expect(out, contains('val events: Flow<Map<String, Long>?>'));
       expect(out, contains('external fun emit_events(dartPort: Long, item: ByteArray?): Boolean'));
       expect(out, contains('item?.let { nitroEncodeMap(it, 1)'));
+    });
+
+    test('Map stream with a local variant value still emits RecordReader/RecordWriter helpers', () {
+      final spec = BridgeSpec(
+        dartClassName: 'Mod',
+        lib: 'mod',
+        namespace: 'mod',
+        iosImpl: NativeImpl.swift,
+        androidImpl: NativeImpl.kotlin,
+        sourceUri: 'mod.native.dart',
+        variants: [
+          BridgeVariant(
+            name: 'Choice',
+            cases: [
+              BridgeVariantCase(
+                name: 'Accepted',
+                label: 'accepted',
+                fields: [BridgeRecordField(name: 'id', dartType: 'String', kind: RecordFieldKind.primitive)],
+              ),
+              BridgeVariantCase(name: 'Rejected', label: 'rejected', fields: []),
+            ],
+          ),
+        ],
+        streams: [
+          _stream('events', BridgeType(name: 'Map<String, Choice>', isRecord: true, isMap: true)),
+        ],
+      );
+      final out = KotlinGenerator.generate(spec);
+      expect(out, contains('sealed class Choice'));
+      expect(out, contains('val events: Flow<Map<String, Choice>>'));
+      expect(out, contains('class RecordReader(val buf: java.nio.ByteBuffer)'));
+      expect(out, contains('class RecordWriter {'));
+      expect(out, contains('fun fromReader(r: RecordReader): Choice'));
+      expect(out, contains('fun writeFields(_nitroW: RecordWriter)'));
     });
 
     test('NitroAnyMap stream encodes through NitroAnyMapCodec and emits the helper', () {

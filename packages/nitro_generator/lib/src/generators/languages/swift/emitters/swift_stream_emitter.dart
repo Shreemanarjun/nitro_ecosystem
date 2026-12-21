@@ -154,6 +154,7 @@ class SwiftStreamEmitter {
         writer.line('${indent}let ptr = UnsafeMutablePointer<_${itemName}C>.allocate(capacity: 1)');
         writer.line('${indent}ptr.initialize(to: _${itemName}C.fromSwift(item))');
         writer.line('${indent}if !emitCb(dartPort, UnsafeMutableRawPointer(ptr)) {');
+        writer.line('$indent    _${itemName}C.freeOwnedFields(ptr)');
         writer.line('$indent    ptr.deinitialize(count: 1)');
         writer.line('$indent    ptr.deallocate()');
         writer.line('$indent    $cancel');

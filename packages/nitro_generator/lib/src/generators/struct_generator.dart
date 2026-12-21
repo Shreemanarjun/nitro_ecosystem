@@ -748,6 +748,29 @@ class StructGenerator {
       s.writeln('  }');
       s.writeln();
 
+      // freeOwnedFields: releases the heap memory fromSwift allocated for
+      // String, copied TypedData and nested struct fields. Used when a shadow
+      // is discarded in Swift (e.g. a failed stream post) instead of handed to
+      // Dart, which frees it through the generated C release symbol.
+      s.writeln('  static func freeOwnedFields(_ ptr: UnsafeMutablePointer<_${st.name}C>) {');
+      for (final f in st.fields) {
+        final base = bareTypeName(f.type.name);
+        if (base == 'String') {
+          s.writeln('    if let v = ptr.pointee.${f.name} { free(v); ptr.pointee.${f.name} = nil }');
+        } else if (f.type.isTypedData && !f.zeroCopy) {
+          s.writeln('    if let v = ptr.pointee.${f.name} { v.deallocate(); ptr.pointee.${f.name} = nil }');
+        } else if (structNames.contains(base)) {
+          s.writeln('    if let v = ptr.pointee.${f.name} {');
+          s.writeln('      _${base}C.freeOwnedFields(v)');
+          s.writeln('      v.deinitialize(count: 1)');
+          s.writeln('      v.deallocate()');
+          s.writeln('      ptr.pointee.${f.name} = nil');
+          s.writeln('    }');
+        }
+      }
+      s.writeln('  }');
+      s.writeln();
+
       // toSwift: convert C shadow → user-facing struct (for received params)
       s.writeln('  func toSwift() -> ${st.name} {');
       // Pre-compute any typed-data arrays

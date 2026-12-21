@@ -78,15 +78,18 @@ class KotlinGenerator {
       }
       writer.raw(varWriter.toString());
     }
-    // Emit RecordReader/RecordWriter Kotlin helper classes when variant bridge functions exist.
+    // Emit RecordReader/RecordWriter Kotlin helper classes whenever a variant
+    // is declared locally, not only when a function names it directly: the
+    // sealed class and Map<String, Variant> codecs use both classes too.
     final hasResultFunctions = spec.functions.any((f) => f.isResult);
     final usesMaps = KotlinMapEmitter.usesMaps(spec);
-    if (hasVariantBridge || hasResultFunctions || usesMaps) {
+    final needsRecordTypes = hasVariants || hasVariantBridge;
+    if (needsRecordTypes || hasResultFunctions || usesMaps) {
       _emitKotlinBridgeHelpers(
         writer,
-        hasVariantBridge: hasVariantBridge,
+        hasVariantBridge: needsRecordTypes,
         hasResult: hasResultFunctions,
-        emitRecordHelpers: spec.nativeRecordTypes.isEmpty && (hasVariantBridge || usesMaps),
+        emitRecordHelpers: spec.nativeRecordTypes.isEmpty && (needsRecordTypes || usesMaps),
       );
     }
     if (usesMaps) KotlinMapEmitter.emitHelpers(writer);
