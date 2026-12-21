@@ -37,7 +37,7 @@ void _emitJniSwiftPrologue(
   // Record types used in streams: cache class + encode() method ID for JNI emit
   final emittedRecordGlobals = <String>{};
   for (final stream in spec.streams) {
-    if (stream.itemType.isRecord) {
+    if (stream.itemType.isPlainRecord) {
       final recName = bareTypeName(stream.itemType.name);
       if (emittedRecordGlobals.add(recName)) {
         writer.line('static jclass g_cls_$recName = nullptr;');

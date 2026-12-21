@@ -10,7 +10,7 @@ void _emitStreamImpls(CodeWriter writer, BridgeSpec spec) {
     final isNullable = stream.itemType.isNullable || itemType.endsWith('?');
     final isMap = stream.itemType.isMap;
     final isAnyMap = stream.itemType.isAnyMap;
-    final isRecord = stream.itemType.isRecord && !isMap && !isAnyMap;
+    final isRecord = stream.itemType.isPlainRecord;
     final isStruct = spec.isStructName(itemType);
 
     final String unpackExpr;

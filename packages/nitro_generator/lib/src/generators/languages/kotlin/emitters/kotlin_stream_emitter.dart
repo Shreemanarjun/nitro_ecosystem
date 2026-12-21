@@ -61,7 +61,7 @@ class KotlinStreamEmitter {
     if (stream.itemType.isMap || stream.itemType.isAnyMap) {
       return KotlinMapEmitter.encodeExpr(stream.itemType, spec, 'item');
     }
-    if (stream.itemType.isRecord || mapper.variantNames.contains(base) || mapper.recordNames.contains(base)) {
+    if (stream.itemType.isPlainRecord || mapper.variantNames.contains(base) || mapper.recordNames.contains(base)) {
       return 'item${isNullable ? '?' : ''}.encode()';
     }
     return 'item';

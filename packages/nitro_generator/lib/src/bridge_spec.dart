@@ -619,6 +619,11 @@ class BridgeType {
     return BridgeTypeKind.primitive;
   }
 
+  /// True for a named @HybridRecord type — excludes `Map<String, V>` and
+  /// NitroAnyMap, which also carry `isRecord` for their framed wire but have
+  /// their own codecs and must not use record-class JNI caches.
+  bool get isPlainRecord => isRecord && !isMap && !isAnyMap;
+
   /// True when the type is a Dart TypedData (Uint8List, Float32List, etc.)
   bool get isTypedData =>
       name.startsWith('Uint8List') ||

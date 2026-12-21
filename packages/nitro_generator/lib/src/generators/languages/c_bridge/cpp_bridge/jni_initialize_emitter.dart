@@ -128,7 +128,7 @@ void _emitJniInitializeAndPostHelpers(
   // Cache record class + encode() method IDs for record-typed stream items
   final cachedRecordClasses = <String>{};
   for (final stream in spec.streams) {
-    if (stream.itemType.isRecord) {
+    if (stream.itemType.isPlainRecord) {
       final recName = bareTypeName(stream.itemType.name);
       if (cachedRecordClasses.add(recName)) {
         final jniRecClass = '${spec.jniPackageOf(recName)}/$recName';

@@ -39,11 +39,16 @@ void _emitFunctionImpls(CodeWriter writer, BridgeSpec spec) {
     }
 
     final needsArena = func.params.any((p) {
-      if (p.type.isAnyMap) return true; // maps are not classified by BridgeItemKind
+      if (p.type.isAnyMap || p.type.isMap) return true; // map encoders allocate into the arena
       if (spec.isCustomTypeName(p.type.baseName)) return true; // custom type codec encode needs arena
       if (typedDataZeroCopy(p)) return false; // .address — no arena
       final kind = classifyBridgeItem(p.type, spec);
-      return kind.isStringKind || kind.isRecordKind || kind.isStructKind || kind.isVariantKind || kind.isNullablePrimitive || p.type.isTypedData;
+      return kind.isStringKind ||
+          kind.isRecordKind ||
+          kind.isStructKind ||
+          kind.isVariantKind ||
+          kind.isNullablePrimitive ||
+          p.type.isTypedData;
     });
 
     final callArgs = func.params

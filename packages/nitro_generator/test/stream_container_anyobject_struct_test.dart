@@ -242,6 +242,41 @@ void main() {
       expect(out, contains('NitroRuntime.openStream<PointProxy?>'));
       expect(out, contains('Stream<Point?> get events'));
     });
+
+    test('Map and NitroAnyMap params still allocate the Arena their encoders use', () {
+      final map = BridgeType(name: 'Map<String, int>', isRecord: true, isMap: true);
+      final anyMap = BridgeType(name: 'NitroAnyMap', isAnyMap: true);
+      final spec = BridgeSpec(
+        dartClassName: 'Mod',
+        lib: 'mod',
+        namespace: 'mod',
+        iosImpl: NativeImpl.swift,
+        androidImpl: NativeImpl.kotlin,
+        webImpl: NativeImpl.wasm,
+        sourceUri: 'mod.native.dart',
+        functions: [
+          BridgeFunction(
+            dartName: 'echoMap',
+            cSymbol: 'mod_echo_map',
+            isAsync: false,
+            returnType: map,
+            params: [BridgeParam(name: 'value', type: map)],
+          ),
+          BridgeFunction(
+            dartName: 'echoAnyMapAsync',
+            cSymbol: 'mod_echo_any_map_async',
+            isAsync: true,
+            returnType: BridgeType(name: 'NitroAnyMap', isAnyMap: true, isFuture: true),
+            params: [BridgeParam(name: 'value', type: anyMap)],
+          ),
+        ],
+      );
+      final out = DartFfiGenerator.generateFfiLibrary(spec);
+      expect(out, contains('_nitroEncodeMapBinaryInt(value, arena)'));
+      expect(out, contains('withArena((arena) {'));
+      expect(out, contains('value.toNative(arena)'));
+      expect(out, contains('final arena = Arena();'));
+    });
   });
 
   group('Web bridge generation', () {
@@ -433,6 +468,21 @@ void main() {
       expect(body, contains('Dart_CObject_kNull'));
       expect(body, contains('pack_Point_from_jni(env, item)'));
       expect(body, isNot(contains('pack_Point?_from_jni')));
+    });
+
+    test('Map and NitroAnyMap streams do not generate record-class JNI caches', () {
+      for (final item in [_mapType, _anyMapType]) {
+        final cpp = CppBridgeGenerator.generate(_mixedSpec('events', item));
+        for (final forbidden in [
+          'g_cls_Map<String, int>',
+          'g_mid_Map<String, int>_encode',
+          'g_cls_NitroAnyMap',
+          'g_mid_NitroAnyMap_encode',
+          'FindClass("nitro/mod_module/Map<String, int>")',
+        ]) {
+          expect(cpp, isNot(contains(forbidden)), reason: '${item.name}: $forbidden');
+        }
+      }
     });
 
     test('JNI emits map bytes for Map and NitroAnyMap and supports nullable nulls', () {

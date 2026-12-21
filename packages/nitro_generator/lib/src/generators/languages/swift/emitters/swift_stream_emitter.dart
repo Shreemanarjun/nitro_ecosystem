@@ -106,7 +106,7 @@ class SwiftStreamEmitter {
     final isMapItem = stream.itemType.isMap;
     final isAnyMapItem = stream.itemType.isAnyMap;
     final isStructItem = spec.isStructName(itemName);
-    final isRecordItem = stream.itemType.isRecord && !isMapItem && !isAnyMapItem;
+    final isRecordItem = stream.itemType.isPlainRecord;
     final isEnumItem = spec.isEnumName(itemName);
     final isVariantItem = spec.isVariantName(itemName);
     final cancel = '${spec.dartClassName}Registry._${stream.dartName}Cancellables.removeValue(forKey: dartPort)?.cancel()';
