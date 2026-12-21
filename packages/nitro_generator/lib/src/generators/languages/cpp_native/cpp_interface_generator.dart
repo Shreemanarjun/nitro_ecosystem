@@ -657,6 +657,8 @@ class CppInterfaceGenerator {
         return 'int64_t';
       case 'int64':
         return 'int64_t';
+      case 'AnyNativeObject':
+        return 'int64_t';
       case 'uint64':
         return 'uint64_t';
       // DateTime bridges as int64 milliseconds-since-epoch (L11).
