@@ -40,15 +40,8 @@ extension _StreamRules on _Rules {
       // Stream items are intentionally limited to by-value/wire-ready kinds.
       // Containers without a stream codec (List/Set/tuples) and user custom
       // types must be rejected here rather than emitting broken bridges.
-      final hasStreamCodec =
-          stream.itemType.isMap ||
-          stream.itemType.isAnyMap ||
-          !(RegExp(r'^(List|Set)<').hasMatch(iName) || stream.itemType.isTuple || spec.isCustomTypeName(itemBase));
-      if (!hasStreamCodec ||
-          (!stream.itemType.isMap &&
-              !stream.itemType.isAnyMap &&
-              !_isKnownType(iName, knownTypes) &&
-              !_isKnownType(stream.itemType.name, knownTypes))) {
+      final hasStreamCodec = stream.itemType.isMap || stream.itemType.isAnyMap || !(RegExp(r'^(List|Set)<').hasMatch(iName) || stream.itemType.isTuple || spec.isCustomTypeName(itemBase));
+      if (!hasStreamCodec || (!stream.itemType.isMap && !stream.itemType.isAnyMap && !_isKnownType(iName, knownTypes) && !_isKnownType(stream.itemType.name, knownTypes))) {
         issues.add(
           ValidationIssue(
             severity: ValidationSeverity.error,
@@ -105,7 +98,6 @@ extension _StreamRules on _Rules {
             ),
           );
         }
-
       }
     }
   }

@@ -93,9 +93,7 @@ class KotlinGenerator {
 
     // Emit NitroAnyMap binary codec helper when any function or stream uses
     // NitroAnyMap.
-    final hasAnyMap =
-        spec.functions.any((f) => f.returnType.isAnyMap || f.params.any((p) => p.type.isAnyMap)) ||
-        spec.streams.any((s) => s.itemType.isAnyMap);
+    final hasAnyMap = spec.functions.any((f) => f.returnType.isAnyMap || f.params.any((p) => p.type.isAnyMap)) || spec.streams.any((s) => s.itemType.isAnyMap);
     if (hasAnyMap) {
       _emitKotlinAnyMapHelper(writer);
     }

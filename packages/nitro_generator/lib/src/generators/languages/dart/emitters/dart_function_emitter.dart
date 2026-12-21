@@ -43,12 +43,7 @@ void _emitFunctionImpls(CodeWriter writer, BridgeSpec spec) {
       if (spec.isCustomTypeName(p.type.baseName)) return true; // custom type codec encode needs arena
       if (typedDataZeroCopy(p)) return false; // .address — no arena
       final kind = classifyBridgeItem(p.type, spec);
-      return kind.isStringKind ||
-          kind.isRecordKind ||
-          kind.isStructKind ||
-          kind.isVariantKind ||
-          kind.isNullablePrimitive ||
-          p.type.isTypedData;
+      return kind.isStringKind || kind.isRecordKind || kind.isStructKind || kind.isVariantKind || kind.isNullablePrimitive || p.type.isTypedData;
     });
 
     final callArgs = func.params

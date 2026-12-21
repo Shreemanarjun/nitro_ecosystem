@@ -585,8 +585,8 @@ String _generateCppDirect(BridgeSpec spec) {
       case _ when func.returnType.isTypedData:
         _emitCppTypedDataCopy(writer, func, callArgStr);
       case _ when func.returnType.isAnyMap:
-        // The interface hands the block back as void*.
-        writer.line('        return (uint8_t*)_impl->${func.dartName}($callArgStr);');
+        writer.line('        NitroCppBuffer _res = _impl->${func.dartName}($callArgStr);');
+        writer.line('        return (uint8_t*)_res.data;');
       default:
         writer.line('        return _impl->${func.dartName}($callArgStr);');
     }

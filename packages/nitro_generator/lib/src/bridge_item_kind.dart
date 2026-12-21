@@ -110,8 +110,7 @@ extension BridgeItemKindX on BridgeItemKind {
 
   bool get isAnyMapKind => this == BridgeItemKind.anyMap || this == BridgeItemKind.anyMapNullable;
 
-  bool get isAnyNativeObjectKind =>
-      this == BridgeItemKind.anyNativeObject || this == BridgeItemKind.anyNativeObjectNullable;
+  bool get isAnyNativeObjectKind => this == BridgeItemKind.anyNativeObject || this == BridgeItemKind.anyNativeObjectNullable;
 }
 
 /// Classify a [BridgeType] (stream item, property type, etc.) into its

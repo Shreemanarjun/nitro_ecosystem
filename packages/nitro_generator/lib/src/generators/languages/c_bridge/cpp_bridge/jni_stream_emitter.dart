@@ -72,8 +72,21 @@ void _emitJniStreamBridges(
     //  • Records and variants      → jbyteArray (Kotlin calls .encode())
     //  • All others                → _jniSigTypeC lookup (jstring, jlong, etc.)
     final jniItemType = switch (itemKind) {
-      BridgeItemKind.intNullable || BridgeItemKind.doubleNullable || BridgeItemKind.boolNullable || BridgeItemKind.dateTimeNullable || BridgeItemKind.uint64Nullable || BridgeItemKind.hybridEnumNullable || BridgeItemKind.anyNativeObjectNullable => 'jobject',
-      BridgeItemKind.hybridRecord || BridgeItemKind.hybridRecordNullable || BridgeItemKind.nitroVariant || BridgeItemKind.nitroVariantNullable || BridgeItemKind.map || BridgeItemKind.mapNullable || BridgeItemKind.anyMap || BridgeItemKind.anyMapNullable => 'jbyteArray',
+      BridgeItemKind.intNullable ||
+      BridgeItemKind.doubleNullable ||
+      BridgeItemKind.boolNullable ||
+      BridgeItemKind.dateTimeNullable ||
+      BridgeItemKind.uint64Nullable ||
+      BridgeItemKind.hybridEnumNullable ||
+      BridgeItemKind.anyNativeObjectNullable => 'jobject',
+      BridgeItemKind.hybridRecord ||
+      BridgeItemKind.hybridRecordNullable ||
+      BridgeItemKind.nitroVariant ||
+      BridgeItemKind.nitroVariantNullable ||
+      BridgeItemKind.map ||
+      BridgeItemKind.mapNullable ||
+      BridgeItemKind.anyMap ||
+      BridgeItemKind.anyMapNullable => 'jbyteArray',
       BridgeItemKind.anyNativeObject => 'jlong',
       _ => _jniSigTypeC(stream.itemType.name),
     };
@@ -82,12 +95,7 @@ void _emitJniStreamBridges(
     );
     // Nullable pointer-backed items return before declaring locals so the
     // post-failure cleanup block below can reference those locals safely.
-    if (itemKind.isNullable &&
-        (itemKind.isStructKind ||
-            itemKind.isRecordKind ||
-            itemKind.isVariantKind ||
-            itemKind.isMapKind ||
-            itemKind.isAnyMapKind)) {
+    if (itemKind.isNullable && (itemKind.isStructKind || itemKind.isRecordKind || itemKind.isVariantKind || itemKind.isMapKind || itemKind.isAnyMapKind)) {
       writer.line('    if (item == nullptr) {');
       writer.line('        Dart_CObject _null_obj; _null_obj.type = Dart_CObject_kNull;');
       writer.line('        return Dart_PostCObject_DL(dartPort, &_null_obj) ? JNI_TRUE : JNI_FALSE;');
@@ -256,10 +264,7 @@ void _emitJniStreamBridges(
         writer.line('        }');
       }
       writer.line('        free(st_ptr);');
-    } else if (itemKind.isRecordKind ||
-        itemKind.isVariantKind ||
-        itemKind.isMapKind ||
-        itemKind.isAnyMapKind) {
+    } else if (itemKind.isRecordKind || itemKind.isVariantKind || itemKind.isMapKind || itemKind.isAnyMapKind) {
       writer.line('        free(buf);');
     }
     writer.line('        return JNI_FALSE;');

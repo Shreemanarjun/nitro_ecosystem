@@ -295,10 +295,11 @@ void main() {
     });
 
     test('nullable Map / NitroAnyMap streams return null for null event', () {
-      for (final entry in {
-        'map': (_nullableMapType, 'Map<String, int>?'),
-        'anymap': (_nullableAnyMapType, 'NitroAnyMap?'),
-      }.entries) {
+      for (final entry
+          in {
+            'map': (_nullableMapType, 'Map<String, int>?'),
+            'anymap': (_nullableAnyMapType, 'NitroAnyMap?'),
+          }.entries) {
         final out = WebBridgeGenerator.generate(_mixedSpec('events', entry.value.$1));
         expect(out, contains('Stream<${entry.value.$2}> get events'), reason: entry.key);
         expect(out, contains('if (message == null) { return null; }'), reason: entry.key);

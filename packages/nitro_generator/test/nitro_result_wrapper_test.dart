@@ -386,8 +386,9 @@ void main() {
       final bridge = CppBridgeGenerator.generate(spec(allCpp: true));
       expect(bridge, contains('if (!_res.data) { NitroRecordWriter _w; return _nitro_desktop_result_blob(2, _w); }'));
       expect(bridge, contains('if (!_res.data) { return _nitro_desktop_result_err("table returned no value"); }'));
-      // An any-map impl returns the block's address, not a NitroCppBuffer.
-      expect(bridge, contains('const uint8_t* _blk = static_cast<const uint8_t*>(_impl->any());'));
+      // An any-map impl returns a NitroCppBuffer like a map.
+      expect(bridge, contains('NitroCppBuffer _res = _impl->any();'));
+      expect(bridge, isNot(contains('static_cast<const uint8_t*>(_impl->any())')));
     });
   });
 

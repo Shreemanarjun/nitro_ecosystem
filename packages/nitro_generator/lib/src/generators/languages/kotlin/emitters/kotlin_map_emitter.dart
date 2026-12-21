@@ -12,9 +12,7 @@ import 'kotlin_type_mapper.dart';
 /// `[4B keyLen][key][1B tag][value]`; tag 0 is a null value.
 class KotlinMapEmitter {
   /// Whether [spec] needs the helpers (and the array codec they build on).
-  static bool usesMaps(BridgeSpec spec) =>
-      spec.functions.any((f) => _isStringMap(f.returnType) || f.params.any((p) => _isStringMap(p.type))) ||
-      spec.streams.any((s) => _isStringMap(s.itemType));
+  static bool usesMaps(BridgeSpec spec) => spec.functions.any((f) => _isStringMap(f.returnType) || f.params.any((p) => _isStringMap(p.type))) || spec.streams.any((s) => _isStringMap(s.itemType));
 
   static bool _isStringMap(BridgeType t) => t.isMap && !t.isAnyMap;
 

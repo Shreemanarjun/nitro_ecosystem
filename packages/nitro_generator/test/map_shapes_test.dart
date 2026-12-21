@@ -280,11 +280,12 @@ void main() {
       expect(header, isNot(contains('void* shapes_any')));
     });
 
-    test('C++: an any-map return is cast from the interface\'s void*', () {
+    test('C++: an any-map return unwraps the interface\'s NitroCppBuffer', () {
       final out = CppBridgeGenerator.generate(_spec(allCpp: true));
-      expect(out, contains('return (uint8_t*)_impl->anyOf(n);'));
-      expect(out, contains('return (uint8_t*)_impl->anyOrNull(m);'));
-      expect(out, isNot(contains('return _impl->anyOf(n);')));
+      expect(out, contains('NitroCppBuffer _res = _impl->anyOf(n);'));
+      expect(out, contains('NitroCppBuffer _res = _impl->anyOrNull(m);'));
+      expect(out, contains('return (uint8_t*)_res.data;'));
+      expect(out, isNot(contains('return (uint8_t*)_impl->anyOf(n);')));
     });
   });
 }

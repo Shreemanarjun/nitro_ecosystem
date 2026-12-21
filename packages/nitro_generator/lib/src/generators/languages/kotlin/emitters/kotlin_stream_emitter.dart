@@ -13,11 +13,7 @@ class KotlinStreamEmitter {
     // Variant items are encoded as ByteArray (same wire format as records).
     final isNullable = stream.itemType.isNullable || stream.itemType.name.endsWith('?');
     final base = bareTypeName(stream.itemType.name);
-    final isFramedBytes =
-        stream.itemType.isMap ||
-        stream.itemType.isAnyMap ||
-        stream.itemType.isRecord ||
-        mapper.variantNames.contains(base);
+    final isFramedBytes = stream.itemType.isMap || stream.itemType.isAnyMap || stream.itemType.isRecord || mapper.variantNames.contains(base);
     final String itemKt;
     if (isFramedBytes) {
       // @HybridRecord / @NitroVariant / Map / NitroAnyMap cross as framed

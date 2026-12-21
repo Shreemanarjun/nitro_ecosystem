@@ -58,9 +58,7 @@ String _buildCallArgs(BridgeFunction func, BridgeSpec spec, SwiftTypeMapper mapp
           // when the call returns).
           final ct = spec.customTypeByName(customBase)!;
           final opt = p.type.isNullable || p.type.name.endsWith('?');
-          final copy = opt
-              ? '${p.name}.map { Array(UnsafeBufferPointer(start: \$0, count: ${ct.encodedSize})) }'
-              : 'Array(UnsafeBufferPointer(start: ${p.name}!, count: ${ct.encodedSize}))';
+          final copy = opt ? '${p.name}.map { Array(UnsafeBufferPointer(start: \$0, count: ${ct.encodedSize})) }' : 'Array(UnsafeBufferPointer(start: ${p.name}!, count: ${ct.encodedSize}))';
           return '${p.name}: $copy';
         }
         final isEnum = spec.isEnumName(bareTypeName(p.type.name));

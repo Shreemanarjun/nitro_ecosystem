@@ -281,8 +281,7 @@ class CppInterfaceGenerator {
         // like record returns.
         final itemCpp = _cppReturnType(stream.itemType, enumNames, structNames, recordNames);
         final base = bareTypeName(stream.itemType.name);
-        final isBufferItem =
-            stream.itemType.isRecord || stream.itemType.isAnyMap || spec.variants.any((v) => v.name == base);
+        final isBufferItem = stream.itemType.isRecord || stream.itemType.isAnyMap || spec.variants.any((v) => v.name == base);
         if (isBufferItem) {
           nodes.add(
             CodeLine('    /// Emit a value on the ${stream.dartName} stream.'),

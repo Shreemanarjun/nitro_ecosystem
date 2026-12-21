@@ -120,8 +120,7 @@ void _emitStreamImpls(CodeWriter writer, BridgeSpec spec) {
     }
 
     writer.line('  @override');
-    final streamSig =
-        stream.isMethodStyle ? 'Stream<$streamItemType${isNullable ? '?' : ''}> ${stream.dartName}()' : 'Stream<$streamItemType${isNullable ? '?' : ''}> get ${stream.dartName}';
+    final streamSig = stream.isMethodStyle ? 'Stream<$streamItemType${isNullable ? '?' : ''}> ${stream.dartName}()' : 'Stream<$streamItemType${isNullable ? '?' : ''}> get ${stream.dartName}';
     writer.line('  $streamSig {');
     writer.line('    checkDisposed();');
     // Every stream is coalesced by the bridge batcher: a message carries the

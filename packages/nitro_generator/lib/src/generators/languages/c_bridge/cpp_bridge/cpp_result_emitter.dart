@@ -74,13 +74,9 @@ void _emitCppResultOk(CodeWriter writer, BridgeSpec spec, BridgeFunction func, S
     // over the same way; a buffer with no data is null, sent as tag 2.
     case BlockCarrier(:final kind, :final isNullable):
       switch (kind) {
-        // An any-map impl returns the block's address; its size is the prefix.
-        case BlockKind.anyMap:
-          writer.line('        const uint8_t* _blk = static_cast<const uint8_t*>($call);');
-          writer.line('        int32_t _blkLen = 0;');
-          writer.line('        if (_blk) { memcpy(&_blkLen, _blk, 4); }');
-          writer.line('        NitroCppBuffer _res = { _blk, _blk ? (size_t)_blkLen + 4 : 0 };');
-        case BlockKind.map || BlockKind.variantList || BlockKind.variant:
+        // An any-map impl returns a NitroCppBuffer like a map: .data is the
+        // self-describing [4B len][payload] block and .size includes the prefix.
+        case BlockKind.anyMap || BlockKind.map || BlockKind.variantList || BlockKind.variant:
           writer.line('        NitroCppBuffer _res = $call;');
       }
       writer.line(
