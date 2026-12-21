@@ -59,9 +59,10 @@ BridgeSpec _mapRecordParamSpec() => BridgeSpec(
 
 void main() {
   group('DartFfiGenerator — Map<String, @HybridRecord> return type', () {
-    test('uses Pointer<Uint8> for the getDevices FFI function pointer (binary)', () {
+    test('uses the native-async dispatch FFI pointer for the binary map return', () {
       final out = DartFfiGenerator.generate(_mapRecordReturnSpec());
-      expect(out, contains('Pointer<Uint8> Function(int) _getDevicesPtr'));
+      expect(out, contains('void Function(int, Pointer<NitroErrorFfi>, int) _getDevicesPtr'));
+      expect(out, contains("('foo_get_devices_dispatch')"));
     });
 
     test('decodes via binary helper', () {

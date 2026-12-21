@@ -128,7 +128,7 @@ public:
         // return 0;
     }
 
-    int64_t asyncEchoPool(int64_t value) override {
+    int64_t asyncEchoPool(int64_t value, void* unused) override {
         // TODO: implement asyncEchoPool
         throw std::runtime_error("Not implemented: asyncEchoPool");
         // return 0;

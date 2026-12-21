@@ -341,9 +341,8 @@ void main() {
           dartName: 'getPairAsync',
           cSymbol: 'counter_getPairAsync',
           isAsync: true,
-          asyncTimeout: 1000,
           returnType: _tupleType('MyPair'),
-          params: [],
+          params: [poolBoundParam()],
         ),
       ],
     );

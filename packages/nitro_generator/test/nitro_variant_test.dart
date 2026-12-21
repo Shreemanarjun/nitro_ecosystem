@@ -817,12 +817,13 @@ void main() {
       ],
     );
 
-    test('@nitroAsync @NitroOwned uses DispatchSemaphore + _ownedPtr', () {
+    test('@nitroAsync @NitroOwned dispatches natively and posts the handle pointer', () {
       final out = SwiftGenerator.generate(asyncOwnedSpec());
-      expect(out, contains('DispatchSemaphore'));
-      expect(out, contains('var _ownedPtr: UnsafeMutableRawPointer? = nil'));
-      expect(out, contains('do { _ownedPtr = try await impl.acquireBuffer(size: size) }'));
-      expect(out, contains('return _ownedPtr'));
+      expect(out, contains('@_cdecl("_alloc_call_acquireBuffer_async")'));
+      expect(out, contains('Task.detached'));
+      expect(out, contains('let _result: UnsafeMutableRawPointer? = try await impl.acquireBuffer(size: size)'));
+      expect(out, contains('_obj.type = Dart_CObject_kInt64'));
+      expect(out, isNot(contains('DispatchSemaphore')));
     });
 
     test('@nitroAsync @NitroOwned does not emit `return ()` or `return impl.method()` directly', () {

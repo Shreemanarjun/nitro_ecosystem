@@ -83,7 +83,7 @@ void _emitNativeAsync(
           return opt ? '${p.name}: ${p.name} == -1 ? nil : ${p.name}' : '${p.name}: ${p.name}';
         }
         final customBaseA = bareTypeName(p.type.name);
-        if (spec.isCustomTypeName(customBaseA)) return '${p.name}: ${p.name}';
+        if (spec.isCustomTypeName(customBaseA)) return '${p.name}: ${p.name}Dec';
         if (isEnum) {
           final en = bareTypeName(p.type.name);
           final opt = p.type.name.endsWith('?');
@@ -146,6 +146,16 @@ void _emitNativeAsync(
         final opt = p.type.name.endsWith('?');
         final rhs = opt ? '${p.name}.map { \$0.assumingMemoryBound(to: _${sn}C.self).pointee.toSwift() }' : '${p.name}!.assumingMemoryBound(to: _${sn}C.self).pointee.toSwift()';
         writer.line('    let ${p.name}_dec = $rhs');
+      case _ when spec.isCustomTypeName(bareTypeName(p.type.name)):
+        // @NitroCustomType: copy the fixed-size encoded bytes out of the Dart
+        // arena before Task.detached runs.
+        final ct = spec.customTypeByName(bareTypeName(p.type.name))!;
+        final opt = p.type.name.endsWith('?') || p.type.isNullable;
+        if (opt) {
+          writer.line('    let ${p.name}Dec: [UInt8]? = ${p.name}.map { Array(UnsafeBufferPointer(start: \$0, count: ${ct.encodedSize})) }');
+        } else {
+          writer.line('    let ${p.name}Dec = Array(UnsafeBufferPointer(start: ${p.name}!, count: ${ct.encodedSize}))');
+        }
       case _ when spec.isRecordName(bareTypeName(p.type.name)):
         // fromNative(...) copies field values out of the pointer into an
         // owned Swift record the moment this runs — safe to capture.

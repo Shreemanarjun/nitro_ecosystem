@@ -11,9 +11,10 @@ post it directly.
 | | `@nitroAsync` | `@NitroNativeAsync` |
 |---|---|---|
 | **Return type** | `Future<T>` | `Future<T>` (Dart side) |
-| **Dispatch** | Bridge worker pool (Swift-impl modules on Apple post directly from Swift) or isolate pool for `timeout:` / `@mainThread` / unsupported shapes | Native thread of your choice |
-| **Completion** | Shared completion port (`NitroCompletionBatch`) | Native posts to the same shared completion port |
-| **Overhead** | ~5.1 µs scalar / ~6.2 µs record on macOS (~31.7 µs on the isolate pool) | ~11 µs inline post / ~14.5 µs record on macOS, no isolate hop |
+| **Inline capture** | Yes, for completions posted during the native call | Yes, same completion slot |
+| **Dispatch** | Bridge worker pool (Swift-impl modules on Apple post directly from Swift); isolate pool only for raw `Pointer` shapes / non-void callbacks | Native thread of your choice |
+| **Completion** | Shared completion port (`NitroCompletionBatch`), with inline capture for synchronous completions | Native posts to the same shared completion port; same-thread posts are captured inline |
+| **Overhead** | ~3.5 µs scalar / ~2.8 µs record on macOS (~27.2 µs on the isolate pool) | ~0.7 µs inline post / ~5.3 µs record on macOS, no isolate hop |
 | **Error path** | `NitroError` slot, checked in Dart | Native posts `kNull` on error |
 | **Best for** | Work that returns complex types | I/O-bound, fire-and-forget |
 
@@ -37,7 +38,7 @@ abstract class FileProcessor extends HybridObject {
 ### How it works
 
 1. Dart calls the generated `_Impl.readFile(path)`.
-2. The generated `${lib}_read_file_dispatch` twin runs the sync export on the bridge's worker pool (`NitroWorkerPool`) — no isolate hop. Calls with a `timeout:`, `@mainThread`, typed `Map`/`NativeHandle`/`Pointer` returns, or function/pointer/AnyNativeObject/custom-type parameters go through the adaptive isolate pool instead. `@NitroResult` and typed-data returns (copied or `@zeroCopy` typed data) qualify for bridge dispatch on every native backend. For Swift-impl modules on Apple, `<sym>_dispatch` forwards directly to a Swift `_async` stub that awaits the impl inside `Task.detached` and posts the result itself — no worker-pool thread waiting on a semaphore.
+2. The generated `${lib}_read_file_dispatch` twin runs the sync export on the bridge's worker pool (`NitroWorkerPool`) — no isolate hop. `@NitroResult`, typed-data (including `@zeroCopy`), typed `Map`/`NitroAnyMap`/`NativeHandle` returns, `@NitroAsync(timeout:)` (Dart-side `.timeout` on the native future; Kotlin keeps `withTimeout`), `@mainThread`, and `AnyNativeObject`/`@NitroCustomType` parameters all qualify for bridge dispatch on every native backend. Only raw `Pointer` params/returns (Kotlin has no Pointer mapping) and value-returning callbacks stay on the adaptive isolate pool; callback params on `@nitroAsync` remain rejected by E016 (use `@nitroNativeAsync` or a sync method). For Swift-impl modules on Apple, `<sym>_dispatch` forwards directly to a Swift `_async` stub that awaits the impl inside `Task.detached` and posts the result itself — no worker-pool thread waiting on a semaphore.
 3. The native function runs on that worker thread — **never blocks the UI thread**.
 4. The result is posted through the shared completion port (`NitroCompletionBatch`), batched with any other completions that arrived while Dart was busy.
 5. The `Future` completes on the calling isolate.
@@ -49,13 +50,14 @@ abstract class FileProcessor extends HybridObject {
 UI isolate → bridge worker pool → native call → shared completion port → UI isolate
 ```
 
-Measured total round-trip on macOS (profile quick): **~5.1 µs scalar /
-~6.2 µs record** for `@nitroAsync` bridge dispatch (was ~24–28 µs: the worker
+Measured total round-trip on macOS (profile quick): **~3.5 µs scalar /
+~2.8 µs record** for `@nitroAsync` bridge dispatch (was ~24–28 µs: the worker
 spins briefly between jobs before parking, avoiding a condvar wake on
-back-to-back calls), and **~31.7 µs** for the isolate-pool shapes. On the
-Android emulator the same change brought `@nitroAsync` from ~86–112 µs to
-~70–73 µs. See [../platform_perf_breakdown.md](../platform_perf_breakdown.md)
-for the per-platform breakdown.
+back-to-back calls), and **~27.2 µs** for the isolate-pool shapes. On the
+Android emulator the same path measures **~19.2 µs scalar / ~24.4 µs record**
+(was ~86–112 µs), and the pool **~300.6 µs**. See
+[../platform_perf_breakdown.md](../platform_perf_breakdown.md) for the
+per-platform breakdown.
 
 Isolate-pool dispatch (the shapes listed above) uses the adaptive pool described below: one persistent worker that grows toward the CPU count under load and retires the extra workers when idle.
 
@@ -122,13 +124,13 @@ abstract class AudioCapture extends HybridObject {
 4. Native code runs asynchronously (on its own thread/queue), then calls `Dart_PostCObject_DL(dart_port, &result)` when done.
 5. The `ReceivePort` fires → `Future` completes.
 
-**No Dart isolate is spawned.** The entire dispatch overhead is a single C function call — measured at ~11.0 µs (inline post) / ~14.5 µs (record) end-to-end on macOS (see `benchmark`'s `nitro_native_async_record` and `nitro_native_async_scalar` cases).
+**No Dart isolate is spawned.** The entire dispatch overhead is a single C function call — measured at ~0.72 µs for a same-thread inline post (captured in the completion slot), ~5.3 µs for a cross-thread record and ~24 µs for a cross-thread scalar post on macOS (see `benchmark`'s `nitro_native_async_*` cases).
 
 ### When to use
 
 - When the native side already manages its own thread/queue (audio callbacks, camera capture, network I/O).
 - When Dart only needs the final result, not intermediate progress.
-- When you want to avoid occupying a bridge worker-pool thread while native awaits — `@nitroNativeAsync` measures ~11–14.5 µs end-to-end on macOS versus ~5–6 µs for a near-zero-work `@nitroAsync` (worker-pool spin + completion port), so the win is architectural (one fewer moving part, no worker-pool contention under concurrent load), not raw latency.
+- When you want to avoid occupying a bridge worker-pool thread while native awaits — `@nitroNativeAsync` measures ~0.7 µs for a same-thread inline post (captured in the completion slot) and ~5.3 µs for a cross-thread record on macOS versus ~3.5/2.8 µs for a near-zero-work `@nitroAsync` (worker-pool spin + completion port), so the win is architectural (one fewer moving part, no worker-pool contention under concurrent load), not raw latency.
 
 ### Error handling
 
@@ -202,9 +204,10 @@ void captureAudio(int64_t durationMs, NitroError* _nitro_err, int64_t dart_port)
 Does native code already manage its own thread/queue?
     YES → @nitroNativeAsync  (no worker-pool thread, no Dart isolate)
     NO  → @nitroAsync
-          (bridge dispatch handles plain shapes plus @NitroResult and
-           typed-data/@zeroCopy returns; only timeout:, @mainThread and
-           unsupported return/parameter shapes fall back to the isolate pool)
+          (bridge dispatch handles every value shape including timeout:,
+           @mainThread, Map/NativeHandle returns, @NitroResult, typed data
+           and AnyNativeObject/custom-type params; only raw pointers and
+           value-returning callbacks fall back to the isolate pool)
 ```
 
 ---

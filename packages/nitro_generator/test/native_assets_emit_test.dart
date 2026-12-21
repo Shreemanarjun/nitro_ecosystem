@@ -112,12 +112,13 @@ abstract class Ev extends HybridObject {
 // not native dispatch) — uses callAsync + the get/clear error native pointers.
 const _callAsyncCpp = '''
 import 'dart:async';
+import 'dart:ffi';
 import 'package:nitro_annotations/nitro_annotations.dart';
 part 'pool.g.dart';
 @NitroModule(ios: NativeImpl.cpp, android: NativeImpl.cpp)
 abstract class Pool extends HybridObject {
-  @NitroAsync(timeout: 1000)
-  Future<int> slowAdd(int a, int b);
+  @nitroAsync
+  Future<int> slowAdd(int a, int b, Pointer<Void> ptr);
 }
 ''';
 

@@ -44,8 +44,13 @@ import 'package:test/test.dart';
 
 // ── Shared spec helpers ───────────────────────────────────────────────────────
 
+BridgeParam _poolPointer() => BridgeParam(
+  name: 'ptr',
+  type: BridgeType(name: 'Pointer<Void>', isPointer: true, pointerInnerType: 'Void'),
+);
+
 /// Single @HybridRecord with flat primitives + an async return and a sync param.
-BridgeSpec singleRecordSpec() => BridgeSpec(
+BridgeSpec singleRecordSpec({bool poolBound = false}) => BridgeSpec(
   dartClassName: 'CameraModule',
   lib: 'camera_module',
   namespace: 'camera_module',
@@ -79,9 +84,8 @@ BridgeSpec singleRecordSpec() => BridgeSpec(
       dartName: 'getDevice',
       cSymbol: 'camera_module_get_device',
       isAsync: true,
-      asyncTimeout: 1000,
       returnType: BridgeType(name: 'CameraDevice', isRecord: true),
-      params: [],
+      params: [if (poolBound) _poolPointer()],
     ),
     BridgeFunction(
       dartName: 'setDevice',
@@ -180,13 +184,13 @@ BridgeSpec _arenaRecordSpec() => BridgeSpec(
       dartName: 'findDevice',
       cSymbol: 'camera_module_find_device',
       isAsync: true,
-      asyncTimeout: 1000,
       returnType: BridgeType(name: 'CameraDevice', isRecord: true),
       params: [
         BridgeParam(
           name: 'query',
           type: BridgeType(name: 'String'),
         ),
+        _poolPointer(),
       ],
     ),
   ],
@@ -252,9 +256,8 @@ BridgeSpec _asyncStructSpec() => BridgeSpec(
       dartName: 'fetchReading',
       cSymbol: 'sensor_fetch_reading',
       isAsync: true,
-      asyncTimeout: 1000,
       returnType: BridgeType(name: 'Reading'),
-      params: [],
+      params: [_poolPointer()],
     ),
   ],
 );
@@ -284,13 +287,13 @@ BridgeSpec _arenaStructSpec() => BridgeSpec(
       dartName: 'fetchByName',
       cSymbol: 'sensor_fetch_by_name',
       isAsync: true,
-      asyncTimeout: 1000,
       returnType: BridgeType(name: 'Reading'),
       params: [
         BridgeParam(
           name: 'name',
           type: BridgeType(name: 'String'),
         ),
+        _poolPointer(),
       ],
     ),
   ],
@@ -699,7 +702,7 @@ void main() {
 
     test('async no-arena record return calls malloc.free(rawPtr)', () {
       // singleRecordSpec().getDevice has no arena params → no-arena async path
-      final out = DartFfiGenerator.generate(singleRecordSpec());
+      final out = DartFfiGenerator.generate(singleRecordSpec(poolBound: true));
       expect(out, contains('_nitroFree(rawPtr)'));
     });
 
@@ -720,7 +723,7 @@ void main() {
     });
 
     test('async no-arena record return uses typed callAsync<Pointer<Uint8>>', () {
-      final out = DartFfiGenerator.generate(singleRecordSpec());
+      final out = DartFfiGenerator.generate(singleRecordSpec(poolBound: true));
       expect(out, contains('callAsync<Pointer<Uint8>>'));
       expect(out, contains('final rawPtr = await NitroRuntime.callAsync<Pointer<Uint8>>'));
     });

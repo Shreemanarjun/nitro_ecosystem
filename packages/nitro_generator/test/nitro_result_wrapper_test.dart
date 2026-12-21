@@ -160,7 +160,7 @@ void main() {
       expect(dart, contains('if (res == nullptr) {'));
       expect(dart, contains("NitroRuntime.throwIfOutParamError(_nitroErr, nativeFree: _nitroFree, methodName: 'ints');"));
       expect(dart, contains('return NitroErr(e.message);'));
-      expect(dart, contains("return NitroErr('laterInts: the native side returned no result');"));
+      expect(dart, contains("return NitroErr<List<int>>('laterInts: the native side returned no result');"));
     });
 
     test('an enum result is decoded with the generated toMode() extension', () {

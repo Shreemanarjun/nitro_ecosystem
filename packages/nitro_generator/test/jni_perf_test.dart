@@ -26,9 +26,14 @@ import 'package:test/test.dart';
 
 // ── Shared spec builders ─────────────────────────────────────────────────────
 
-// [asyncTimeout] keeps a fixture on the isolate-pool path (Kotlin output is
-// timeout-sensitive, so the Kotlin tests pass none).
-BridgeSpec _specWithFunctions({int? asyncTimeout}) {
+BridgeParam _poolBoundParam() => BridgeParam(
+  name: 'ptr',
+  type: BridgeType(name: 'Pointer<Void>', isPointer: true, pointerInnerType: 'Void'),
+);
+
+// [pool] adds a raw-pointer parameter so the fixture stays on the isolate-pool
+// path (`callAsync`); Kotlin output is unaffected.
+BridgeSpec _specWithFunctions({bool pool = false}) {
   return BridgeSpec(
     dartClassName: 'PerfMod',
     lib: 'perf_mod',
@@ -57,9 +62,8 @@ BridgeSpec _specWithFunctions({int? asyncTimeout}) {
         dartName: 'fetchData',
         cSymbol: 'perf_mod_fetch_data',
         isAsync: true,
-        asyncTimeout: asyncTimeout,
         returnType: BridgeType(name: 'String'),
-        params: [],
+        params: [if (pool) _poolBoundParam()],
       ),
     ],
   );
@@ -221,7 +225,7 @@ BridgeSpec _specWithNumericRecord() {
   );
 }
 
-BridgeSpec _specWithEnum({int? asyncTimeout}) {
+BridgeSpec _specWithEnum({bool pool = false}) {
   return BridgeSpec(
     dartClassName: 'EnumMod',
     lib: 'enum_mod',
@@ -244,9 +248,8 @@ BridgeSpec _specWithEnum({int? asyncTimeout}) {
         dartName: 'fetchColor',
         cSymbol: 'enum_mod_fetch_color',
         isAsync: true,
-        asyncTimeout: asyncTimeout,
         returnType: BridgeType(name: 'Color'),
-        params: [],
+        params: [if (pool) _poolBoundParam()],
       ),
     ],
   );
@@ -943,9 +946,8 @@ void main() {
         dartName: 'getPointAsync',
         cSymbol: 'struct_async_mod_get_point_async',
         isAsync: true,
-        asyncTimeout: 1000,
         returnType: BridgeType(name: 'Point'),
-        params: [],
+        params: [_poolBoundParam()],
       ),
     ],
   );
@@ -969,9 +971,8 @@ void main() {
         dartName: 'getItemAsync',
         cSymbol: 'record_async_mod_get_item_async',
         isAsync: true,
-        asyncTimeout: 1000,
         returnType: BridgeType(name: 'Item', isRecord: true),
-        params: [],
+        params: [_poolBoundParam()],
       ),
     ],
   );
@@ -989,13 +990,13 @@ void main() {
         dartName: 'findItem',
         cSymbol: 'search_mod_find_item',
         isAsync: true,
-        asyncTimeout: 1000,
         returnType: BridgeType(name: 'String'),
         params: [
           BridgeParam(
             name: 'query',
             type: BridgeType(name: 'String'),
           ),
+          _poolBoundParam(),
         ],
       ),
     ],
@@ -1020,13 +1021,13 @@ void main() {
         dartName: 'lookup',
         cSymbol: 'lookup_mod_lookup',
         isAsync: true,
-        asyncTimeout: 1000,
         returnType: BridgeType(name: 'Result', isRecord: true),
         params: [
           BridgeParam(
             name: 'key',
             type: BridgeType(name: 'String'),
           ),
+          _poolBoundParam(),
         ],
       ),
     ],
@@ -1146,12 +1147,12 @@ void main() {
     });
 
     test('async enum return uses callAsync<int>', () {
-      final out = DartFfiGenerator.generate(_specWithEnum(asyncTimeout: 1000));
+      final out = DartFfiGenerator.generate(_specWithEnum(pool: true));
       expect(out, contains('callAsync<int>'));
     });
 
     test('async enum return has no untyped int cast', () {
-      final out = DartFfiGenerator.generate(_specWithEnum(asyncTimeout: 1000));
+      final out = DartFfiGenerator.generate(_specWithEnum(pool: true));
       // Old: (await callAsync(...)) as int — new: callAsync<int>(...)
       expect(out, isNot(contains(') as int')));
     });
@@ -1169,9 +1170,8 @@ void main() {
             dartName: 'computeAsync',
             cSymbol: 'math_mod_compute_async',
             isAsync: true,
-            asyncTimeout: 1000,
             returnType: BridgeType(name: 'double'),
-            params: [],
+            params: [_poolBoundParam()],
           ),
         ],
       );
@@ -1193,9 +1193,8 @@ void main() {
             dartName: 'countAsync',
             cSymbol: 'count_mod_count_async',
             isAsync: true,
-            asyncTimeout: 1000,
             returnType: BridgeType(name: 'int'),
-            params: [],
+            params: [_poolBoundParam()],
           ),
         ],
       );
@@ -1224,9 +1223,8 @@ void main() {
             dartName: 'getJson',
             cSymbol: 'json_mod_get_json',
             isAsync: true,
-            asyncTimeout: 1000,
             returnType: BridgeType(name: 'String'),
-            params: [],
+            params: [_poolBoundParam()],
           ),
         ],
       );
@@ -1259,9 +1257,8 @@ void main() {
             dartName: 'fetchUserProfile',
             cSymbol: 'diag_mod_fetch_user_profile_c',
             isAsync: true,
-            asyncTimeout: 1000,
             returnType: BridgeType(name: 'String'),
-            params: [],
+            params: [_poolBoundParam()],
           ),
         ],
       );
@@ -1284,17 +1281,15 @@ void main() {
             dartName: 'loadA',
             cSymbol: 'multi_mod_load_a',
             isAsync: true,
-            asyncTimeout: 1000,
             returnType: BridgeType(name: 'double'),
-            params: [],
+            params: [_poolBoundParam()],
           ),
           BridgeFunction(
             dartName: 'loadB',
             cSymbol: 'multi_mod_load_b',
             isAsync: true,
-            asyncTimeout: 1000,
             returnType: BridgeType(name: 'int'),
-            params: [],
+            params: [_poolBoundParam()],
           ),
         ],
       );
@@ -1345,7 +1340,7 @@ void main() {
     });
 
     test('methodName is adjacent to getError / clearError args', () {
-      final out = DartFfiGenerator.generate(_specWithFunctions(asyncTimeout: 1000));
+      final out = DartFfiGenerator.generate(_specWithFunctions(pool: true));
       // All three named args should appear together on the same callAsync call
       expect(out, contains('getError: _getErrorNativePtr, clearError: _clearErrorNativePtr, methodName:'));
     });

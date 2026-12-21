@@ -68,10 +68,11 @@ void main() {
     expect(dart, contains('FutureOr<int> echoOr(int v) {'));
   });
 
-  test('Dart: the isolate-pool path stays async under FutureOr (it awaits callAsync)', () {
+  test('Dart: a dispatched FutureOr with timeout returns the bridge future with .timeout', () {
     final dart = DartFfiGenerator.generate(spec);
-    expect(dart, contains('FutureOr<int> slowOr(int ms) async {'));
-    expect(dart, contains('callAsync<int>'));
+    expect(dart, contains('FutureOr<int> slowOr(int ms) {'));
+    expect(dart, contains('NitroRuntime.openNativeAsync<int>'));
+    expect(dart, contains('.timeout(const Duration(milliseconds: 500)'));
   });
 
   test('Defaults mixin mirrors the declared FutureOr', () {

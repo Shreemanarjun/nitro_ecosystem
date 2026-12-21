@@ -21,6 +21,7 @@ void _emitSwiftBridgeSection(
     final retBase = bareTypeName(func.returnType.name);
     final isEnum = enumNames.contains(retBase);
     final isVariantRet = spec.isVariantName(retBase);
+    final isCustomTypeRet = spec.isCustomTypeName(retBase);
     // instanceId is the first param for API consistency with the JNI path; Swift ignores it.
     final paramParts = <String>['int64_t instanceId'];
     // externParamParts: typed params for the Swift @_cdecl extern declaration (no instanceId).
@@ -34,9 +35,10 @@ void _emitSwiftBridgeSection(
         externParamParts.add(cbType);
       } else {
         final isEnumParam = enumNames.contains(bareTypeName(p.type.name));
-        // Nullable primitives: raw byte pointer (matches Swift UnsafeMutablePointer<UInt8>? @_cdecl param).
+        // Nullable primitives / custom types: raw byte pointer (matches Swift
+        // UnsafeMutablePointer<UInt8>? @_cdecl param and the .h declaration).
         String cType;
-        if (p.type.isNullableNitroPrim) {
+        if (p.type.isNullableNitroPrim || spec.isCustomTypeName(bareTypeName(p.type.name))) {
           cType = 'const uint8_t*';
         } else {
           cType = isEnumParam ? 'int64_t' : _paramTypeToC(p.type.name, structNames);
@@ -99,6 +101,8 @@ void _emitSwiftBridgeSection(
         func.isResult
             ? 'uint8_t*'
             : isVariantRet
+            ? 'uint8_t*'
+            : isCustomTypeRet
             ? 'uint8_t*'
             : func.returnType.name == 'int?'
             ? 'uint8_t*'

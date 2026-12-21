@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:nitro_annotations/nitro_annotations.dart' show CppImpl, KotlinImpl, SwiftImpl;
 
 import '../../../bridge_item_kind.dart';
@@ -50,8 +52,12 @@ part 'cpp_bridge/cpp_result_emitter.dart';
 /// | `worker_dispatch.dart`       | async completion: batch, `_dispatch`, `_fnf`       |
 /// | `cpp_background_emitter.dart`| `@NitroEntryPoint` background exports              |
 class CppBridgeGenerator {
-  static String generate(BridgeSpec spec) {
-    _jniTypeLibs = spec.importedTypeLibs;
+  static String generate(BridgeSpec spec) => runZoned(
+    () => _generate(spec),
+    zoneValues: {_jniTypeLibsZoneKey: spec.importedTypeLibs},
+  );
+
+  static String _generate(BridgeSpec spec) {
     final core = spec.renderGetterCalls(_generateCore(spec));
     final String full;
     if (spec.entryPoints.isEmpty) {

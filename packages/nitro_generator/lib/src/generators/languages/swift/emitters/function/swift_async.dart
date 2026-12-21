@@ -105,6 +105,31 @@ void _emitAsync(
     return;
   }
 
+  // @NitroCustomType async: the impl returns fixed-size encoded bytes; copy
+  // them into a malloc'd buffer the C shim returns to Dart.
+  final customBase = bareTypeName(func.returnType.name);
+  if (spec.isCustomTypeName(customBase)) {
+    final ct = spec.customTypeByName(customBase)!;
+    final nullable = func.returnType.isNullable || func.returnType.name.endsWith('?');
+    writer.line(_implGuard(spec, 'nil'));
+    writer.line('    let sema = DispatchSemaphore(value: 0)');
+    writer.line('    var result: [UInt8]? = nil');
+    _emitTask(writer, func, callArgs, 'result = ');
+    if (nullable) {
+      writer.line('    return result.map { bytes -> UnsafeMutablePointer<UInt8> in');
+      writer.line('        let _ct_ptr = UnsafeMutablePointer<UInt8>.allocate(capacity: ${ct.encodedSize})');
+      writer.line('        bytes.withUnsafeBytes { UnsafeMutableRawPointer(_ct_ptr).copyMemory(from: \$0.baseAddress!, byteCount: ${ct.encodedSize}) }');
+      writer.line('        return _ct_ptr');
+      writer.line('    }');
+    } else {
+      writer.line('    guard let _bytes = result else { return nil }');
+      writer.line('    let _ct_ptr = UnsafeMutablePointer<UInt8>.allocate(capacity: ${ct.encodedSize})');
+      writer.line('    _bytes.withUnsafeBytes { UnsafeMutableRawPointer(_ct_ptr).copyMemory(from: \$0.baseAddress!, byteCount: ${ct.encodedSize}) }');
+      writer.line('    return _ct_ptr');
+    }
+    return;
+  }
+
   // @NitroVariant async: dispatch on background thread, encode the result.
   final isVariantRet = spec.isVariantName(bareTypeName(func.returnType.name));
   if (isVariantRet) {

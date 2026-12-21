@@ -290,23 +290,53 @@ void main() {
       expect([s.hitRate, s.avgHitUs, s.avgMissUs], [0, 0, 0]);
     });
 
-    test('nativeAsyncSpinUs = 0 disables the spin entirely (no arm, no poll)', () async {
+    test('nativeAsyncSpinUs = 0 disables busy-spinning but still captures inline completions', () async {
       NitroConfig.instance.nativeAsyncSpinUs = 0;
       var armed = 0, polled = 0;
       final batch = NitroCompletionBatch(
         bind: (_) => 1,
         ack: (_) {},
-        arm: (_) => armed++,
+        arm: (_) {
+          armed++;
+          return 1;
+        },
         disarm: (_) {},
         poll: (i, o, g) {
           polled++;
-          return 2;
+          return 2; // not done inline → parks
         },
       );
       final f = NitroRuntime.openNativeAsync<int>(call: (id) => batch.sendPort.send([id, 9]), unpack: (raw) => raw as int, batch: batch);
       expect(await f, 9);
-      expect([armed, polled], [0, 0]);
+      expect([armed, polled], [1, 1], reason: 'armed once, one non-spinning inline check, then port wait');
       expect(NitroSpinStats.instance.spins, 0);
+
+      // A completion posted synchronously during the call is captured off-port
+      // even with the spin window disabled.
+      final acks = <int>[];
+      final inline = NitroRuntime.openNativeAsync<int>(
+        call: (_) => completeViaSlot(1, i: 41),
+        unpack: (raw) => (raw as int) + 1,
+        batch: make(acks),
+      );
+      expect(await inline, 42);
+      expect(acks, isEmpty);
+      expect(NitroSpinStats.instance.spins, 0);
+    });
+
+    test('inline capture still yields to the port when a second call is in flight', () async {
+      NitroConfig.instance.nativeAsyncSpinUs = 0;
+      var seq = 0;
+      final batch = NitroCompletionBatch(bind: (_) => ++seq, ack: (_) {}, arm: arm, disarm: _noDisarm, poll: poll);
+      final first = NitroRuntime.openNativeAsync<int>(call: (_) {}, unpack: (raw) => raw as int, batch: batch);
+      final second = NitroRuntime.openNativeAsync<int>(
+        call: (id) => batch.sendPort.send([id, 5]),
+        unpack: (raw) => raw as int,
+        batch: batch,
+      );
+      expect(await second, 5);
+      batch.sendPort.send([1, 7]);
+      expect(await first, 7);
     });
 
     // Generated code passes this for a method that takes a callback: the spin

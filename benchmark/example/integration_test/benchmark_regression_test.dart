@@ -144,14 +144,18 @@ void main() {
       final leafHandle = optionalMin('nitro_leaf_handle');
       final asyncPost = optionalMin('nitro_native_async_scalar');
       final asyncInline = optionalMin('nitro_native_async_inline');
+      final asyncXthread = optionalMin('nitro_native_async_scalar_xthread');
       // Web has no ports: native-async completes on the same thread there, so
-      // there is no isolate wake for inline completion to remove.
-      if (!kIsWeb && asyncPost != null && asyncInline != null) {
+      // there is no isolate wake for inline completion to remove. Same-thread
+      // inline posts are now captured without a wake too; the cross-thread post
+      // is the real port-post baseline the fast inline path must beat.
+      if (!kIsWeb && asyncXthread != null && asyncInline != null) {
         expect(
-          asyncPost / asyncInline,
+          asyncXthread / asyncInline,
           greaterThanOrEqualTo(_minPostOverFastInline),
-          reason: '@nitroFast @nitroNativeAsync should complete inline, well under the port post '
-              '(inline=${asyncInline.toStringAsFixed(3)}µs, post=${asyncPost.toStringAsFixed(3)}µs).',
+          reason: '@nitroFast @nitroNativeAsync should complete inline, well under the cross-thread port post '
+              '(inline=${asyncInline.toStringAsFixed(3)}µs, xthread=${asyncXthread.toStringAsFixed(3)}µs, '
+              'inline-post=${asyncPost?.toStringAsFixed(3) ?? 'n/a'}µs).',
         );
       }
       // Every stream is coalesced by the bridge: a dropLatest burst must cost

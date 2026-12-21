@@ -278,9 +278,9 @@ static void math_auto_register() { math_register_impl(&g_math); }
 | `@NitroVariant` | sealed class | Tagged union (one byte tag + fields) | Events/states with alternatives |
 | `@NitroTuple` | typedef record | `(int, String)`-style record crosses as a record | Positional pairs without a class |
 | `@NitroCustomType(codec:, encodedSize:)` | class | User codec (`NitroFfiCodec` / `NitroWireCodec`) | Types outside the built-in set |
-| `@nitroFast` | sync method, or `@nitroNativeAsync` method | `isLeaf` binding, bare body, no error-slot check, no diagnostics; ~13 ns/call; on a `@nitroNativeAsync` method: `Future<T>` completed inline from a sync native impl, no port (0.18 µs vs 16 µs); declare `FutureOr<T>` and the value comes back with no Future at all (0.018 µs) | Per-token/per-byte loops; native never throws, blocks or calls back |
-| `@nitroAsync` / `@NitroAsync(timeout:)` | method | The sync export (Kotlin, Swift or C++) runs on the bridge's worker pool and completes through the shared completion port (~5–6 µs on macOS; the worker spins briefly before parking, so back-to-back calls skip the condvar wake). `@NitroResult` and typed-data returns (copied or `@zeroCopy`) dispatch natively too; a `timeout:`, `@mainThread`, typed `Map`/`NativeHandle`/`Pointer` return or function/pointer/custom-type parameter uses the isolate pool instead (~32 µs) | Native work that blocks (>50 µs) and must stay off the UI isolate |
-| `@nitroNativeAsync` | method | Native runs on its own thread and posts the result to the library's shared completion port; no isolate; ~12 µs alone, ~2 µs per call in a burst. `FutureOr<T>` returns the bridge future without an `async` wrapper | Native APIs that are already asynchronous (completion handlers); add `@nitroFast` when the answer is ready at call time |
+| `@nitroFast` | sync method, or `@nitroNativeAsync` method | `isLeaf` binding, bare body, no error-slot check, no diagnostics; ~17 ns/call; on a `@nitroNativeAsync` method: `Future<T>` completed inline from a sync native impl, no port (0.17 µs vs ~0.7 µs same-thread post); declare `FutureOr<T>` and the value comes back with no Future at all (0.014 µs) | Per-token/per-byte loops; native never throws, blocks or calls back |
+| `@nitroAsync` / `@NitroAsync(timeout:)` | method | The sync export (Kotlin, Swift or C++) runs on the bridge's worker pool and completes through the shared completion port (~3.5 µs scalar / ~2.8 µs record on macOS; the worker spins briefly before parking, so back-to-back calls skip the condvar wake). `@NitroResult`, typed-data (including `@zeroCopy`), typed `Map`/`NitroAnyMap`/`NativeHandle` returns, `@mainThread`, `timeout:` and `AnyNativeObject`/`@NitroCustomType` params dispatch natively too; only raw `Pointer` shapes and value-returning callbacks stay on the isolate pool (~27 µs). Callback params on `@nitroAsync` remain rejected by E016 — use `@nitroNativeAsync` or a sync method | Native work that blocks (>50 µs) and must stay off the UI isolate |
+| `@nitroNativeAsync` | method | Native runs on its own thread and posts the result to the library's shared completion port; no isolate; ~0.72 µs for a same-thread inline post (captured in the slot), ~5.3 µs record / ~24 µs cross-thread post; ~2 µs per call in a coalesced burst. `FutureOr<T>` returns the bridge future without an `async` wrapper | Native APIs that are already asynchronous (completion handlers); add `@nitroFast` when the answer is ready at call time |
 | `@mainThread` | method | Kotlin/Swift impl runs on the platform main thread; no effect on C++ | UIKit / Android View APIs; pair with an async annotation |
 | `@NitroStream(backpressure:)` | `Stream<T>` getter/method | Native → Dart events, coalesced by the bridge on every backend: items that arrive while Dart is busy travel in one message, in order, none dropped. The mode (`dropLatest`, `block`, `bufferDrop`, `batch`) shapes the Kotlin/Swift producer's buffer | Push data; `batch` when the producer should not buffer at all |
 | `@zeroCopy` | typed-data param/return | No copy when the list lives in native memory: a `@zeroCopy` return, a `NitroBuffer` view (build frames into one), or `.address` on a `--native-assets` leaf method. A plain Dart-heap list is copied (`memcpy`) | Large buffers (frames, audio, files) |
@@ -479,7 +479,7 @@ Failures are logged (`Nitro` tag / `NSLog`).
 
 ### `@nitroAsync` — background-thread dispatch
 
-Offloads a synchronous native call to Nitrogen's worker pool and returns a `Future`. Overhead: **~5–6 µs** on macOS (the bridge's C++ worker pool dispatches the sync export; the worker spins briefly between jobs so back-to-back calls skip the condvar wake; Swift-impl modules on Apple post directly from the Swift async stub — see [Performance](#performance) and [doc/platform_perf_breakdown.md](doc/platform_perf_breakdown.md)).
+Offloads a synchronous native call to Nitrogen's worker pool and returns a `Future`. Overhead: **~3.5 µs scalar / ~2.8 µs record** on macOS (the bridge's C++ worker pool dispatches the sync export; the worker spins briefly between jobs so back-to-back calls skip the condvar wake; Swift-impl modules on Apple post directly from the Swift async stub — see [Performance](#performance) and [doc/platform_perf_breakdown.md](doc/platform_perf_breakdown.md)).
 
 ```dart
 @nitroAsync
@@ -924,30 +924,30 @@ Cross-thread completions cost ~29 µs on the phone, the same as a MethodChannel
 hop; a 256-item `Stream<int>` burst is 1,328 µs posted per item, 122 µs with
 `Backpressure.batch`.
 
-### Call latency (macOS, Apple Silicon, profile build)
+### Call latency (macOS, Apple Silicon, profile build, Dec 21 quick)
 
 Measured against a raw `dart:ffi` leaf call as the theoretical floor — the entire delta is codegen safety (instance registry, error slot, typed marshalling), not JIT/AOT noise:
 
 | Bridge | Latency | vs raw FFI | vs Method Channel |
 |---|---|---|---|
-| Raw FFI (leaf) | 0.012 µs | 1.0× (floor) | 2140× faster |
-| **Nitrogen `@nitroFast`** | **0.015 µs** | 1.3× | **1690× faster** |
-| **Nitrogen (Direct C++, checked)** | **0.025 µs** | 2.1× | **1023× faster** |
-| **Nitrogen (Swift, checked)** | **0.027 µs** | 2.2× | **965× faster** |
-| Method Channel | 25.9 µs | 2140× | 1× |
+| Raw FFI (leaf) | 0.013 µs | 1.0× (floor) | 2005× faster |
+| **Nitrogen `@nitroFast`** | **0.017 µs** | 1.3× | **1559× faster** |
+| **Nitrogen (Direct C++, checked)** | **0.027 µs** | 2.1× | **962× faster** |
+| **Nitrogen (Swift, checked)** | **0.027 µs** | 2.1× | **978× faster** |
+| Method Channel | 26.3 µs | 2005× | 1× |
 
-At 60 fps, that's **~660,000** checked Nitrogen calls per frame budget vs **~645** for a method channel — three orders of magnitude more headroom for per-frame native work (sensors, codecs, game state).
+At 60 fps, that's **~620,000** checked Nitrogen calls per frame budget vs **~635** for a method channel — three orders of magnitude more headroom for per-frame native work (sensors, codecs, game state).
 
 ### Async overhead (macOS, `computeStats`/`computeStatsNative` benchmark cases)
 
 | Annotation | Latency | vs Method Channel | Mechanism |
 |---|---|---|---|
-| Method Channel | 25.9 µs | 1× | — |
-| `@nitroAsync` | ~5.1 µs scalar / ~6.2 µs record | ~4–5× faster | Bridge worker pool + shared completion port, no isolate (any backend); Swift-impl modules on Apple post directly from the Swift `Task.detached` stub; the pool worker spins briefly between jobs |
-| `@NitroAsync(timeout:)` | ~31.7 µs | ~0.8× | Persistent-worker isolate pool dispatch (shapes that stay on the pool) |
-| `@nitroNativeAsync` | ~11 µs inline post / ~14.5 µs record | ~2× faster | Native post to the shared completion port, no isolate hop |
+| Method Channel | 26.3 µs | 1× | — |
+| `@nitroAsync` | ~3.5 µs scalar / ~2.8 µs record | ~7–9× faster | Bridge worker pool + shared completion port, no isolate (any backend); Swift-impl modules on Apple post directly from the Swift `Task.detached` stub; the pool worker spins briefly between jobs |
+| `@NitroAsync(timeout:)` | ~27.2 µs | ~1× | Persistent-worker isolate pool dispatch (raw `Pointer` / value-callback shapes) |
+| `@nitroNativeAsync` | ~0.72 µs inline post / ~5.3 µs record / ~24 µs cross-thread post | 5–36× faster (inline) | Same-thread posts captured inline via the completion slot; cross-thread posts park on the shared completion port, no isolate hop |
 
-`@nitroAsync` no longer touches an isolate: a generated `<sym>_dispatch` twin runs the sync export (JNI, Swift shim or C++) on the bridge's worker pool and posts the result. The C++ `NitroWorkerPool` workers spin briefly (bounded, ~2048 pauses) between jobs before parking on the condition variable, so back-to-back calls skip the futex/condvar wake and `@nitroAsync` landed at ~5–6 µs on macOS (was ~24–28 µs); the same pool backs the Swift, Kotlin and C++ implementations on every native platform, while Swift-impl modules on Apple skip the pool entirely: `<sym>_dispatch` forwards to a Swift `_async` stub that posts from `Task.detached`. `@NitroResult` and typed-data returns (including `@zeroCopy` typed data) now qualify for bridge dispatch on every backend. The isolate pool remains for `timeout:`, `@mainThread`, typed `Map`/`NativeHandle`/`Pointer` returns and function/pointer/custom-type parameters; it uses a persistent reply port and least-busy worker scheduling. Every completion goes through one shared port per library, so calls that finish while Dart is still busy arrive together: 64 in flight cost 133 µs instead of 1015 µs. `@nitroNativeAsync` skips that hop entirely because native already owns the async work; use it whenever the native side has its own async infrastructure (coroutines, Swift `async`, a thread pool). Use `@nitroAsync` for the opposite case — a *blocking* native call that just needs to run off the main isolate.
+`@nitroAsync` no longer touches an isolate: a generated `<sym>_dispatch` twin runs the sync export (JNI, Swift shim or C++) on the bridge's worker pool and posts the result. The C++ `NitroWorkerPool` workers spin briefly (bounded, ~2048 pauses) between jobs before parking on the condition variable, so back-to-back calls skip the futex/condvar wake and `@nitroAsync` landed at ~3–4 µs on macOS (was ~24–28 µs); the same pool backs the Swift, Kotlin and C++ implementations on every native platform, while Swift-impl modules on Apple skip the pool entirely: `<sym>_dispatch` forwards to a Swift `_async` stub that posts from `Task.detached`. `@NitroResult`, typed-data (including `@zeroCopy`), typed `Map`/`NitroAnyMap`/`NativeHandle` returns, `@mainThread`, `timeout:` and `AnyNativeObject`/`@NitroCustomType` params now qualify for bridge dispatch on every backend. The isolate pool remains only for raw `Pointer` params/returns and value-returning callbacks; it uses a persistent reply port and least-busy worker scheduling. Every completion goes through one shared port per library, so calls that finish while Dart is still busy arrive together: 64 in flight cost 133 µs instead of 1015 µs. A completion posted synchronously during the native call is captured inline through the shared slot even when spinning is disabled (`takeInline`), so same-thread `@nitroNativeAsync` implementations skip the port wake too (~11 → ~0.7 µs macOS, ~137 → ~0.8 µs Android emulator). `@nitroNativeAsync` still skips the worker-pool hop entirely because native already owns the async work; use it whenever the native side has its own async infrastructure (coroutines, Swift `async`, a thread pool). Use `@nitroAsync` for the opposite case — a *blocking* native call that just needs to run off the main isolate.
 
 ### High-bandwidth throughput (1 GB `@zeroCopy Uint8List`, Android)
 
@@ -974,22 +974,23 @@ Source: `benchmark/example`, `flutter drive --profile`; same C function behind e
 
 | tier | what the generated code does | µs/call | vs raw |
 |---|---|---|---|
-| raw `dart:ffi` (`isLeaf`) | hand-rolled lookup, floor | 0.012 | 1.0× |
-| `addFast` — **Fast, bare leaf body** | direct call, no closure, no error check | 0.015 | 1.3× |
-| `add` — checked | isLeaf binding, inline body between `syncStart`/`syncEnd`, error-slot check | 0.025 | 2.1× |
-| raw `dart:ffi` pointer argument | hand-rolled `touch_ptr(void*)` | 0.013 | 1.0× |
+| raw `dart:ffi` (`isLeaf`) | hand-rolled lookup, floor | 0.013 | 1.0× |
+| `addFast` — **Fast, bare leaf body** | direct call, no closure, no error check | 0.017 | 1.3× |
+| `add` — checked | isLeaf binding, inline body between `syncStart`/`syncEnd`, error-slot check | 0.027 | 2.1× |
+| raw `dart:ffi` pointer argument | hand-rolled `touch_ptr(void*)` | 0.012 | 1.0× |
 | `touchHandleFast(NativeHandle)` | Fast + handle param (leaf) | 0.012 | 1.0× |
 | `touchHandle(NativeHandle)` | checked, handle param (leaf since #52) | 0.023 | 1.9× |
 | Swift/Kotlin platform impl (`add`) | checked, JNI/Swift shim | 0.027 | — |
-| `@HybridStruct` round-trip | scratch arena + struct clone | 0.086 | — |
-| `String` round-trip | scratch arena + ASCII fast path | 0.147 | — |
-| `List<@HybridRecord>` round-trip | scratch `RecordWriter`, view-free copy | 1.09 | — |
-| `Map<String,int>` round-trip | one-pass binary map codec, ASCII key fast path | 1.64 | — |
-| `@nitroAsync` record | bridge worker pool + shared completion port | 6.20 | — |
-| `@nitroNativeAsync` record | native thread + shared completion port | 14.46 | — |
-| `@nitroNativeAsync` scalar | same-thread post + isolate wake | 11.04 | — |
-| `@nitroFast @nitroNativeAsync` scalar — **inline completion** | sync bridge call, `Future` completed inline, no port | 0.21 | — |
-| same, declared `FutureOr<int>` | value returned directly, no Future, no microtask | 0.018 | 1.5× |
+| `@HybridStruct` round-trip | scratch arena + struct clone | 0.085 | — |
+| `String` round-trip | scratch arena + ASCII fast path | 0.191 | — |
+| `List<@HybridRecord>` round-trip | scratch `RecordWriter`, view-free copy | 1.20 | — |
+| `Map<String,int>` round-trip | one-pass binary map codec, ASCII key fast path | 1.67 | — |
+| `@nitroAsync` record | bridge worker pool + shared completion port | 2.76 | — |
+| `@nitroAsync` scalar | bridge worker pool + shared completion port | 3.47 | — |
+| `@nitroNativeAsync` record | native thread + shared completion port | 5.29 | — |
+| `@nitroNativeAsync` scalar | same-thread post captured inline in the completion slot | 0.72 | — |
+| `@nitroFast @nitroNativeAsync` scalar — **inline completion** | sync bridge call, `Future` completed inline, no port | 0.17 | — |
+| same, declared `FutureOr<int>` | value returned directly, no Future, no microtask | 0.014 | 1.1× |
 | `@nitroNativeAsync` ×64 in flight | one message per Dart wake (was one per call: 978 µs) | 126 | — |
 | `Stream<int>` burst ×256, `dropLatest` | coalesced by the bridge since 0.7.7 (was one message per item: 1045) | 138 | — |
 | `Stream<int>` burst ×256, `batch` | coalesced by the bridge batcher | 105 | — |

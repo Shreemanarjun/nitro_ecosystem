@@ -303,8 +303,6 @@ BridgeSpec _iosNotTargetedSpec() => BridgeSpec(
 
 // ── §1 Future<void> async return — Dart FFI ──────────────────────────────────
 
-// @nitroAsync fixtures here carry a timeout so they exercise the isolate-pool
-// path; bridge dispatch (the default now) is covered in async_dispatch_test.dart.
 void main() {
   group('DartFfiGenerator — Future<void> async return (§1)', () {
     final code = DartFfiGenerator.generate(_asyncVoidSpec());
@@ -317,8 +315,9 @@ void main() {
       expect(code, contains('async {'));
     });
 
-    test('body uses callAsync<void>', () {
-      expect(code, contains('callAsync<void>'));
+    test('body uses openNativeAsync<void> with the Dart-side timeout', () {
+      expect(code, contains('openNativeAsync<void>'));
+      expect(code, contains(".timeout(const Duration(milliseconds: 1000)"));
     });
 
     test('does not emit return of a value (void returns nothing meaningful)', () {
@@ -338,17 +337,17 @@ void main() {
       expect(code, anyOf(contains('-> Void'), contains('async throws')));
     });
 
-    test('@_cdecl stub uses DispatchSemaphore for void blocking', () {
-      expect(code, contains('DispatchSemaphore'));
+    test('@_cdecl stub dispatches the async method natively', () {
+      expect(code, contains('@_cdecl("_mod_call_flush_async")'));
+      expect(code, contains('Task.detached'));
+      expect(code, isNot(contains('DispatchSemaphore')));
     });
 
-    test('async void stub uses do/catch to capture error and re-raise as NSException', () {
-      // void async: errors must be re-raised as NSException so the .mm @catch
-      // can route them to the TLS error slot for Dart to read.
-      expect(code, contains('do { try await impl.flush() }'));
-      expect(code, contains('catch { _thrownError = error }'));
-      expect(code, contains('NSException'));
-      expect(code, contains('.raise()'));
+    test('async void stub posts null and reports errors through the slot', () {
+      expect(code, contains('try await impl.flush()'));
+      expect(code, contains('_null.type = Dart_CObject_kNull'));
+      expect(code, contains('_errPtr.pointee.hasError = 1'));
+      expect(code, contains('_ = mod_nitro_post(dartPort, &_null)'));
     });
 
     test('void async stub does NOT assign result to a variable', () {
@@ -569,16 +568,14 @@ void main() {
       expect(code, contains('Future<bool> ping()'));
     });
 
-    test('callAsync is emitted with empty arg list', () {
-      // No params → arg list is empty or has only error pointers
-      expect(code, contains('callAsync'));
-      // The args to _pingPtr should be empty: _pingPtr called with no domain args
+    test('openNativeAsync is emitted with only the instance, error and port args', () {
+      expect(code, contains('openNativeAsync<bool>'));
+      expect(code, contains('_pingPtr(_instanceId, _nitroErr, port)'));
       expect(code, isNot(contains('_pingPtr(a, b')));
     });
 
-    test('async bool return uses callAsync<bool> (Bool FFI type returns Dart bool)', () {
-      // @nitroAsync bool: Bool FFI type → Dart bool; callAsync<bool> avoids int cast error.
-      expect(code, contains('callAsync<bool>'));
+    test('async bool return uses openNativeAsync<bool>', () {
+      expect(code, contains('openNativeAsync<bool>'));
     });
   });
 

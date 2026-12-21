@@ -320,6 +320,11 @@ class SpecFromSource {
       final inner = typeBase.substring('NativeHandle<'.length, typeBase.lastIndexOf('>'));
       return BridgeType(name: typeSrc, isNativeHandle: true, nativeHandleTypeParam: inner, isNullable: isNullable, isFuture: isFuture);
     }
+    // Pointer<T> — raw pointers stay on the isolate pool (real extractor flags isPointer).
+    if (typeBase.startsWith('Pointer<')) {
+      final inner = typeBase.substring('Pointer<'.length, typeBase.lastIndexOf('>'));
+      return BridgeType(name: typeSrc, isPointer: true, pointerInnerType: inner, isNullable: isNullable, isFuture: isFuture);
+    }
     return BridgeType(name: typeSrc, isNullable: isNullable, isFuture: isFuture);
   }
 

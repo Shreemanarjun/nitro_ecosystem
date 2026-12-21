@@ -98,8 +98,10 @@ void main() {
 
     test('return type: function pointer uses Pointer<Uint8> not Pointer<Utf8> (binary)', () {
       final out = DartFfiGenerator.generate(_doubleMapReturnSpec());
-      // The map-specific function pointer uses Pointer<Uint8> (binary), not Pointer<Utf8> (JSON).
-      expect(out, contains('Pointer<Uint8> Function(int) _getScoresPtr'));
+      // Dispatched @nitroAsync map return uses the native-async pointer ABI,
+      // not the JSON Pointer<Utf8> return.
+      expect(out, contains('void Function(int, Pointer<NitroErrorFfi>, int) _getScoresPtr'));
+      expect(out, contains("('foo_get_scores_dispatch')"));
       expect(out, isNot(contains('Pointer<Utf8> Function() _getScoresPtr')));
     });
 

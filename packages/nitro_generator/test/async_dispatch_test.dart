@@ -44,12 +44,25 @@ void main() {
   final spec = SpecFromSource.parse(_cpp, sourceUri: 'package:demo/src/demo.native.dart');
   final mixed = SpecFromSource.parse(_cpp.replaceFirst('ios: NativeImpl.cpp, android: NativeImpl.cpp,', 'ios: NativeImpl.swift, android: NativeImpl.kotlin,'), sourceUri: 'package:demo/src/demo.native.dart');
 
-  test('eligibility: plain, typed-data and @zeroCopy returns dispatch on every backend; per-method timeouts stay on the pool', () {
-    const want = {'echo': true, 'name': true, 'load': true, 'ping': true, 'raw': true, 'slow': false, 'where': true, 'maybe': true, 'borrowed': true};
+  test('eligibility: plain, typed-data, @zeroCopy and timeout methods dispatch on every backend', () {
+    const want = {'echo': true, 'name': true, 'load': true, 'ping': true, 'raw': true, 'slow': true, 'where': true, 'maybe': true, 'borrowed': true};
     expect({for (final f in spec.functions) f.dartName: spec.dispatchesAsync(f)}, want);
     expect({for (final f in mixed.functions) f.dartName: mixed.dispatchesAsync(f)}, want, reason: 'Kotlin/Swift specs dispatch too');
     expect(spec.nativeSymbol(spec.functions.first), 'demo_echo_dispatch');
     expect(spec.nativeSymbol(spec.functions.firstWhere((f) => f.dartName == 'raw')), 'demo_raw_dispatch');
+  });
+
+  test('Dart: a timeout method keeps the Dart-side Future.timeout on its native-async future', () {
+    final dart = DartFfiGenerator.generate(spec);
+    final slow = dart.substring(dart.indexOf('Future<int> slow('), dart.indexOf('Future<Pt> where('));
+    expect(dart, contains("('demo_slow_dispatch')"));
+    expect(slow, contains('NitroRuntime.openNativeAsync<int>('));
+    expect(
+      slow,
+      contains(
+        ".timeout(const Duration(milliseconds: 500), onTimeout: () => throw HybridException(name: 'NitroAsyncTimeout', message: 'slow timed out after 500ms'))",
+      ),
+    );
   });
 
   test('C++: on a mixed spec every twin sits inside the platform section that defines its sync export', () {
@@ -128,9 +141,9 @@ void main() {
     expect(dart, contains("('res_load_async_dispatch')"));
     expect(dart, contains('NitroRuntime.openNativeAsync<NitroResultValue<String>>('));
     expect(dart, contains('final _res = Pointer<Uint8>.fromAddress(raw == null ? 0 : raw as int);'));
-    expect(dart, contains('if (_res == nullptr) { return NitroErr('));
+    expect(dart, contains('if (_res == nullptr) { return NitroErr<String>('));
     expect(dart, contains('final _tag = _res[0];'));
-    expect(dart, contains('return NitroOk(_r.readString());'));
+    expect(dart, contains('return NitroOk<String>(_r.readString());'));
     expect(dart, contains('_nitroFree(_res);'));
     expect(dart, isNot(contains('callAsync')));
     final cpp = CppBridgeGenerator.generate(resSpec);

@@ -9,6 +9,13 @@ export 'spec_tester.dart';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
+/// A raw pointer parameter. Pointers are not bridge-dispatched, so adding this
+/// keeps an `@nitroAsync` method on the Dart isolate pool (`callAsync`).
+BridgeParam poolBoundParam([String name = 'ptr']) => BridgeParam(
+  name: name,
+  type: BridgeType(name: 'Pointer<Void>', isPointer: true, pointerInnerType: 'Void'),
+);
+
 BridgeSpec simpleSpec() => BridgeSpec(
   dartClassName: 'MyCamera',
   lib: 'my_camera',

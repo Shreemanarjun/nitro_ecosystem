@@ -283,8 +283,13 @@ void _emitResultDecode(
   BridgeType returnType,
   String resVar,
   String indent,
-  BridgeSpec spec,
-) {
+  BridgeSpec spec, {
+  // Inline unpack closures (native-async) have no outer return-type context,
+  // so NitroOk/NitroErr must name T explicitly or inference picks T = Object?.
+  bool typedConstructors = false,
+}) {
+  final nitroErr = typedConstructors ? 'NitroErr<${returnType.name}>' : 'NitroErr';
+  final nitroOk = typedConstructors ? 'NitroOk<${returnType.name}>' : 'NitroOk';
   // A bridge that could not run the method at all (an instance that is not
   // registered, a native throw before the call) returns null, not a blob.
   // Report it; reading the tag through a null pointer is a crash.
@@ -294,10 +299,10 @@ void _emitResultDecode(
     writer.line('$indent  try {');
     writer.line("$indent    NitroRuntime.throwIfOutParamError(_nitroErr, nativeFree: _nitroFree, methodName: '${func.dartName}');");
     writer.line('$indent  } on HybridException catch (e) {');
-    writer.line('$indent    return NitroErr(e.message);');
+    writer.line('$indent    return $nitroErr(e.message);');
     writer.line('$indent  }');
   }
-  writer.line("$indent  return NitroErr('${func.dartName}: the native side returned no result');");
+  writer.line("$indent  return $nitroErr('${func.dartName}: the native side returned no result');");
   writer.line('$indent}');
   // Wrap entire decode in try/finally to free the native buffer on both branches.
   // Native allocates with malloc; Dart must free it to avoid a memory leak.
@@ -309,12 +314,12 @@ void _emitResultDecode(
   // Tag 2: ok, and the value is null. Before the error branch, which takes
   // every other non-zero tag.
   if (carrier case BlockCarrier(isNullable: true)) {
-    writer.line('${i2}if (_tag == 2) return NitroOk(null);');
+    writer.line('${i2}if (_tag == 2) return $nitroOk(null);');
   }
   // Error branch — common to all inner types
   writer.line('${i2}if (_tag != 0) {');
   writer.line('$i2  final _errR = RecordReader.fromNative($resVar + 1);');
-  writer.line('$i2  return NitroErr(_errR.readString());');
+  writer.line('$i2  return $nitroErr(_errR.readString());');
   writer.line('$i2}');
 
   // Success branch — decode T from res + 1, the way its carrier sent it.
@@ -340,7 +345,7 @@ void _emitResultDecode(
     NoCarrier() => ('_r', spec.isStructName(base) ? '${base}StructExt.fromReader(_r)' : '${base}RecordExt.fromReader(_r)'),
   };
   if (reader != null) writer.line('${i2}final $reader = RecordReader.fromNative($resVar + 1);');
-  writer.line('${i2}return NitroOk($value);');
+  writer.line('${i2}return $nitroOk($value);');
 
   writer.line('$indent} finally {');
   writer.line('$indent  _nitroFree($resVar);');

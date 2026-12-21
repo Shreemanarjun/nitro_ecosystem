@@ -9,10 +9,10 @@
 // Sync and @nitroAsync nullable returns now use NitroOptional<T> decode.
 // @NitroNativeAsync still uses sentinel values (posted via Dart_PostCObject_DL).
 
-import 'package:nitro_annotations/nitro_annotations.dart';
-import 'package:nitro_generator/src/bridge_spec.dart';
 import 'package:nitro_generator/src/generators/languages/dart/dart_ffi_generator.dart';
 import 'package:test/test.dart';
+
+import 'test_utils.dart';
 
 // ── Fixtures ──────────────────────────────────────────────────────────────────
 
@@ -30,7 +30,7 @@ BridgeSpec _asyncNullableSpec() => BridgeSpec(
       isAsync: true,
       asyncTimeout: 1000,
       returnType: BridgeType(name: 'int?'),
-      params: [],
+      params: [poolBoundParam()],
     ),
     BridgeFunction(
       dartName: 'getNullableDouble',
@@ -38,7 +38,7 @@ BridgeSpec _asyncNullableSpec() => BridgeSpec(
       isAsync: true,
       asyncTimeout: 1000,
       returnType: BridgeType(name: 'double?'),
-      params: [],
+      params: [poolBoundParam()],
     ),
     BridgeFunction(
       dartName: 'getNullableBool',
@@ -46,7 +46,7 @@ BridgeSpec _asyncNullableSpec() => BridgeSpec(
       isAsync: true,
       asyncTimeout: 1000,
       returnType: BridgeType(name: 'bool?'),
-      params: [],
+      params: [poolBoundParam()],
     ),
     BridgeFunction(
       dartName: 'getNullableString',
@@ -54,7 +54,7 @@ BridgeSpec _asyncNullableSpec() => BridgeSpec(
       isAsync: true,
       asyncTimeout: 1000,
       returnType: BridgeType(name: 'String?'),
-      params: [],
+      params: [poolBoundParam()],
     ),
     // --- non-nullable variants for comparison ---
     BridgeFunction(
@@ -63,7 +63,7 @@ BridgeSpec _asyncNullableSpec() => BridgeSpec(
       isAsync: true,
       asyncTimeout: 1000,
       returnType: BridgeType(name: 'int'),
-      params: [],
+      params: [poolBoundParam()],
     ),
     BridgeFunction(
       dartName: 'getBool',
@@ -71,7 +71,7 @@ BridgeSpec _asyncNullableSpec() => BridgeSpec(
       isAsync: true,
       asyncTimeout: 1000,
       returnType: BridgeType(name: 'bool'),
-      params: [],
+      params: [poolBoundParam()],
     ),
     BridgeFunction(
       dartName: 'getString',
@@ -79,7 +79,7 @@ BridgeSpec _asyncNullableSpec() => BridgeSpec(
       isAsync: true,
       asyncTimeout: 1000,
       returnType: BridgeType(name: 'String'),
-      params: [],
+      params: [poolBoundParam()],
     ),
     // --- @NitroNativeAsync nullable ---
     BridgeFunction(
@@ -174,7 +174,7 @@ BridgeSpec _asyncNullableWithEnumSpec() => BridgeSpec(
       isAsync: true,
       asyncTimeout: 1000,
       returnType: BridgeType(name: 'Color'),
-      params: [],
+      params: [poolBoundParam()],
     ),
   ],
 );
@@ -212,7 +212,7 @@ BridgeSpec _asyncNullableWithStructSpec() => BridgeSpec(
       isAsync: true,
       asyncTimeout: 1000,
       returnType: BridgeType(name: 'Vec3'),
-      params: [],
+      params: [poolBoundParam()],
     ),
     BridgeFunction(
       dartName: 'nativeVec',

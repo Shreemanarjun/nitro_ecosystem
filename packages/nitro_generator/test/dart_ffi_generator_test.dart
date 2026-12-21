@@ -861,8 +861,10 @@ void main() {
       final out = DartFfiGenerator.generate(spec);
       // Binary map helpers: the top-level decode uses binary helper.
       expect(out, contains('_nitroDecodeMapBinaryDynamic'));
-      // The function pointer type uses Pointer<Uint8> (binary) not Pointer<Utf8> (JSON).
-      expect(out, contains('Pointer<Uint8> Function(int) _getMetadataPtr'));
+      // Dispatched @nitroAsync map return posts the binary pointer over the
+      // native-async ABI — not the JSON Pointer<Utf8> pool-path return.
+      expect(out, contains('void Function(int, Pointer<NitroErrorFfi>, int) _getMetadataPtr'));
+      expect(out, contains("('foo_get_metadata_dispatch')"));
       expect(out, isNot(contains('Pointer<Utf8> Function() _getMetadataPtr')));
       expect(out, isNot(contains('RecordExt')));
     });

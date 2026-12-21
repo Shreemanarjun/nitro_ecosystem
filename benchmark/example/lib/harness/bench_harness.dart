@@ -613,7 +613,7 @@ class BenchHarness {
       config.asyncIters,
       (n) async {
         for (var i = 0; i < n; i++) {
-          sink += (await cpp.asyncEchoPool(i)).toDouble();
+          sink += (await cpp.asyncEchoPool(i, null)).toDouble();
         }
       },
     );

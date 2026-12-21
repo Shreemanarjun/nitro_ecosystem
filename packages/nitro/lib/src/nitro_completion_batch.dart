@@ -120,6 +120,23 @@ class NitroCompletionBatch implements Finalizable {
   /// could dispatch a worker (so no completion will ever free the slot).
   void disarmSpin(int id) => disarm(id);
 
+  /// Captures a completion that landed **synchronously during the native
+  /// call** (e.g. Swift inline completion / C++ inline post) without busy
+  /// spinning: one poll, then park the slot for the port path if still
+  /// pending. Used even when the spin window is disabled.
+  List<dynamic>? takeInline(int id) {
+    final out = _spinOut ??= () {
+      final buf = calloc<Uint8>(24);
+      _spinOutFinalizer.attach(this, buf.cast(), detach: this, externalSize: 24);
+      return buf;
+    }();
+    // giveUp = 1: if it is not done yet, flip pending → parked immediately so
+    // the worker's later post delivers through the batch port.
+    if (poll(id, out, 1) != 1) return null;
+    _pending.remove(id);
+    return [_decodeSlot(out)];
+  }
+
   /// Busy-polls the armed slot (issue #57), capped at [capUs] µs. Returns a
   /// one-element `[raw]` when the completion lands off-port — no port message,
   /// no OS wake — or null when it parks, leaving the normal port callback to

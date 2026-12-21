@@ -18,6 +18,13 @@ void _emitNativeAsyncBody(
   // (success, native error, OR timeout — so a native side that never posts
   // can't leak the slot).
   final wrappedUnpack = '(raw) { NitroRuntime.throwIfOutParamError(_nitroErr, nativeFree: _nitroFree); return ($unpack)(raw); }';
+  // @nitroAsync(timeout: N) — same Dart-side Future.timeout() as the isolate
+  // pool path, now on the bridge-dispatched native-async future too (Kotlin
+  // also keeps its own withTimeout inside runBlocking).
+  final tox =
+      func.asyncTimeout == null
+          ? ''
+          : ".timeout(const Duration(milliseconds: ${func.asyncTimeout!}), onTimeout: () => throw HybridException(name: 'NitroAsyncTimeout', message: '${func.dartName} timed out after ${func.asyncTimeout!}ms'))";
 
   if (needsArena) {
     writer.line('    final arena = Arena();');
@@ -34,47 +41,24 @@ void _emitNativeAsyncBody(
     writer.line('        batch: _nitroBatch,');
     if (_takesCallback(func)) writer.line('        spin: false,');
     writer.line("        methodName: '${func.dartName}',");
-    writer.line('      );');
+    writer.line('      )$tox;');
     writer.line('    } finally {');
     writer.line('      arena.releaseAll();');
     writer.line('    }');
   } else {
-    final plainCallArgs = func.params
-        .map((p) {
-          final t = p.type.name;
-          final tBase = bareTypeName(t);
-          // Enum (including nullable enum: TcStatus? uses -1 as null sentinel) —
-          // mirrors dart_function_emitter.dart's arena-needed callArgs. Bare
-          // spec.isEnumName(t) (without stripping '?') never matches a nullable
-          // enum's name, so the raw enum object fell through to the final
-          // `return p.name;` below — a Dart FFI type mismatch at the call site
-          // (`TcStatus?` passed where the native function pointer expects `int`).
-          if (spec.isEnumName(tBase)) {
-            if (t.endsWith('?')) return '${p.name} == null ? -1 : ${p.name}.nativeValue';
-            return '${p.name}.nativeValue';
-          }
-          if (t == 'bool') return p.name; // Bool FFI type — pass directly
-          if (p.type.isFunction) return _callbackArgExpr(func, p);
-          // Optional primitives: NitroOpt* packed struct encoding via Arena.
-          if (t == 'int?') return 'arena.packInt(${p.name})';
-          if (t == 'double?') return 'arena.packDouble(${p.name})';
-          if (t == 'bool?') return 'arena.packBool(${p.name})';
-          if (t == 'DateTime') return '${p.name}.millisecondsSinceEpoch';
-          if (t == 'DateTime?') return 'arena.packInt(${p.name}?.millisecondsSinceEpoch)';
-          return p.name;
-        })
-        .join(', ');
-    final allCallArgs = plainCallArgs.isEmpty ? '_instanceId' : '_instanceId, $plainCallArgs';
-
+    // [callArgs] is the emitter's single source of truth for argument
+    // encoding (enums, AnyNativeObject, NativeHandle, callbacks, ...). It only
+    // references `arena` when [needsArena] is true, so it is safe to reuse
+    // verbatim here instead of re-deriving a lossy subset.
     writer.line('    final _nitroErr = calloc<NitroErrorFfi>();');
     writer.line('    return NitroRuntime.openNativeAsync<$openType>(');
-    writer.line('      call: (port) => _${func.dartName}Ptr($allCallArgs, _nitroErr, port),');
+    writer.line('      call: (port) => _${func.dartName}Ptr($callArgs, _nitroErr, port),');
     writer.line('      unpack: $wrappedUnpack,');
     writer.line('      cleanup: () => calloc.free(_nitroErr),');
     writer.line('      batch: _nitroBatch,');
     if (_takesCallback(func)) writer.line('      spin: false,');
     writer.line("      methodName: '${func.dartName}',");
-    writer.line('    );');
+    writer.line('    )$tox;');
   }
 }
 
@@ -120,7 +104,7 @@ String _nativeAsyncUnpack(BridgeFunction func, BridgeSpec spec) {
     w.line('(raw) {');
     w.indent(() {
       w.line('final _res = Pointer<Uint8>.fromAddress(raw == null ? 0 : raw as int);');
-      _emitResultDecode(w, func, _nitroResultInnerType(func.returnType), '_res', '', spec);
+      _emitResultDecode(w, func, _nitroResultInnerType(func.returnType), '_res', '', spec, typedConstructors: true);
     });
     w.line('}');
     return _oneLineClosure(w);

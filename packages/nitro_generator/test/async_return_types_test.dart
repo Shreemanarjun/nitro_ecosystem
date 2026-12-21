@@ -167,7 +167,7 @@ void main() {
       expect(out, contains('_obj.type = Dart_CObject_kInt64'));
     });
 
-    test('timeout fallback still uses the synchronous semaphore stub', () {
+    test('a timeout method dispatches natively and leaves the timeout to Dart', () {
       final spec = BridgeSpec(
         dartClassName: 'Mod',
         lib: 'mod',
@@ -187,9 +187,9 @@ void main() {
         ],
       );
       final out = SwiftGenerator.generate(spec);
-      expect(out, contains('sema.wait()'));
-      expect(out, contains('-> Int64'));
-      expect(out, isNot(contains('_mod_call_work_async')));
+      expect(out, contains('@_cdecl("_mod_call_work_async")'));
+      expect(out, contains('Task.detached'));
+      expect(out, isNot(contains('sema.wait()')));
     });
   });
 

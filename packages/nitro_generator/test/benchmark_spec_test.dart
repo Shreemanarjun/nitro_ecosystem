@@ -135,7 +135,6 @@ BridgeSpec _benchmarkSpec() => BridgeSpec(
       dartName: 'computeStats',
       cSymbol: 'benchmark_compute_stats',
       isAsync: true,
-      asyncTimeout: 1000,
       returnType: BridgeType(name: 'BenchmarkStats', isRecord: true),
       params: [
         BridgeParam(
@@ -295,7 +294,6 @@ BridgeSpec _benchmarkCppSpec() => BridgeSpec(
       dartName: 'computeStats',
       cSymbol: 'benchmark_cpp_compute_stats',
       isAsync: true,
-      asyncTimeout: 1000,
       returnType: BridgeType(name: 'BenchmarkStats', isRecord: true),
       params: [
         BridgeParam(
@@ -571,8 +569,8 @@ void main() {
       expect(out, contains('_sendLargeBufferPtr(_instanceId, buffer.toPointer(arena), buffer.length, _nitroErr)'));
     });
 
-    test('computeStats uses NitroRuntime.callAsync (async HybridRecord)', () {
-      expect(out, contains('NitroRuntime.callAsync'));
+    test('computeStats dispatches its async HybridRecord through openNativeAsync', () {
+      expect(out, contains('NitroRuntime.openNativeAsync<BenchmarkStats>'));
     });
 
     test('add method has checkDisposed() immediately after opening brace', () {

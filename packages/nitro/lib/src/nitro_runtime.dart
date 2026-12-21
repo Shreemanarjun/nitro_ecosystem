@@ -709,7 +709,10 @@ class NitroRuntime {
     // Generated bridges pass a per-library [batch]: the call gets an id on the
     // shared batch port instead of a port of its own, and completions that
     // land while this isolate is busy arrive together as one message.
-    if (batch != null) return _openBatched<T>(batch, call, unpack, cleanup, tag, sw, effective, traceTimeline, timeoutMs, spin ? cfg.nativeAsyncSpinUs ?? _defaultSpinUs : 0);
+    if (batch != null) {
+      final spinUs = spin ? cfg.nativeAsyncSpinUs ?? _defaultSpinUs : 0;
+      return _openBatched<T>(batch, call, unpack, cleanup, tag, sw, effective, traceTimeline, timeoutMs, spinUs, spin);
+    }
 
     final port = ReceivePort();
 
@@ -784,6 +787,7 @@ class NitroRuntime {
     bool traceTimeline,
     int timeoutMs,
     int spinUs,
+    bool inlineCapture,
   ) {
     final completer = Completer<T>();
     var terminated = false;
@@ -794,32 +798,34 @@ class NitroRuntime {
       if (traceTimeline) developer.Timeline.finishSync();
     }
 
-    // Single-in-flight completion spin (issue #57): only when enabled and no
-    // other native-async call is outstanding, so we never busy-wait while the
-    // isolate already has work to run on the next turn. armSpin may still
-    // decline (false) if another isolate already owns the one shared slot — then
-    // we don't spin and fall through to the port wait.
-    var spin = spinUs > 0 && batch.pendingCount == 0;
+    // Single-in-flight completion capture (issue #57): when no other
+    // native-async call is outstanding, arm the one shared slot before the
+    // call. A completion posted synchronously *during* the call is captured
+    // inline — no port message, no OS wake — even when the busy-spin window is
+    // disabled (spinUs == 0). A call that completes asynchronously falls back
+    // to the port path. `inlineCapture` is false for callback methods where
+    // completion must wait for the event loop.
+    final canArm = inlineCapture && batch.pendingCount == 0;
     final id = batch.register((dynamic raw) {
       if (completer.isCompleted) return;
       if (sw != null) _logCallTiming(sw, tag());
       _completeUnpacked(completer, unpack, raw, tag, effective);
       terminate();
     });
-    if (spin) spin = batch.armSpin(id);
+    final armed = canArm && batch.armSpin(id);
     try {
       call(id);
     } catch (e, st) {
-      if (spin) batch.disarmSpin(id); // claimed but no worker will ever free it
+      if (armed) batch.disarmSpin(id); // claimed but no worker will ever free it
       batch.forget(id);
       terminate();
       if (effective != NitroLogLevel.none) _log(NitroLogLevel.error, tag(), 'threw: $e', e, st);
       rethrow;
     }
-    if (spin) {
-      final got = batch.spinPoll(id, spinUs);
+    if (armed) {
+      final got = spinUs > 0 ? batch.spinPoll(id, spinUs) : batch.takeInline(id);
       if (got != null) {
-        // Completion landed inside the window — no port message, no OS wake.
+        // Captured without a port post.
         if (sw != null) _logCallTiming(sw, tag());
         _completeUnpacked(completer, unpack, got[0], tag, effective);
         terminate();

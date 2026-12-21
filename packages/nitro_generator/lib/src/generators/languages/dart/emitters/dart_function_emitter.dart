@@ -61,7 +61,9 @@ void _emitFunctionImpls(CodeWriter writer, BridgeSpec spec) {
             return [_callbackArgExpr(func, p)];
           }
           if (p.type.isPointer) {
-            return [p.name];
+            // FFI parameter types are non-nullable Pointer<T>; a Dart `null`
+            // nullable pointer crosses as the null pointer.
+            return [p.type.isNullable || t.endsWith('?') ? '${p.name} ?? nullptr' : p.name];
           }
           if (p.type.isNativeHandle) {
             return [_nativeHandleArgExpr(p)];
@@ -192,6 +194,9 @@ void _emitFunctionImpls(CodeWriter writer, BridgeSpec spec) {
             }
             if (p.type.isFunction) return _callbackArgExpr(func, p);
             if (p.type.isNativeHandle) return _nativeHandleArgExpr(p);
+            if (p.type.isPointer) {
+              return p.type.isNullable || t.endsWith('?') ? '${p.name} ?? nullptr' : p.name;
+            }
             return p.name;
           })
           .join(', ');

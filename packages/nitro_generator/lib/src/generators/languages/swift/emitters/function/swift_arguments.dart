@@ -53,8 +53,15 @@ String _buildCallArgs(BridgeFunction func, BridgeSpec spec, SwiftTypeMapper mapp
         }
         final customBase = bareTypeName(p.type.name);
         if (spec.isCustomTypeName(customBase)) {
-          // @NitroCustomType: pass raw UnsafeMutablePointer<UInt8>? to impl
-          return '${p.name}: ${p.name}';
+          // @NitroCustomType: the Swift impl sees the fixed-size encoded bytes
+          // as [UInt8]; copy them out of the C buffer (the Dart arena is freed
+          // when the call returns).
+          final ct = spec.customTypeByName(customBase)!;
+          final opt = p.type.isNullable || p.type.name.endsWith('?');
+          final copy = opt
+              ? '${p.name}.map { Array(UnsafeBufferPointer(start: \$0, count: ${ct.encodedSize})) }'
+              : 'Array(UnsafeBufferPointer(start: ${p.name}!, count: ${ct.encodedSize}))';
+          return '${p.name}: $copy';
         }
         final isEnum = spec.isEnumName(bareTypeName(p.type.name));
         if (isEnum) {

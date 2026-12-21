@@ -39,6 +39,7 @@ class CppHeaderGenerator {
 
   /// C parameter type of [p] as declared in the bridge header.
   static String cParamType(BridgeSpec spec, BridgeParam p) {
+    if (p.type.isFunction) return _callbackParamToC(p, spec);
     final paramBase = bareTypeName(p.type.name);
     if (p.type.isAnyNativeObject) return 'int64_t';
     if (spec.isCustomTypeName(paramBase)) return 'const uint8_t*';

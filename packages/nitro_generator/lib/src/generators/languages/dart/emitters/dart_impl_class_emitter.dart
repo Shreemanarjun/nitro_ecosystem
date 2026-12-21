@@ -407,7 +407,8 @@ String? _nativeAssetsIneligibility(BridgeSpec spec) {
         t.isTypedData || // lever 2: static @Native external for the hot entrypoint
         t.isAnyMap ||
         t.isAnyNativeObject || // opaque int64 instance id
-        t.isNativeHandle) {
+        t.isNativeHandle ||
+        t.isPointer) {
       // opaque raw pointer (leaf-safe)
       return null;
     }

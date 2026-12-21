@@ -163,9 +163,11 @@ from C; passing just the pointer would lose the length information.
 
 ## Async String bridging
 
-For `@nitroAsync Future<String>` methods, the bridge must block the calling C thread
-(Dart's background isolate thread) with a `DispatchSemaphore` until the Swift
-`async throws` function completes:
+For `@nitroAsync Future<String>` methods that stay on the Dart isolate pool (raw
+`Pointer` shapes), the bridge blocks the calling C thread with a
+`DispatchSemaphore` until the Swift `async throws` function completes.
+Bridge-dispatched `@nitroAsync` and `@nitroNativeAsync` stubs instead launch
+`Task.detached` and post their result to the shared completion port:
 
 ```swift
 @_cdecl("_call_readLabel")

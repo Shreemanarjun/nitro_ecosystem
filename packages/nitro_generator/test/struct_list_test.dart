@@ -89,7 +89,6 @@ BridgeSpec _asyncStructListReturnSpec() => BridgeSpec(
       dartName: 'fetchPrinters',
       cSymbol: 'print_module_fetch_printers',
       isAsync: true,
-      asyncTimeout: 1000,
       returnType: BridgeType(
         name: 'List<Printer>',
         isRecord: true,
@@ -240,9 +239,9 @@ void main() {
       expect(out, contains('PrinterRecordExt.fromReader'));
     });
 
-    test('async method uses callAsync<Pointer<Uint8>>', () {
+    test('async method dispatches through openNativeAsync', () {
       final out = DartFfiGenerator.generate(_asyncStructListReturnSpec());
-      expect(out, contains('callAsync<Pointer<Uint8>>'));
+      expect(out, contains('openNativeAsync<List<Printer>>'));
     });
 
     test('return type annotation is Future<List<Printer>>', () {

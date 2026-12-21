@@ -209,7 +209,7 @@ class KotlinTypeMapper implements TypeMapper {
       return isNullable ? 'java.nio.ByteBuffer?' : 'java.nio.ByteBuffer';
     }
     final base = type(p.type.name, bridgeType: p.type);
-    return isNullable ? '$base?' : base;
+    return isNullable && !base.endsWith('?') ? '$base?' : base;
   }
 
   /// Parameter type for the **`_call` JNI bridge method**.
@@ -247,7 +247,8 @@ class KotlinTypeMapper implements TypeMapper {
     // Also covers isOptional=true params whose type name lacks '?' (same ByteArray encoding).
     if (p.type.isNullableNitroPrim || BridgeType.nitroPrimBases.contains(baseName)) return 'ByteArray';
     if (enumNames.contains(baseName)) return 'Long';
-    return '${type(baseName)}?';
+    final base = type(baseName, bridgeType: p.type);
+    return base.endsWith('?') ? base : '$base?';
   }
 
   /// Property type for the interface, preserving nullability.

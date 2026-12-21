@@ -169,7 +169,9 @@ void _emitDispatchFunction(CodeWriter w, BridgeSpec spec, String libStem, Bridge
   final cType = CppHeaderGenerator.cParamType(spec, p);
   final base = bareTypeName(p.type.name);
   final n = p.name;
-  final params = ['$cType $n', if (p.type.isTypedData) 'size_t ${n}_length'];
+  // A callback's C type string already carries its parameter name:
+  // `void (*cb)(int64_t)`.
+  final params = [if (p.type.isFunction) cType else '$cType $n', if (p.type.isTypedData) 'size_t ${n}_length'];
   final framed = p.type.isRecord || p.type.isMap || p.type.isAnyMap || spec.isVariantName(base) || p.type.name.startsWith('List<');
   if (base == 'String') {
     return (params: params, copy: '    std::string _c_$n($n ? $n : ""); const bool _n_$n = $n == nullptr;', args: ['_n_$n ? nullptr : _c_$n.c_str()'], release: null);
@@ -186,6 +188,18 @@ void _emitDispatchFunction(CodeWriter w, BridgeSpec spec, String libStem, Bridge
       copy: '    $base* _c_$n = nullptr; if ($n) { _c_$n = ($base*)malloc(sizeof($base)); *_c_$n = _nitro_clone_$base(*static_cast<const $base*>($n)); }',
       args: ['(void*)_c_$n'],
       release: '        if (_c_$n) ${libStem}_release_$base(_c_$n);',
+    );
+  }
+  if (spec.isCustomTypeName(base)) {
+    // @NitroCustomType: fixed-size encoded buffer owned by the Dart arena, which
+    // is released as soon as the dispatch call returns — copy it before
+    // enqueueing. nullptr is a null nullable custom value.
+    final ct = spec.customTypeByName(base)!;
+    return (
+      params: params,
+      copy: '    std::vector<uint8_t> _c_$n = _nitro_copy_bytes($n, ${ct.encodedSize}); const bool _n_$n = $n == nullptr;',
+      args: ['_n_$n ? nullptr : ($cType)_c_$n.data()'],
+      release: null,
     );
   }
   if (p.type.isNullableNitroPrim) {

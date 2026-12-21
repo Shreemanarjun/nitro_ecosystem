@@ -1,5 +1,6 @@
 ## 0.9.3
 
+- **Perf (native async):** synchronous completions posted during the native call are captured inline through the completion slot (`takeInline`), even when `nativeAsyncSpinUs` is `0`. Same-thread `@nitroNativeAsync` calls now skip the port message and isolate wake entirely (macOS ~11 → ~0.7 µs, Android emulator ~137 → ~0.8 µs); a busy-spin window is still opt-in for genuinely asynchronous completions. No busy-loop is added.
 - **Changed (Android, #68):** `src/native/dart_api_dl.c` defines `__cxa_demangle` on Android, which keeps libc++'s name demangler (about 170 KB per ABI) out of a plugin library built by the native-assets hook. It hands the name back unchanged, so an uncaught C++ exception aborts with the mangled type name in the log. Compile with `-DNITRO_KEEP_DEMANGLER` to opt out. Plugins built with CMake get the same through `nitrogen link` (nitrogen_cli 0.9.3).
 
 ## 0.9.2

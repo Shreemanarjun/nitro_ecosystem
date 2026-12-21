@@ -123,15 +123,16 @@ class BridgeSpec {
   /// `@nitroAsync` methods the bridge completes natively instead of on the
   /// Dart isolate pool (28 µs → the native-async floor), on every platform:
   /// the `<sym>_dispatch` twin runs the same sync export (JNI, Swift shim or
-  /// C++ virtual dispatch) on the bridge worker pool. Plain argument and
-  /// return kinds, `@NitroResult` blobs and typed-data returns (copied or
-  /// `@zeroCopy`) qualify; no per-method timeout (its semantics stay
-  /// Dart-side on the pool). Struct and nullable-primitive returns qualify
-  /// too: an `@nitroAsync` export `malloc`s them on every backend (sync calls
-  /// borrow a per-thread slot; async ones do not), and the native-async
-  /// unpack frees them exactly as the pool path does.
+  /// C++ virtual dispatch) on the bridge worker pool. Every value shape
+  /// qualifies except raw pointers (Kotlin has no pointer mapping): plain and
+  /// nullable primitives, strings, records/maps/variants, typed data (copied
+  /// or `@zeroCopy`), enums, structs, `NativeHandle`, `AnyNativeObject`,
+  /// callbacks, custom types and `@NitroResult` blobs. `@mainThread` hops on
+  /// the native side (Kotlin `Dispatchers.Main.immediate`, Swift
+  /// `@MainActor`); a per-method timeout is enforced Dart-side on the
+  /// returned future (Kotlin also keeps its `withTimeout`).
   bool dispatchesAsync(BridgeFunction f) {
-    if (!f.isAsync || f.isNativeAsync || f.asyncTimeout != null || f.mainThread) return false;
+    if (!f.isAsync || f.isNativeAsync) return false;
     if (f.zeroCopyReturn && !f.returnType.isTypedData) return false;
     if (f.isResult && (f.returnType.name == 'void' || resultCarrier(f) is NoCarrier)) return false;
     final rt = f.returnType;
@@ -143,13 +144,20 @@ class BridgeSpec {
         isEnumName(base) ||
         isStructName(base) ||
         isVariantName(base) ||
+        isCustomTypeName(base) ||
         rt.isAnyMap ||
+        rt.isMap ||
         rt.isTypedData ||
+        rt.isNativeHandle ||
         (rt.isRecord && !rt.isMap);
     if (!retOk) return false;
     return f.params.every((p) {
       final t = p.type;
-      if (t.isFunction || t.isPointer || t.isAnyNativeObject || isCustomTypeName(t.baseName)) return false;
+      if (t.isPointer) return false;
+      // A void callback is a NativeCallable.listener trampoline (safe from a
+      // worker thread). A value-returning callback is isolateLocal and must
+      // stay on the caller's isolate/pool path.
+      if (t.isFunction) return bareTypeName(t.functionReturnType ?? 'void') == 'void';
       return true;
     });
   }

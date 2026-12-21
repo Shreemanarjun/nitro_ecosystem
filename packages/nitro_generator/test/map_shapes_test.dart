@@ -152,12 +152,12 @@ void main() {
       expect(out, contains('return result.flatMap { m in _nitroEncodeAnyMapBinary(m) }'));
     });
 
-    test('a thrown error in an @nitroAsync map method is raised, not swallowed', () {
-      final at = out.indexOf('_shapes_call_makeLater');
+    test('a thrown error in an @nitroAsync map method is reported, not swallowed', () {
+      final at = out.indexOf('_shapes_call_makeLater_async');
       final body = out.substring(at, out.indexOf('\n}\n', at));
-      expect(body, contains('do { _mapResult = try await impl.makeLater(n: n) }'));
-      expect(body, contains('catch { _thrownError = error }'));
-      expect(body, contains('NSException('));
+      expect(body, contains('let _result = try await impl.makeLater(n: n)'));
+      expect(body, contains('_errPtr.pointee.hasError = 1'));
+      expect(body, contains('_errPtr.pointee.message = UnsafePointer(strdup(_nsErr.localizedDescription))'));
       expect(body, isNot(contains('try?')));
     });
 

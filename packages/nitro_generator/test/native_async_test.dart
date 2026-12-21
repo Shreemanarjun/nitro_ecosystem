@@ -175,7 +175,6 @@ BridgeSpec _mixedSpec() => BridgeSpec(
       dartName: 'asyncFetch',
       cSymbol: 'mixed_async_fetch',
       isAsync: true,
-      asyncTimeout: 1000,
       returnType: BridgeType(name: 'String'),
       params: [],
     ),
@@ -815,9 +814,9 @@ void main() {
       expect(out, isNot(contains('syncAdd.*async')));
     });
 
-    test('mixed spec: @nitroAsync method still emits callAsync', () {
+    test('mixed spec: @nitroAsync method dispatches through openNativeAsync', () {
       final out = DartFfiGenerator.generate(_mixedSpec());
-      expect(out, contains('NitroRuntime.callAsync'));
+      expect(out, contains('NitroRuntime.openNativeAsync<String>'));
     });
 
     test('mixed spec: @NitroNativeAsync method emits openNativeAsync', () {

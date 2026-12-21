@@ -3,9 +3,12 @@ part of '../cpp_bridge_generator.dart';
 // Dart type → C type, JNI type and JNI signature tables for the C bridge.
 // Every emitter in this library reads these, so a new bridged type starts here.
 
-/// Imported type → owner lib, for JNI class paths built by the static
-/// signature helpers below (set per [generate] call; generation is synchronous).
-Map<String, String> _jniTypeLibs = const {};
+/// Imported type → owner lib for JNI class paths, scoped to the current
+/// generation zone ([CppBridgeGenerator.generate]) so concurrent generations
+/// cannot observe each other's type table.
+final Object _jniTypeLibsZoneKey = Object();
+
+Map<String, String> get _jniTypeLibs => (Zone.current[_jniTypeLibsZoneKey] as Map<String, String>?) ?? const {};
 
 /// JNI package of struct [base]: its owner's when imported, else [libPkg].
 String _jniPkg(String base, String libPkg) => _jniTypeLibs.containsKey(base) ? 'nitro/${_jniTypeLibs[base]}_module' : libPkg;
