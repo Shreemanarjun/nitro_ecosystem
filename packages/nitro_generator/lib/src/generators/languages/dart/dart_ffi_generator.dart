@@ -170,7 +170,8 @@ class DartFfiGenerator {
   /// the platform shim conditionally exports the web bridge there instead.
   static String generateFfiLibrary(BridgeSpec spec) {
     if (!spec.usesWebSplitDart) {
-      return '// Web not targeted — the dart:ffi implementation lives in the .g.dart part.\n';
+      return '${generatedFileHeader('//', sourceUri: spec.sourceUri, sourceHash: spec.sourceHash)}'
+          '// Web not targeted — the dart:ffi implementation lives in the .g.dart part.\n';
     }
     _assertSupportedFunctionTypes(spec);
     // Web-split FFI libraries always use the _dylib path (a web-targeting spec
@@ -239,7 +240,8 @@ class DartFfiGenerator {
   /// [generateFfiLibrary]'s factory on native and the web bridge's on web.
   static String generatePlatformShim(BridgeSpec spec) {
     if (!spec.usesWebSplitDart) {
-      return '// Web not targeted — no platform shim generated.\n';
+      return '${generatedFileHeader('//', sourceUri: spec.sourceUri, sourceHash: spec.sourceHash)}'
+          '// Web not targeted — no platform shim generated.\n';
     }
     final stem = _fileStem(spec);
     final className = spec.dartClassName;
