@@ -12,7 +12,9 @@ void _emitJniTypeHelpers(
     writer.line(
       'static ${st.name} pack_${st.name}_from_jni(JNIEnv* env, jobject obj) {',
     );
-    writer.line('    ${st.name} result;');
+    // Zero-initialized so a release called after a thrown pack (or partial
+    // packing) only frees the fields that were actually populated.
+    writer.line('    ${st.name} result{};');
     for (final f in st.fields) {
       final isEnumField = enumNames.contains(bareTypeName(f.type.name));
       final isZeroCopyField = _isZeroCopy(st, f.name);

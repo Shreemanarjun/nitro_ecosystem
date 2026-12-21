@@ -10,6 +10,7 @@ void _emitJniStreamBridges(
   Set<String> enumNames,
   Set<String> structNames,
 ) {
+  final libStem = spec.lib.replaceAll('-', '_');
   // ── Streams ───────────────────────────────────────────────────────────────
   for (final stream in spec.streams) {
     // JNI name: "nitro" + "_" + "{lib}_module" (with internal _ → _1)
@@ -170,7 +171,7 @@ void _emitJniStreamBridges(
         writer.line('        env->ExceptionDescribe();');
         writer.line('        env->ExceptionClear();');
         writer.line('        LOGE("emit_${stream.dartName}: packing $stName threw; item dropped");');
-        writer.line('        free(st_ptr);');
+        writer.line('        ${libStem}_release_$stName(st_ptr);');
         writer.line('        return JNI_FALSE;');
         writer.line('    }');
         writer.line('    obj.type = Dart_CObject_kInt64;');
@@ -251,19 +252,9 @@ void _emitJniStreamBridges(
     writer.line('    if (!Dart_PostCObject_DL(dartPort, &obj)) {');
     if (itemKind.isStructKind) {
       final stName = bareTypeName(stream.itemType.name);
-      final structDef = spec.structs.firstWhere((st3) => st3.name == stName, orElse: () => spec.structs.first);
-      final hasZeroCopy = structDef.fields.any((f) => f.zeroCopy);
-      if (hasZeroCopy) {
-        writer.line('        {');
-        writer.line('            std::lock_guard<std::mutex> _lk(g_zero_copy_refs_mtx);');
-        writer.line('            auto _it = g_zero_copy_refs.find((void*)st_ptr);');
-        writer.line('            if (_it != g_zero_copy_refs.end()) {');
-        writer.line('                env->DeleteGlobalRef(_it->second);');
-        writer.line('                g_zero_copy_refs.erase(_it);');
-        writer.line('            }');
-        writer.line('        }');
-      }
-      writer.line('        free(st_ptr);');
+      // The generated release frees the owned fields, frees the shell, and
+      // (on Android) drops the zero-copy pin registered above.
+      writer.line('        ${libStem}_release_$stName(st_ptr);');
     } else if (itemKind.isRecordKind || itemKind.isVariantKind || itemKind.isMapKind || itemKind.isAnyMapKind) {
       writer.line('        free(buf);');
     }

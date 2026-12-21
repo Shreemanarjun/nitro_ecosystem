@@ -396,6 +396,7 @@ class BridgeSpec {
     for (final t in [
       for (final f in functions) ...[f.returnType, for (final p in f.params) p.type],
       for (final p in properties) p.type,
+      for (final s in streams) s.itemType,
     ])
       if (t.isMap)
         if (stringMapValueType(t.name) case final value? when isStructName(bareTypeName(value))) bareTypeName(value),

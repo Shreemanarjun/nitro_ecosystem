@@ -160,6 +160,60 @@ void main() {
       expect(SpecValidator.validate(_mixedSpec('events', map, structs: [flat])).where((i) => i.isError), isEmpty);
     });
 
+    test('map stream values must have a map codec', () {
+      BridgeSpec specFor(String valueType) => BridgeSpec(
+        dartClassName: 'Mod',
+        lib: 'mod',
+        namespace: 'mod',
+        iosImpl: NativeImpl.swift,
+        androidImpl: NativeImpl.kotlin,
+        sourceUri: 'mod.native.dart',
+        enums: [
+          BridgeEnum(name: 'Mode', startValue: 0, values: ['a', 'b']),
+        ],
+        recordTypes: [
+          BridgeRecordType(
+            name: 'Config',
+            fields: [BridgeRecordField(name: 'x', dartType: 'int', kind: RecordFieldKind.primitive)],
+          ),
+        ],
+        variants: [
+          BridgeVariant(
+            name: 'Payload',
+            cases: [
+              BridgeVariantCase(
+                name: 'Click',
+                label: 'click',
+                fields: [BridgeRecordField(name: 'x', dartType: 'int', kind: RecordFieldKind.primitive)],
+              ),
+            ],
+          ),
+        ],
+        structs: [
+          BridgeStruct(
+            name: 'Flat',
+            packed: false,
+            fields: [BridgeField(name: 'x', type: BridgeType(name: 'double'))],
+          ),
+        ],
+        streams: [
+          _stream('events', BridgeType(name: 'Map<String, $valueType>', isRecord: true, isMap: true)),
+        ],
+      );
+
+      for (final supported in ['int', 'double', 'bool', 'String', 'dynamic', 'Mode', 'Config', 'Payload', 'Flat']) {
+        final issues = SpecValidator.validate(specFor(supported));
+        expect(issues.where((i) => i.isError), isEmpty, reason: supported);
+      }
+      for (final unsupported in ['List<int>', 'Set<int>', 'DateTime', 'Uint8List', 'NitroAnyMap']) {
+        final issues = SpecValidator.validate(specFor(unsupported)).where((i) => i.code == 'E011' && i.isError).toList();
+        expect(issues, isNotEmpty, reason: unsupported);
+        expect(issues.single.message, contains(unsupported), reason: unsupported);
+      }
+      // Nullable values still ride E018, not a duplicate map-codec error.
+      expect(SpecValidator.validate(specFor('Config?')).where((i) => i.code == 'E011'), isEmpty);
+    });
+
     test('unsupported stream item shapes are rejected with E011 instead of emitting broken bridges', () {
       final cases = <String, BridgeType>{
         'int-key map': BridgeType(name: 'Map<int, int>'),
@@ -585,6 +639,116 @@ void main() {
       expect(out, contains('void mod_release_Point(void* ptr)'));
       expect(out, contains('free((void*)st_ptr->label)'));
       expect(out, contains('free(st_ptr->bytes)'));
+    });
+
+    test('release frees nullable String fields and releases nested structs on both C++ paths', () {
+      final inner = BridgeStruct(
+        name: 'Inner',
+        packed: false,
+        fields: [
+          BridgeField(name: 'label', type: BridgeType(name: 'String?', isNullable: true)),
+        ],
+      );
+      final outer = BridgeStruct(
+        name: 'Outer',
+        packed: false,
+        fields: [
+          BridgeField(name: 'inner', type: BridgeType(name: 'Inner')),
+          BridgeField(name: 'note', type: BridgeType(name: 'String?', isNullable: true)),
+        ],
+      );
+      for (final allCpp in [false, true]) {
+        final spec = BridgeSpec(
+          dartClassName: 'Mod',
+          lib: 'mod',
+          namespace: 'mod',
+          iosImpl: allCpp ? NativeImpl.cpp : NativeImpl.swift,
+          macosImpl: allCpp ? NativeImpl.cpp : NativeImpl.swift,
+          androidImpl: allCpp ? NativeImpl.cpp : NativeImpl.kotlin,
+          sourceUri: 'mod.native.dart',
+          structs: [inner, outer],
+        );
+        final out = CppBridgeGenerator.generate(spec);
+        String releaseBody(String name) {
+          final i = out.indexOf('void mod_release_$name(void* ptr)');
+          expect(i, isNot(-1), reason: '$name definition missing (allCpp=$allCpp)');
+          return out.substring(i, out.indexOf('\n}', i));
+        }
+
+        final outerBody = releaseBody('Outer');
+        expect(
+          outerBody,
+          contains('if (st_ptr->inner) { mod_release_Inner(st_ptr->inner); st_ptr->inner = nullptr; }'),
+          reason: 'nested struct fields must release the child\'s own fields (allCpp=$allCpp)',
+        );
+        expect(outerBody, contains('if (st_ptr->note) { free((void*)st_ptr->note); }'));
+        expect(releaseBody('Inner'), contains('if (st_ptr->label) { free((void*)st_ptr->label); }'));
+      }
+    });
+
+    test('JNI struct streams release packed fields on pack failure and post failure', () {
+      final packet = BridgeStruct(
+        name: 'Packet',
+        packed: false,
+        fields: [
+          BridgeField(name: 'label', type: BridgeType(name: 'String')),
+          BridgeField(name: 'note', type: BridgeType(name: 'String?', isNullable: true)),
+          BridgeField(name: 'bytes', type: BridgeType(name: 'Uint8List')),
+        ],
+      );
+      final spec = BridgeSpec(
+        dartClassName: 'Mod',
+        lib: 'mod',
+        namespace: 'mod',
+        iosImpl: NativeImpl.swift,
+        androidImpl: NativeImpl.kotlin,
+        sourceUri: 'mod.native.dart',
+        structs: [packet],
+        streams: [_stream('events', BridgeType(name: 'Packet?'))],
+      );
+      final out = CppBridgeGenerator.generate(spec);
+      final packCall = out.indexOf('*st_ptr = pack_Packet_from_jni(env, item);');
+      expect(packCall, isNot(-1));
+      final start = out.lastIndexOf('JNIEXPORT jboolean JNICALL', packCall);
+      final end = out.indexOf('\n}\n', packCall);
+      final body = out.substring(start, end);
+      expect('mod_release_Packet(st_ptr);'.allMatches(body).length, 2);
+      expect(body, isNot(contains('free(st_ptr);')));
+      final exIdx = body.indexOf('env->ExceptionCheck()');
+      expect(exIdx, isNot(-1));
+      expect(body.substring(exIdx, body.indexOf('return JNI_FALSE;', exIdx)), contains('mod_release_Packet(st_ptr);'));
+      final postIdx = body.indexOf('if (!Dart_PostCObject_DL');
+      expect(postIdx, isNot(-1));
+      expect(body.substring(postIdx, body.indexOf('return JNI_TRUE;', postIdx)), contains('mod_release_Packet(st_ptr);'));
+    });
+
+    test('flat struct used only as a Stream<Map<String, Flat>> value gets byte codecs', () {
+      final flat = BridgeStruct(
+        name: 'Flat',
+        packed: false,
+        fields: [
+          BridgeField(name: 'label', type: BridgeType(name: 'String')),
+          BridgeField(name: 'count', type: BridgeType(name: 'int')),
+        ],
+      );
+      final spec = _mixedSpec(
+        'events',
+        BridgeType(name: 'Map<String, Flat>', isRecord: true, isMap: true),
+        structs: [flat],
+      );
+      expect(spec.mapValueStructs, {'Flat'});
+      final pure = DartFfiGenerator.generate(spec);
+      expect(pure, contains('extension FlatRecordExt on Flat'));
+      expect(pure, contains('void writeFields(RecordWriterBase writer)'));
+      final dart = DartFfiGenerator.generateFfiLibrary(spec);
+      expect(dart, contains('extension FlatRecordFfiExt on Flat'));
+      expect(dart, contains('FlatRecordFfiExt.fromNative'));
+      expect(dart, contains('FlatRecordExt.fromReader'));
+      final web = WebBridgeGenerator.generate(spec);
+      expect(web, contains('FlatRecordExt.fromReader'));
+      final swift = SwiftGenerator.generate(spec);
+      expect(swift, contains('extension Flat {\n  public static func fromReader'));
+      expect(swift, contains('v.writeFields'));
     });
   });
 }

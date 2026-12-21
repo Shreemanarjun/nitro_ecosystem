@@ -35,6 +35,8 @@ extension _StreamRules on _Rules {
       if (stream.itemType.isMap) {
         final e008 = _structMapValueIssue(spec, stream.itemType, '${spec.dartClassName}.${stream.dartName} stream item');
         if (e008 != null) issues.add(e008);
+        final unsupportedValue = _unsupportedMapValueIssue(spec, stream.itemType, '${spec.dartClassName}.${stream.dartName} stream item');
+        if (unsupportedValue != null) issues.add(unsupportedValue);
       }
 
       // Stream items are intentionally limited to by-value/wire-ready kinds.

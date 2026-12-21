@@ -301,7 +301,8 @@ void main() {
       expect(out, contains('if (env->ExceptionCheck()) {'));
       expect(out, contains('env->ExceptionDescribe();'));
       expect(out, contains('env->ExceptionClear();'));
-      expect(out, contains('free(st_ptr);'));
+      expect(out, contains('my_camera_release_CameraFrame(st_ptr);'));
+      expect(out, isNot(contains('free(st_ptr);')));
       expect(out, contains('return;'));
       expect(
         out,

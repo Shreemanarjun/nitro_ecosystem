@@ -47,3 +47,38 @@ ValidationIssue? _nullableMapValueIssue(BridgeType t, String where) {
   }
   return null;
 }
+
+/// True when [valueType] has a map value codec on every backend.
+///
+/// The fallback branch is only safe for `dynamic` (heterogeneous JSON maps);
+/// any other undeclared/container type would emit a decoder that cannot be
+/// assigned to the declared map value type.
+bool _hasMapValueCodec(BridgeSpec spec, String valueType) {
+  final base = bareTypeName(valueType.trim());
+  return const {'int', 'double', 'bool', 'String', 'dynamic'}.contains(base) || spec.isEnumName(base) || spec.isRecordName(base) || spec.isVariantName(base) || spec.isStructName(base);
+}
+
+/// Rejects map value types that have no map value codec (E011).
+///
+/// Nested maps are left to E003 and nullable unsupported values to E018 (or
+/// E018/E008), so one bad value produces one diagnostic.
+ValidationIssue? _unsupportedMapValueIssue(
+  BridgeSpec spec,
+  BridgeType map,
+  String where,
+) {
+  if (!map.isMap) return null;
+  final declared = stringMapValueType(map.name);
+  if (declared == null) return null;
+  final base = bareTypeName(declared.trim());
+  if (base.startsWith('Map<')) return null;
+  if (_hasMapValueCodec(spec, base)) return null;
+  return ValidationIssue(
+    severity: ValidationSeverity.error,
+    code: 'E011',
+    message: '$where — map value type "$declared" has no map value codec.',
+    hint:
+        'Use int, double, bool, String, dynamic, a @HybridEnum, @HybridRecord, '
+        '@NitroVariant, or a flat @HybridStruct value; use NitroAnyMap for heterogeneous maps.',
+  );
+}
