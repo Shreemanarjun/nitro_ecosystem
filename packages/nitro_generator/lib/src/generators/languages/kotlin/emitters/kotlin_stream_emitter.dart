@@ -98,7 +98,7 @@ class KotlinStreamEmitter {
     // Nullable primitives (Long?, Double?, Boolean?) auto-box in Kotlin and arrive
     // at the C JNI bridge as jobject — the C layer checks nullptr and posts kNull.
     // Framed items are encoded by _itemExpr before emit.
-    writer.line('            impl.${stream.dartName}.collect { item -> ');
+    writer.line('            impl.${stream.dartName}.collect { item ->');
     writer.line('                if (!emit_${stream.dartName}(dartPort, $itemExpr)) {');
     writer.line('                    _streamJobs.remove(Pair("${stream.dartName}", dartPort))?.cancel()');
     writer.line('                    return@collect');
