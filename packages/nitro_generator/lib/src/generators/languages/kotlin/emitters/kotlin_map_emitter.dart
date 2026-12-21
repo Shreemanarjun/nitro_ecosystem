@@ -18,10 +18,20 @@ class KotlinMapEmitter {
 
   static bool _isNullable(BridgeType t) => t.isNullable || t.name.endsWith('?');
 
+  static bool _usesDynamicValues(BridgeSpec spec) {
+    bool isDynamic(BridgeType t) {
+      if (!_isStringMap(t)) return false;
+      final declared = stringMapValueType(t.name);
+      return declared != null && bareTypeName(declared.trim()) == 'dynamic';
+    }
+
+    return spec.functions.any((f) => isDynamic(f.returnType) || f.params.any((p) => isDynamic(p.type))) || spec.streams.any((s) => isDynamic(s.itemType));
+  }
+
   /// The generic helpers, over `NitroRecordIn` / `NitroRecordOut`: values are
   /// read from and written into the array, with no stream or scratch buffer
   /// per entry.
-  static void emitHelpers(CodeWriter writer) {
+  static void emitHelpers(CodeWriter writer, BridgeSpec spec) {
     const helpers = r'''
 // Map<String, V> codec — [4B payloadLen][4B count], then per entry
 // [4B keyLen][key][1B tag][value]. Tag 0 is a null value.
@@ -58,6 +68,48 @@ private inline fun <V : Any> nitroEncodeMap(map: Map<String, V?>, tag: Int, writ
 ''';
     helpers.trim().split('\n').forEach(writer.line);
     writer.blankLine();
+    if (_usesDynamicValues(spec)) {
+      const jsonHelpers = r'''
+private fun nitroJsonQuote(s: String): String {
+    val sb = StringBuilder(s.length + 2)
+    sb.append('"')
+    for (c in s) {
+        when (c) {
+            '"' -> sb.append('\\').append('"')
+            '\\' -> sb.append('\\').append('\\')
+            '\n' -> sb.append('\\').append('n')
+            '\r' -> sb.append('\\').append('r')
+            '\t' -> sb.append('\\').append('t')
+            '\b' -> sb.append('\\').append('b')
+            '\u000C' -> sb.append('\\').append('f')
+            else -> if (c < ' ') sb.append('\\').append('u').append(c.code.toString(16).padStart(4, '0')) else sb.append(c)
+        }
+    }
+    sb.append('"')
+    return sb.toString()
+}
+private fun nitroJsonEncode(v: Any?): String = when (v) {
+    null -> "null"
+    is String -> nitroJsonQuote(v)
+    is Char -> nitroJsonQuote(v.toString())
+    is Boolean -> if (v) "true" else "false"
+    is Float -> if (v.isFinite()) v.toString() else "null"
+    is Double -> if (v.isFinite()) v.toString() else "null"
+    is Number -> v.toString()
+    is Map<*, *> -> v.entries.joinToString(",", "{", "}") { (k, value) -> nitroJsonQuote(k.toString()) + ":" + nitroJsonEncode(value) }
+    is Iterable<*> -> v.joinToString(",", "[", "]") { nitroJsonEncode(it) }
+    is Array<*> -> v.joinToString(",", "[", "]") { nitroJsonEncode(it) }
+    is IntArray -> v.joinToString(",", "[", "]") { it.toString() }
+    is LongArray -> v.joinToString(",", "[", "]") { it.toString() }
+    is FloatArray -> v.joinToString(",", "[", "]") { nitroJsonEncode(it) }
+    is DoubleArray -> v.joinToString(",", "[", "]") { nitroJsonEncode(it) }
+    is BooleanArray -> v.joinToString(",", "[", "]") { if (it) "true" else "false" }
+    else -> nitroJsonQuote(v.toString())
+}
+''';
+      jsonHelpers.trim().split('\n').forEach(writer.line);
+      writer.blankLine();
+    }
   }
 
   /// Decodes every `Map<String, V>` / `NitroAnyMap` parameter of [func] into
@@ -156,7 +208,7 @@ final class _MapValue {
     MapValueKind.record || MapValueKind.variant => 'val b = v.encode(); o.putInt32(b.size); o.write(b, 0, b.size)',
     // A struct's encode() is its bare fields: both lengths are written here.
     MapValueKind.struct => 'val b = v.encode(); o.putInt32(b.size + 4); o.putInt32(b.size); o.write(b, 0, b.size)',
-    // A value type with no wire of its own goes out as its string form.
-    MapValueKind.dynamic => 'o.putString(v.toString())',
+    // Dynamic values cross as JSON text, matching Dart's jsonDecode.
+    MapValueKind.dynamic => 'o.putString(nitroJsonEncode(v))',
   };
 }

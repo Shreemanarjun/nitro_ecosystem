@@ -13,9 +13,19 @@ class SwiftMapEmitter {
   /// Whether [spec] needs the helpers (and the reader/writer they build on).
   static bool usesMaps(BridgeSpec spec) => spec.functions.any((f) => f.returnType.isMap || f.params.any((p) => p.type.isMap)) || spec.properties.any((p) => p.type.isMap) || spec.streams.any((s) => s.itemType.isMap);
 
+  static bool _usesDynamicValues(BridgeSpec spec) {
+    bool isDynamic(BridgeType t) {
+      if (t.isAnyMap) return false;
+      final declared = stringMapValueType(t.name);
+      return declared != null && bareTypeName(declared.trim()) == 'dynamic';
+    }
+
+    return spec.functions.any((f) => isDynamic(f.returnType) || f.params.any((p) => isDynamic(p.type))) || spec.properties.any((p) => isDynamic(p.type)) || spec.streams.any((s) => isDynamic(s.itemType));
+  }
+
   /// The four generic helpers. One reader and one writer pass each, with no
   /// `[String: Any]` boxing in between.
-  static void emitHelpers(CodeWriter writer) {
+  static void emitHelpers(CodeWriter writer, BridgeSpec spec) {
     const helpers = r'''
 // Map<String, V> codec — [4B payloadLen][4B count], then per entry
 // [4B keyLen][key][1B tag][value]. Tag 0 is a null value.
@@ -68,6 +78,17 @@ private func _nitroEncodeNullableMap<V>(_ map: [String: V?], _ tag: UInt8, _ wri
 ''';
     helpers.trim().split('\n').forEach(writer.line);
     writer.blankLine();
+    if (_usesDynamicValues(spec)) {
+      const jsonHelper = r'''
+private func _nitroJSONString(_ v: Any) -> String {
+    let data = (try? JSONSerialization.data(withJSONObject: v, options: [.fragmentsAllowed]))
+        ?? (try? JSONSerialization.data(withJSONObject: "\(v)", options: [.fragmentsAllowed]))
+    return data.flatMap { String(data: $0, encoding: .utf8) } ?? "null"
+}
+''';
+      jsonHelper.trim().split('\n').forEach(writer.line);
+      writer.blankLine();
+    }
   }
 
   /// The Swift type of [mapTypeName]: `[String: Int64]`, `[String: Config?]`,
@@ -166,7 +187,7 @@ final class _MapValue {
     MapValueKind.enumValue => 'w.writeInt(v.rawValue)',
     MapValueKind.record || MapValueKind.struct => r'w.writeFramed { v.writeFields($0) }',
     MapValueKind.variant => r'w.writeFramed { v.writeFields(to: $0) }',
-    // A value type with no wire of its own goes out as its string form.
-    MapValueKind.dynamic => r'w.writeString("\(v)")',
+    // Dynamic values cross as JSON text, matching Dart's jsonDecode.
+    MapValueKind.dynamic => r'w.writeString(_nitroJSONString(v))',
   };
 }

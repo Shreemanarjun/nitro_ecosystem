@@ -407,7 +407,8 @@ void _emitMapBinaryDecode(CodeWriter writer, String vt, String suffix, String ba
       // dynamic: dispatch on tag to decode the right type
       writer.line('    final tag = bd.getUint8(pos); pos += 1;');
       writer.line('    final Object? v;');
-      writer.line('    if (tag == 1) { v = bd.getInt64(pos, Endian.little); pos += 8; }');
+      writer.line('    if (tag == 0) { v = null; }');
+      writer.line('    else if (tag == 1) { v = bd.getInt64(pos, Endian.little); pos += 8; }');
       writer.line('    else if (tag == 2) { v = bd.getFloat64(pos, Endian.little); pos += 8; }');
       writer.line('    else if (tag == 3) { v = bd.getUint8(pos) != 0; pos += 1; }');
       writer.line('    else { final vLen = bd.getInt32(pos, Endian.little); pos += 4;');

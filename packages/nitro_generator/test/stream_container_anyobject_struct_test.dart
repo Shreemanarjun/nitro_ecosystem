@@ -176,6 +176,11 @@ void main() {
             name: 'Config',
             fields: [BridgeRecordField(name: 'x', dartType: 'int', kind: RecordFieldKind.primitive)],
           ),
+          BridgeRecordType(
+            name: 'Pair',
+            isTuple: true,
+            fields: [BridgeRecordField(name: 'field0', dartType: 'int', kind: RecordFieldKind.primitive)],
+          ),
         ],
         variants: [
           BridgeVariant(
@@ -205,13 +210,38 @@ void main() {
         final issues = SpecValidator.validate(specFor(supported));
         expect(issues.where((i) => i.isError), isEmpty, reason: supported);
       }
-      for (final unsupported in ['List<int>', 'Set<int>', 'DateTime', 'Uint8List', 'NitroAnyMap']) {
+      for (final unsupported in ['List<int>', 'Set<int>', 'DateTime', 'Uint8List', 'NitroAnyMap', 'Pair']) {
         final issues = SpecValidator.validate(specFor(unsupported)).where((i) => i.code == 'E011' && i.isError).toList();
         expect(issues, isNotEmpty, reason: unsupported);
         expect(issues.single.message, contains(unsupported), reason: unsupported);
       }
       // Nullable values still ride E018, not a duplicate map-codec error.
       expect(SpecValidator.validate(specFor('Config?')).where((i) => i.code == 'E011'), isEmpty);
+    });
+
+    test('Map<String, dynamic> streams encode dynamic values as JSON without changing Map<String, String>', () {
+      final dynamicMap = BridgeType(name: 'Map<String, dynamic>', isRecord: true, isMap: true);
+      final stringMap = BridgeType(name: 'Map<String, String>', isRecord: true, isMap: true);
+
+      final ktDynamic = KotlinGenerator.generate(_mixedSpec('events', dynamicMap));
+      expect(ktDynamic, contains('private fun nitroJsonQuote(s: String)'));
+      expect(ktDynamic, contains('private fun nitroJsonEncode(v: Any?)'));
+      expect(ktDynamic, contains('nitroEncodeMap(item, 4) { o, v -> o.putString(nitroJsonEncode(v)) }'));
+      final ktString = KotlinGenerator.generate(_mixedSpec('events', stringMap));
+      expect(ktString, contains('nitroEncodeMap(item, 4) { o, v -> o.putString(v) }'));
+      expect(ktString, isNot(contains('nitroJsonEncode')));
+
+      final swiftDynamic = SwiftGenerator.generate(_swiftSpec(dynamicMap));
+      expect(swiftDynamic, contains('private func _nitroJSONString(_ v: Any) -> String'));
+      expect(swiftDynamic, contains('JSONSerialization.data(withJSONObject: v, options: [.fragmentsAllowed])'));
+      expect(swiftDynamic, contains('_nitroEncodeMap(item, 4) { w, v in w.writeString(_nitroJSONString(v)) }'));
+      final swiftString = SwiftGenerator.generate(_swiftSpec(stringMap));
+      expect(swiftString, contains('_nitroEncodeMap(item, 4) { w, v in w.writeString(v) }'));
+      expect(swiftString, isNot(contains('_nitroJSONString')));
+
+      final dart = DartFfiGenerator.generateFfiLibrary(_mixedSpec('events', dynamicMap));
+      expect(dart, contains('if (tag == 0) { v = null; }'));
+      expect(dart, contains('jsonDecode(vs)'));
     });
 
     test('unsupported stream item shapes are rejected with E011 instead of emitting broken bridges', () {

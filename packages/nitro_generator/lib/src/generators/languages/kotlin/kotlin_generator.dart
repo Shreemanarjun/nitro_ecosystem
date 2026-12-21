@@ -92,7 +92,7 @@ class KotlinGenerator {
         emitRecordHelpers: spec.nativeRecordTypes.isEmpty && (needsRecordTypes || usesMaps),
       );
     }
-    if (usesMaps) KotlinMapEmitter.emitHelpers(writer);
+    if (usesMaps) KotlinMapEmitter.emitHelpers(writer, spec);
 
     // Emit NitroAnyMap binary codec helper when any function or stream uses
     // NitroAnyMap.

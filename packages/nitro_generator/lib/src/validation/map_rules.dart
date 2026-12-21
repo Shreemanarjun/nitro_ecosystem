@@ -55,6 +55,8 @@ ValidationIssue? _nullableMapValueIssue(BridgeType t, String where) {
 /// assigned to the declared map value type.
 bool _hasMapValueCodec(BridgeSpec spec, String valueType) {
   final base = bareTypeName(valueType.trim());
+  // Tuples have standalone codecs, not the RecordExt-based map value codec.
+  if (spec.recordByName(base)?.isTuple ?? false) return false;
   return const {'int', 'double', 'bool', 'String', 'dynamic'}.contains(base) || spec.isEnumName(base) || spec.isRecordName(base) || spec.isVariantName(base) || spec.isStructName(base);
 }
 

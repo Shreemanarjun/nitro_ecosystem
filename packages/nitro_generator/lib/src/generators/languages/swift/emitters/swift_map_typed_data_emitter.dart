@@ -2,7 +2,7 @@ part of '../swift_generator.dart';
 
 void _emitSwiftMapHelpers(CodeWriter writer, BridgeSpec spec) {
   // Typed dictionary codec, when any map type is used.
-  if (SwiftMapEmitter.usesMaps(spec)) SwiftMapEmitter.emitHelpers(writer);
+  if (SwiftMapEmitter.usesMaps(spec)) SwiftMapEmitter.emitHelpers(writer, spec);
 }
 
 /// Emits the NitroAnyMap recursive binary codec for Swift bridge files.
