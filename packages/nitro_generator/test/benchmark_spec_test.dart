@@ -688,12 +688,12 @@ void main() {
     });
 
     test('stream emit drops a port from the registry when its post fails', () {
-      // dataStream carries a struct item — its failed-post block also frees
-      // the per-port struct copy before dropping the port.
+      // dataStream carries a struct item — its failed-post block releases
+      // the per-port deep clone before dropping the port.
       expect(out, contains('g_ports_dataStream.remove(_port);'));
       final start = out.indexOf('emit_dataStream');
       final body = out.substring(start, out.indexOf('\n}', start));
-      expect(body, contains('free(st_ptr);'));
+      expect(body, contains('benchmark_cpp_release_BenchmarkPoint(st_ptr);'));
     });
 
     test('addFast skips error check (isFast path)', () {

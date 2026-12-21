@@ -127,7 +127,7 @@ String _generateCppModuleBridge(BridgeSpec spec) {
     }
   }
   for (final stream in spec.streams) {
-    final itemType = mapper.swiftType(stream.itemType.name);
+    final itemType = mapper.swiftType(stream.itemType.name, bridgeType: stream.itemType);
     nodes.add(
       CodeLine(
         '    var ${stream.dartName}: AnyPublisher<$itemType, Never> { get }',

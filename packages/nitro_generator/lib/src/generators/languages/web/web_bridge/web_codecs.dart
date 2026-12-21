@@ -193,6 +193,9 @@ void _emitMapCodecs(CodeWriter w, BridgeSpec spec) {
   for (final p in spec.properties) {
     addType(p.type);
   }
+  for (final s in spec.streams) {
+    addType(s.itemType);
+  }
 
   for (final mapType in mapTypes) {
     final (keyType, valueType) = _mapKeyValue(mapType);

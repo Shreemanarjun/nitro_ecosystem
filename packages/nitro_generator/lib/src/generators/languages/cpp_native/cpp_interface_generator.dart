@@ -281,7 +281,8 @@ class CppInterfaceGenerator {
         // like record returns.
         final itemCpp = _cppReturnType(stream.itemType, enumNames, structNames, recordNames);
         final base = bareTypeName(stream.itemType.name);
-        final isBufferItem = stream.itemType.isRecord || spec.variants.any((v) => v.name == base);
+        final isBufferItem =
+            stream.itemType.isRecord || stream.itemType.isAnyMap || spec.variants.any((v) => v.name == base);
         if (isBufferItem) {
           nodes.add(
             CodeLine('    /// Emit a value on the ${stream.dartName} stream.'),
@@ -451,9 +452,9 @@ class CppInterfaceGenerator {
   ) {
     // NativeHandle<T>: raw opaque pointer, zero codec. Always void*.
     if (bt.isNativeHandle) return 'void*';
-    // isRecord covers bare @HybridRecord, List<T>, and Map<K,V> — all bridge
-    // as NitroCppBuffer regardless of the name string.
-    if (bt.isRecord) return 'NitroCppBuffer';
+    // isRecord covers bare @HybridRecord, List<T>, and Map<K,V>; isAnyMap is
+    // the same framed buffer wire. Both return NitroCppBuffer.
+    if (bt.isRecord || bt.isAnyMap) return 'NitroCppBuffer';
     if (bt.isPointer) {
       final inner = bt.pointerInnerType;
       if (inner == null) return 'void*';
@@ -495,8 +496,9 @@ class CppInterfaceGenerator {
   ) {
     // NativeHandle<T>: pass raw opaque pointer.
     if (bt.isNativeHandle) return 'void*';
-    // isRecord covers bare @HybridRecord, List<T>, and Map<K,V>.
-    if (bt.isRecord) return 'NitroCppBuffer';
+    // isRecord covers bare @HybridRecord, List<T>, and Map<K,V>; isAnyMap uses
+    // the same NitroCppBuffer wire.
+    if (bt.isRecord || bt.isAnyMap) return 'NitroCppBuffer';
     if (bt.isPointer) {
       final inner = bt.pointerInnerType;
       if (inner == null) return 'void*';

@@ -7,7 +7,10 @@ void _emitStreamImpls(CodeWriter writer, BridgeSpec spec) {
   for (final stream in spec.streams) {
     final cap = _cap(stream.dartName);
     final itemType = stream.itemType.name;
-    final isRecord = stream.itemType.isRecord;
+    final isNullable = stream.itemType.isNullable || itemType.endsWith('?');
+    final isMap = stream.itemType.isMap;
+    final isAnyMap = stream.itemType.isAnyMap;
+    final isRecord = stream.itemType.isRecord && !isMap && !isAnyMap;
     final isStruct = spec.isStructName(itemType);
 
     final String unpackExpr;
@@ -19,9 +22,16 @@ void _emitStreamImpls(CodeWriter writer, BridgeSpec spec) {
     final isStructBase = spec.isStructName(baseItemType);
 
     switch (baseItemType) {
+      case _ when isMap || isAnyMap:
+        // Map<String, V> / NitroAnyMap arrive as a [4B len][payload] blob
+        // pointer; _decodeRecordExpr knows both binary codecs.
+        final decodeExpr = _decodeRecordExpr(stream.itemType, 'rawPtr', spec, owned: true);
+        final nullAction = isNullable ? 'return null' : "throw StateError('Received null event on non-nullable stream ${stream.dartName}')";
+        unpackExpr = '(message) { if (message == null) { $nullAction; } final rawPtr = Pointer<Uint8>.fromAddress(message as int); try { return $decodeExpr; } finally { _nitroFree(rawPtr); } }';
+        streamItemType = baseItemType;
       case _ when isRecord:
         final decodeExpr = _decodeRecordExpr(stream.itemType, 'rawPtr', spec, owned: true);
-        final nullAction = stream.itemType.isNullable ? 'return null' : "throw StateError('Received null event on non-nullable stream ${stream.dartName}')";
+        final nullAction = isNullable ? 'return null' : "throw StateError('Received null event on non-nullable stream ${stream.dartName}')";
         unpackExpr = '(message) { if (message == null) { $nullAction; } final rawPtr = Pointer<Uint8>.fromAddress(message as int); try { return $decodeExpr; } finally { _nitroFree(rawPtr); } }';
         streamItemType = baseItemType; // nullable suffix added by isNullable check at stream signature
       case _ when isStruct || isStructBase:
@@ -29,7 +39,7 @@ void _emitStreamImpls(CodeWriter writer, BridgeSpec spec) {
         // getter to read lazily from native memory.  Because the proxy IS-A value
         // type, Stream<${baseItemType}Proxy> satisfies Stream<${baseItemType}> via Dart's
         // covariant generics — no .map() or eager field copy required.
-        final nullAction = stream.itemType.isNullable ? 'return null' : "throw StateError('Received null event on non-nullable stream ${stream.dartName}')";
+        final nullAction = isNullable ? 'return null' : "throw StateError('Received null event on non-nullable stream ${stream.dartName}')";
         if (spec.localStructs.any((s) => s.name == baseItemType)) {
           unpackExpr = '(message) { if (message == null) { $nullAction; } return ${baseItemType}Proxy(Pointer<${baseItemType}Ffi>.fromAddress(message as int)); }';
         } else {
@@ -52,7 +62,7 @@ void _emitStreamImpls(CodeWriter writer, BridgeSpec spec) {
       case _ when isVariant:
         // @NitroVariant stream: native posts address of [4B len][1B tag][fields] binary blob.
         // Dart calls VariantExt.fromNative to decode then frees the allocation.
-        final nullAction = stream.itemType.isNullable ? 'return null' : "throw StateError('Received null event on non-nullable stream ${stream.dartName}')";
+        final nullAction = isNullable ? 'return null' : "throw StateError('Received null event on non-nullable stream ${stream.dartName}')";
         unpackExpr =
             '(message) { if (message == null) { $nullAction; } '
             'final rawPtr = Pointer<Uint8>.fromAddress(message as int); '
@@ -62,7 +72,7 @@ void _emitStreamImpls(CodeWriter writer, BridgeSpec spec) {
       case _ when stream.itemType.isAnyNativeObject:
         // AnyNativeObject stream: native posts kInt64 instance ID.
         // For nullable: native posts kNull → message is null.
-        if (stream.itemType.isNullable) {
+        if (isNullable) {
           unpackExpr = '(message) => message == null ? null : AnyNativeObject(message as int)';
         } else {
           unpackExpr = '(message) => AnyNativeObject(message as int)';
@@ -71,7 +81,7 @@ void _emitStreamImpls(CodeWriter writer, BridgeSpec spec) {
       case _ when spec.isEnumName(baseItemType):
         // Enum stream: convert int to enum via generated extension.
         // For nullable: native posts kNull for null items → message is null.
-        if (stream.itemType.isNullable) {
+        if (isNullable) {
           unpackExpr = '(message) => message == null ? null : (message as int).to$baseItemType()';
         } else {
           unpackExpr = '(message) => (message as int).to$baseItemType()';
@@ -80,7 +90,7 @@ void _emitStreamImpls(CodeWriter writer, BridgeSpec spec) {
       case 'uint64':
         // uint64 stream: native posts kInt64; Dart int holds the same bits.
         // For nullable: native posts kNull → message is null.
-        if (stream.itemType.isNullable) {
+        if (isNullable) {
           unpackExpr = '(message) => message == null ? null : message as int';
         } else {
           unpackExpr = '(message) => message as int';
@@ -89,14 +99,14 @@ void _emitStreamImpls(CodeWriter writer, BridgeSpec spec) {
       case 'bool':
         // Native posts kInt64 (0/1) for bool streams — kBool is unreliable on Android.
         // For nullable: native posts kNull for null → message is null.
-        if (stream.itemType.isNullable) {
+        if (isNullable) {
           unpackExpr = '(message) => message == null ? null : (message as int) != 0';
         } else {
           unpackExpr = '(message) => (message as int) != 0';
         }
         streamItemType = 'bool';
       case 'DateTime':
-        if (stream.itemType.isNullable) {
+        if (isNullable) {
           unpackExpr = '(message) => message == null ? null : DateTime.fromMillisecondsSinceEpoch(message as int)';
         } else {
           unpackExpr = '(message) => DateTime.fromMillisecondsSinceEpoch(message as int)';
@@ -105,13 +115,13 @@ void _emitStreamImpls(CodeWriter writer, BridgeSpec spec) {
       default:
         // int, double, String (and nullable variants): native posts kNull for null.
         // `message as T?` handles both null and the concrete Dart type.
-        unpackExpr = '(message) => message as $baseItemType${stream.itemType.isNullable ? '?' : ''}';
+        unpackExpr = '(message) => message as $baseItemType${isNullable ? '?' : ''}';
         streamItemType = baseItemType;
     }
 
     writer.line('  @override');
     final streamSig =
-        stream.isMethodStyle ? 'Stream<$streamItemType${stream.itemType.isNullable ? '?' : ''}> ${stream.dartName}()' : 'Stream<$streamItemType${stream.itemType.isNullable ? '?' : ''}> get ${stream.dartName}';
+        stream.isMethodStyle ? 'Stream<$streamItemType${isNullable ? '?' : ''}> ${stream.dartName}()' : 'Stream<$streamItemType${isNullable ? '?' : ''}> get ${stream.dartName}';
     writer.line('  $streamSig {');
     writer.line('    checkDisposed();');
     // Every stream is coalesced by the bridge batcher: a message carries the
@@ -120,7 +130,7 @@ void _emitStreamImpls(CodeWriter writer, BridgeSpec spec) {
     // For struct streams, openStream is typed to the Proxy so the NativeFinalizer
     // is attached correctly, but the return is implicitly upcast to Stream<value>.
     final localStruct = (isStruct || isStructBase) && spec.localStructs.any((s) => s.name == baseItemType);
-    final openType = localStruct ? '${baseItemType}Proxy${stream.itemType.isNullable ? '?' : ''}' : '$streamItemType${stream.itemType.isNullable ? '?' : ''}';
+    final openType = localStruct ? '${baseItemType}Proxy${isNullable ? '?' : ''}' : '$streamItemType${isNullable ? '?' : ''}';
     writer.line('    return NitroRuntime.openStream<$openType>(');
     writer.line('      register: (port) => _register${cap}Ptr(_instanceId, port),');
     writer.line('      unpack: $unpackExpr,');

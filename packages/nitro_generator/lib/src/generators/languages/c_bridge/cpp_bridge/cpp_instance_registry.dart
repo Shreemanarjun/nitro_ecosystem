@@ -195,12 +195,14 @@ void _emitCppStreamEmitters(
   Set<String> structNames,
   Set<String> variantNames,
 ) {
+  final libStem = spec.lib.replaceAll('-', '_');
   for (final stream in spec.streams) {
     final base = bareTypeName(stream.itemType.name);
     final isNullable = stream.itemType.isNullable || stream.itemType.name.endsWith('?');
     final isStruct = structNames.contains(base);
     final isVariantStream = variantNames.contains(base);
-    final isRecord = stream.itemType.isRecord || isVariantStream;
+    final isAnyMap = stream.itemType.isAnyMap;
+    final isRecord = stream.itemType.isRecord || isVariantStream || isAnyMap;
     final isEnum = enumNames.contains(base);
     // Signature must match the declaration in native.g.h exactly.
     final itemCpp = CppInterfaceGenerator.cppReturnTypeFor(
@@ -298,17 +300,19 @@ void _emitCppStreamEmitters(
     }
 
     if (isStruct) {
-      // Struct items post a malloc'd copy whose ownership transfers to
-      // Dart — one fresh copy per subscriber port.
+      // Struct items post a deep-cloned malloc'd copy per subscriber port.
+      // Cloning matches the struct-return contract: pointer fields (String,
+      // TypedData, nested structs) belong to the copy and are released by the
+      // generated <lib>_release_<Struct> symbol when Dart's proxy is GC'd.
       writer.line('    Dart_CObject obj;');
       writer.line('    for (int64_t _port : _ports) {');
       writer.line('        $base* st_ptr = ($base*)malloc(sizeof($base));');
       writer.line('        if (!st_ptr) { break; }');
-      writer.line('        *st_ptr = $v;');
+      writer.line('        *st_ptr = _nitro_clone_$base($v);');
       writer.line('        obj.type = Dart_CObject_kInt64;');
       writer.line('        obj.value.as_int64 = (intptr_t)st_ptr;');
       writer.line('        if (!Dart_PostCObject_DL(_port, &obj)) {');
-      writer.line('            free(st_ptr);');
+      writer.line('            ${libStem}_release_$base(st_ptr);');
       writer.line('            $ports.remove(_port);');
       writer.line('        }');
       writer.line('    }');
@@ -329,6 +333,9 @@ void _emitCppStreamEmitters(
         writer.line('    obj.type = Dart_CObject_kInt64;');
         writer.line('    obj.value.as_int64 = $v;');
       case 'uint64':
+        writer.line('    obj.type = Dart_CObject_kInt64;');
+        writer.line('    obj.value.as_int64 = (int64_t)$v;');
+      case _ when stream.itemType.isAnyNativeObject:
         writer.line('    obj.type = Dart_CObject_kInt64;');
         writer.line('    obj.value.as_int64 = (int64_t)$v;');
       case 'bool':

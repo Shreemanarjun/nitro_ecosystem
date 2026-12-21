@@ -91,8 +91,11 @@ class KotlinGenerator {
     }
     if (usesMaps) KotlinMapEmitter.emitHelpers(writer);
 
-    // Emit NitroAnyMap binary codec helper when any function uses NitroAnyMap.
-    final hasAnyMap = spec.functions.any((f) => f.returnType.isAnyMap || f.params.any((p) => p.type.isAnyMap));
+    // Emit NitroAnyMap binary codec helper when any function or stream uses
+    // NitroAnyMap.
+    final hasAnyMap =
+        spec.functions.any((f) => f.returnType.isAnyMap || f.params.any((p) => p.type.isAnyMap)) ||
+        spec.streams.any((s) => s.itemType.isAnyMap);
     if (hasAnyMap) {
       _emitKotlinAnyMapHelper(writer);
     }
@@ -389,7 +392,7 @@ class KotlinGenerator {
     }
 
     for (final stream in spec.streams) {
-      KotlinStreamEmitter.emit(writer, stream, mapper);
+      KotlinStreamEmitter.emit(writer, stream, mapper, spec);
     }
 
     // ── Native callback invoker declarations ───────────────────────────────

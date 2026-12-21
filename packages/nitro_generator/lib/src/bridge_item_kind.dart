@@ -59,6 +59,12 @@ enum BridgeItemKind {
   nitroVariantNullable,
 
   // ── Container / special ──────────────────────────────────────────────────
+  map,
+  mapNullable,
+  anyMap,
+  anyMapNullable,
+  anyNativeObject,
+  anyNativeObjectNullable,
   typedData,
   typedDataNullable,
 
@@ -78,6 +84,9 @@ extension BridgeItemKindX on BridgeItemKind {
     BridgeItemKind.hybridStructNullable ||
     BridgeItemKind.hybridRecordNullable ||
     BridgeItemKind.nitroVariantNullable ||
+    BridgeItemKind.mapNullable ||
+    BridgeItemKind.anyMapNullable ||
+    BridgeItemKind.anyNativeObjectNullable ||
     BridgeItemKind.typedDataNullable => true,
     _ => false,
   };
@@ -96,6 +105,13 @@ extension BridgeItemKindX on BridgeItemKind {
   bool get isRecordKind => this == BridgeItemKind.hybridRecord || this == BridgeItemKind.hybridRecordNullable;
 
   bool get isVariantKind => this == BridgeItemKind.nitroVariant || this == BridgeItemKind.nitroVariantNullable;
+
+  bool get isMapKind => this == BridgeItemKind.map || this == BridgeItemKind.mapNullable;
+
+  bool get isAnyMapKind => this == BridgeItemKind.anyMap || this == BridgeItemKind.anyMapNullable;
+
+  bool get isAnyNativeObjectKind =>
+      this == BridgeItemKind.anyNativeObject || this == BridgeItemKind.anyNativeObjectNullable;
 }
 
 /// Classify a [BridgeType] (stream item, property type, etc.) into its
@@ -119,6 +135,20 @@ BridgeItemKind classifyBridgeItem(BridgeType type, BridgeSpec spec) {
 
   if (type.isTypedData) {
     return isNullable ? BridgeItemKind.typedDataNullable : BridgeItemKind.typedData;
+  }
+
+  // Maps are also isRecord=true in BridgeType, so classify them first: their
+  // wire is a framed map blob, handled by the map codecs rather than record
+  // fromNative/toNative helpers.
+  if (type.isAnyMap) {
+    return isNullable ? BridgeItemKind.anyMapNullable : BridgeItemKind.anyMap;
+  }
+  if (type.isMap) {
+    return isNullable ? BridgeItemKind.mapNullable : BridgeItemKind.map;
+  }
+  // Opaque int64 instance ids have no codec and cross as plain jlong/kInt64.
+  if (type.isAnyNativeObject) {
+    return isNullable ? BridgeItemKind.anyNativeObjectNullable : BridgeItemKind.anyNativeObject;
   }
 
   // Variant must come before isRecord: @NitroVariant items are NOT flagged

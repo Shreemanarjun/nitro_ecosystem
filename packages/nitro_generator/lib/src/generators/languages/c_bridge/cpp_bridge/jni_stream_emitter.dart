@@ -72,13 +72,27 @@ void _emitJniStreamBridges(
     //  • Records and variants      → jbyteArray (Kotlin calls .encode())
     //  • All others                → _jniSigTypeC lookup (jstring, jlong, etc.)
     final jniItemType = switch (itemKind) {
-      BridgeItemKind.intNullable || BridgeItemKind.doubleNullable || BridgeItemKind.boolNullable || BridgeItemKind.dateTimeNullable || BridgeItemKind.uint64Nullable || BridgeItemKind.hybridEnumNullable => 'jobject',
-      BridgeItemKind.hybridRecord || BridgeItemKind.hybridRecordNullable || BridgeItemKind.nitroVariant || BridgeItemKind.nitroVariantNullable => 'jbyteArray',
+      BridgeItemKind.intNullable || BridgeItemKind.doubleNullable || BridgeItemKind.boolNullable || BridgeItemKind.dateTimeNullable || BridgeItemKind.uint64Nullable || BridgeItemKind.hybridEnumNullable || BridgeItemKind.anyNativeObjectNullable => 'jobject',
+      BridgeItemKind.hybridRecord || BridgeItemKind.hybridRecordNullable || BridgeItemKind.nitroVariant || BridgeItemKind.nitroVariantNullable || BridgeItemKind.map || BridgeItemKind.mapNullable || BridgeItemKind.anyMap || BridgeItemKind.anyMapNullable => 'jbyteArray',
+      BridgeItemKind.anyNativeObject => 'jlong',
       _ => _jniSigTypeC(stream.itemType.name),
     };
     writer.line(
       'JNIEXPORT jboolean JNICALL $jniEmit(JNIEnv* env, jobject thiz, jlong dartPort, $jniItemType item) {',
     );
+    // Nullable pointer-backed items return before declaring locals so the
+    // post-failure cleanup block below can reference those locals safely.
+    if (itemKind.isNullable &&
+        (itemKind.isStructKind ||
+            itemKind.isRecordKind ||
+            itemKind.isVariantKind ||
+            itemKind.isMapKind ||
+            itemKind.isAnyMapKind)) {
+      writer.line('    if (item == nullptr) {');
+      writer.line('        Dart_CObject _null_obj; _null_obj.type = Dart_CObject_kNull;');
+      writer.line('        return Dart_PostCObject_DL(dartPort, &_null_obj) ? JNI_TRUE : JNI_FALSE;');
+      writer.line('    }');
+    }
     writer.line('    Dart_CObject obj;');
     switch (itemKind) {
       case BridgeItemKind.double_:
@@ -116,8 +130,14 @@ void _emitJniStreamBridges(
         writer.line('        obj.value.as_int64 = env->CallBooleanMethod(item, _mid) ? 1 : 0;');
         writer.line('    }');
 
-      case BridgeItemKind.intNullable || BridgeItemKind.dateTimeNullable || BridgeItemKind.uint64Nullable:
-        // Nullable Long / nullable DateTime / nullable uint64: jobject (java.lang.Long), nullptr = null.
+      case BridgeItemKind.anyNativeObject:
+        // Opaque int64 instance id (RN Nitro AnyHybridObject): plain long wire.
+        writer.line('    obj.type = Dart_CObject_kInt64;');
+        writer.line('    obj.value.as_int64 = (int64_t)item;');
+
+      case BridgeItemKind.intNullable || BridgeItemKind.dateTimeNullable || BridgeItemKind.uint64Nullable || BridgeItemKind.anyNativeObjectNullable:
+        // Nullable Long / nullable DateTime / nullable uint64 / nullable AnyNativeObject:
+        // jobject (java.lang.Long), nullptr = null.
         // All share the same Long wire; uint64? bits are preserved as int64_t.
         writer.line('    if (item == nullptr) { obj.type = Dart_CObject_kNull; }');
         writer.line('    else {');
@@ -132,7 +152,7 @@ void _emitJniStreamBridges(
           '    $stName* st_ptr = ($stName*)malloc(sizeof($stName));',
         );
         writer.line(
-          '    *st_ptr = pack_${stream.itemType.name}_from_jni(env, item);',
+          '    *st_ptr = pack_${stName}_from_jni(env, item);',
         );
         // pack_ can throw (e.g. a heap ByteBuffer where @zeroCopy needs a direct
         // one). The item is dropped and JNI_FALSE returned; name the stream in
@@ -157,27 +177,23 @@ void _emitJniStreamBridges(
           writer.line('    }');
         }
 
-      case BridgeItemKind.hybridRecord || BridgeItemKind.hybridRecordNullable || BridgeItemKind.nitroVariant || BridgeItemKind.nitroVariantNullable:
-        // @HybridRecord and @NitroVariant: Kotlin calls .encode() → jbyteArray.
-        // Nullable items arrive as nullptr → post kNull.
-        // C copies bytes to a malloc'd native buffer and sends the pointer as kInt64.
-        // Dart reads via RecordType.fromNative/VariantExt.fromNative and frees via <lib>_nitro_free.
-        if (itemKind.isNullable) {
-          writer.line('    if (item == nullptr) { obj.type = Dart_CObject_kNull; }');
-          writer.line('    else {');
-          writer.line('        jsize len = env->GetArrayLength(item);');
-          writer.line('        uint8_t* buf = (uint8_t*)malloc((size_t)len);');
-          writer.line('        env->GetByteArrayRegion(item, 0, len, (jbyte*)buf);');
-          writer.line('        obj.type = Dart_CObject_kInt64;');
-          writer.line('        obj.value.as_int64 = (intptr_t)buf;');
-          writer.line('    }');
-        } else {
-          writer.line('    jsize len = env->GetArrayLength(item);');
-          writer.line('    uint8_t* buf = (uint8_t*)malloc((size_t)len);');
-          writer.line('    env->GetByteArrayRegion(item, 0, len, (jbyte*)buf);');
-          writer.line('    obj.type = Dart_CObject_kInt64;');
-          writer.line('    obj.value.as_int64 = (intptr_t)buf;');
-        }
+      case BridgeItemKind.hybridRecord ||
+          BridgeItemKind.hybridRecordNullable ||
+          BridgeItemKind.nitroVariant ||
+          BridgeItemKind.nitroVariantNullable ||
+          BridgeItemKind.map ||
+          BridgeItemKind.mapNullable ||
+          BridgeItemKind.anyMap ||
+          BridgeItemKind.anyMapNullable:
+        // @HybridRecord / @NitroVariant / Map<String,V> / NitroAnyMap all arrive
+        // as a framed ByteArray from Kotlin. Nullable items returned early above.
+        // Copy bytes to a malloc'd native buffer and send the pointer as kInt64;
+        // Dart decodes and frees via <lib>_nitro_free.
+        writer.line('    jsize len = env->GetArrayLength(item);');
+        writer.line('    uint8_t* buf = (uint8_t*)malloc((size_t)len);');
+        writer.line('    env->GetByteArrayRegion(item, 0, len, (jbyte*)buf);');
+        writer.line('    obj.type = Dart_CObject_kInt64;');
+        writer.line('    obj.value.as_int64 = (intptr_t)buf;');
 
       case BridgeItemKind.string || BridgeItemKind.stringNullable:
         // Both String and String? are handled here — the original bug:
@@ -240,7 +256,10 @@ void _emitJniStreamBridges(
         writer.line('        }');
       }
       writer.line('        free(st_ptr);');
-    } else if (itemKind.isRecordKind || itemKind.isVariantKind) {
+    } else if (itemKind.isRecordKind ||
+        itemKind.isVariantKind ||
+        itemKind.isMapKind ||
+        itemKind.isAnyMapKind) {
       writer.line('        free(buf);');
     }
     writer.line('        return JNI_FALSE;');

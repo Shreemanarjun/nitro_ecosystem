@@ -27,7 +27,7 @@ class SwiftTypeMapper implements TypeMapper {
     final name = bareTypeName(t);
     final isOptional = t.endsWith('?');
     if (bridgeType?.isNativeHandle == true) return 'UnsafeMutableRawPointer?';
-    if (bridgeType?.isAnyNativeObject == true) return isOptional ? 'Int64?' : 'Int64';
+    if (bridgeType?.isAnyNativeObject == true || name == 'AnyNativeObject') return isOptional ? 'Int64?' : 'Int64';
 
     if (bridgeType != null && bridgeType.isFunction) {
       final returnType = bridgeType.functionReturnType ?? 'Void';
@@ -154,6 +154,7 @@ class SwiftTypeMapper implements TypeMapper {
       default:
         if (_enumNames.contains(name)) return 'Int64';
         if (name == 'AnyNativeObject') return 'Int64';
+        if (name == 'NitroAnyMap' || name.startsWith('Map<')) return 'UnsafeMutablePointer<UInt8>?';
         if (_structNames.contains(name)) return 'UnsafeMutableRawPointer?';
         if (_recordNames.contains(name) || name.startsWith('List<')) {
           return 'UnsafeMutablePointer<UInt8>?';

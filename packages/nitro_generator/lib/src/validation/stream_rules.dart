@@ -15,7 +15,40 @@ extension _StreamRules on _Rules {
       // @HybridStruct?, @HybridRecord?  (TypedData? remains unsupported — E012).
 
       final iName = bareTypeName(stream.itemType.name);
-      if (!_isKnownType(iName, knownTypes) && !_isKnownType(stream.itemType.name, knownTypes)) {
+      final itemBase = bareTypeName(iName);
+
+      // Nested Map stream items have no wire codec. E003 mirrors the return/
+      // parameter rule so the stream path fails with the same diagnostic.
+      if (stream.itemType.isMap && stream.itemType.name.contains('Map<String, Map<')) {
+        issues.add(
+          ValidationIssue(
+            severity: ValidationSeverity.error,
+            code: 'E003',
+            message: '${spec.dartClassName}.${stream.dartName} — nested Map stream item type "${stream.itemType.name}" is not supported.',
+            hint: 'Flatten the structure, or annotate a wrapper class with @HybridRecord and stream that instead.',
+          ),
+        );
+      }
+
+      // E008: Map<String, @HybridStruct> stream values must be flat structs,
+      // matching the method return/parameter rule.
+      if (stream.itemType.isMap) {
+        final e008 = _structMapValueIssue(spec, stream.itemType, '${spec.dartClassName}.${stream.dartName} stream item');
+        if (e008 != null) issues.add(e008);
+      }
+
+      // Stream items are intentionally limited to by-value/wire-ready kinds.
+      // Containers without a stream codec (List/Set/tuples) and user custom
+      // types must be rejected here rather than emitting broken bridges.
+      final hasStreamCodec =
+          stream.itemType.isMap ||
+          stream.itemType.isAnyMap ||
+          !(RegExp(r'^(List|Set)<').hasMatch(iName) || stream.itemType.isTuple || spec.isCustomTypeName(itemBase));
+      if (!hasStreamCodec ||
+          (!stream.itemType.isMap &&
+              !stream.itemType.isAnyMap &&
+              !_isKnownType(iName, knownTypes) &&
+              !_isKnownType(stream.itemType.name, knownTypes))) {
         issues.add(
           ValidationIssue(
             severity: ValidationSeverity.error,
@@ -24,7 +57,9 @@ extension _StreamRules on _Rules {
             hint:
                 'If "$iName" is a struct, annotate it with @HybridStruct. '
                 'If it is an enum, annotate it with @HybridEnum. '
-                'If it is a complex/nested type, annotate it with @HybridRecord.',
+                'If it is a complex/nested type, annotate it with @HybridRecord. '
+                'Supported stream items also include Map<String, V>, NitroAnyMap, AnyNativeObject, '
+                'TypedData, and nullable variants of supported items.',
           ),
         );
       }
@@ -71,24 +106,6 @@ extension _StreamRules on _Rules {
           );
         }
 
-        // W005: Warn when @HybridRecord appears as a Map value type — Kotlin generates
-        // Any? for the map value, so runtime type checks are not enforced on Android.
-        // The map works but is not type-safe in the JVM layer.
-      }
-
-      // W005: Map<String, @HybridRecord> on Android generates Any? for values.
-      // The binary map encoder/decoder is typed only on the Dart side; Kotlin passes Any?.
-      if (iName == 'Map' && stream.itemType.isMap) {
-        issues.add(
-          ValidationIssue(
-            severity: ValidationSeverity.warning,
-            code: 'W005',
-            message:
-                '${spec.dartClassName}.${stream.dartName} — Map<String, @HybridRecord> stream item type is not type-safe on Android. '
-                'Kotlin generates Any? for the map value.',
-            hint: 'This works at runtime but bypasses Kotlin type-checking. Consider using @HybridRecord directly.',
-          ),
-        );
       }
     }
   }

@@ -15,6 +15,9 @@ void _emitMapAndFactory(CodeWriter writer, BridgeSpec spec) {
   for (final prop in spec.properties) {
     _collectMapValueTypes(prop.type, mapValueTypes);
   }
+  for (final stream in spec.streams) {
+    _collectMapValueTypes(stream.itemType, mapValueTypes);
+  }
 
   // Also collect int-key map types (Gap #3: Map<int,V> / Map<Enum,V>).
   final intKeyMapTypes = <({String keyType, String valueType})>{};
@@ -26,6 +29,9 @@ void _emitMapAndFactory(CodeWriter writer, BridgeSpec spec) {
   }
   for (final prop in spec.properties) {
     _collectIntKeyMapTypes(prop.type, intKeyMapTypes, spec);
+  }
+  for (final stream in spec.streams) {
+    _collectIntKeyMapTypes(stream.itemType, intKeyMapTypes, spec);
   }
 
   if (mapValueTypes.isNotEmpty || intKeyMapTypes.isNotEmpty) {

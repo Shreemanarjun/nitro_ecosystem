@@ -352,6 +352,8 @@ void _emitStream(CodeWriter w, BridgeSpec spec, BridgeStream stream) {
   final nullable = stream.itemType.isNullable;
   final q = nullable ? '?' : '';
   final isRecord = stream.itemType.isRecord;
+  final isMap = stream.itemType.isMap;
+  final isAnyMap = stream.itemType.isAnyMap;
   final isStruct = spec.isStructName(baseItemType);
   final isVariant = spec.isVariantName(baseItemType);
   String streamItemType = baseItemType;
@@ -372,11 +374,24 @@ void _emitStream(CodeWriter w, BridgeSpec spec, BridgeStream stream) {
     final String unpack;
     final nullAction = nullable ? 'return null;' : "throw StateError('Received null event on non-nullable stream ${stream.dartName}');";
     switch (baseItemType) {
-      case _ when isRecord || isVariant:
-        final decode = _framedDecodeExpr(spec, BridgeType(name: baseItemType, isRecord: isRecord), '_framed');
+      case _ when isRecord || isVariant || isMap || isAnyMap:
+        final decode = _framedDecodeExpr(
+          spec,
+          BridgeType(
+            name: baseItemType,
+            isRecord: isRecord,
+            isMap: isMap,
+            isAnyMap: isAnyMap,
+          ),
+          '_framed',
+        );
         unpack = '(message) { if (message == null) { $nullAction } final _ptr = (message as num).toInt(); final _framed = _m.readFramed(_ptr); _m.nitroFree(_ptr); return $decode; }';
       case _ when isStruct:
-        unpack = '(message) { if (message == null) { $nullAction } final _ptr = (message as num).toInt(); final _v = ${_structReadCall(spec, baseItemType, '_ptr')}; _m.nitroFree(_ptr); return _v; }';
+        // Read copies every field into Dart first, then release the native
+        // struct through the generated release symbol so String/TypedData/
+        // nested-struct field allocations are freed too.
+        final releaseSym = '${spec.lib.replaceAll('-', '_')}_release_$baseItemType';
+        unpack = '(message) { if (message == null) { $nullAction } final _ptr = (message as num).toInt(); final _v = ${_structReadCall(spec, baseItemType, '_ptr')}; _m.call(\'$releaseSym\', [_ptr.toJS]); return _v; }';
       case _ when stream.itemType.isAnyNativeObject:
         unpack = nullable ? '(message) => message == null ? null : AnyNativeObject((message as num).toInt())' : '(message) => AnyNativeObject((message as num).toInt())';
       case _ when spec.isEnumName(baseItemType):
