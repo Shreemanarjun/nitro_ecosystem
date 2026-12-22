@@ -556,11 +556,13 @@ Buffers marked `@zeroCopy` point to pinned Dart managed memory. The native imple
 
 | ID | Limitation | Workaround |
 |---|---|---|
-| L6 | `@HybridStruct` / `@HybridRecord` cannot be **returned** from a callback parameter (function type). | Return `void` from callback; use a reverse method call or `Stream`. |
-| L7 | `TypedData?` (nullable `Uint8List`, etc.) is not supported. The two-param C ABI (pointer + length) makes optional transport ambiguous. | Wrap in `@HybridRecord`: `class MaybeBuffer { final Uint8List? data; }` |
-| ~~L8~~ | Resolved in 0.7.0: web is fully supported (WASM via Emscripten, dart2js + dart2wasm), including streams and `@nitroNativeAsync`. `@HybridStruct` fields may be prims, enums, `DateTime`, `String`, TypedData or nested structs (0.7.1). `@nitroAsync` runs inline (no isolates); `@zeroCopy` is one bulk copy. | See migration/0.7.0.md. |
-| L10 | `Map<String, @HybridStruct>` is not supported. | Use `Map<String, @HybridRecord>` instead. |
-| L12 | `@NitroVariant` as a callback return type is not supported. | Return `void`; use a separate method or stream. |
+| L6 | A non-flat `@HybridStruct` cannot be returned from a callback (flat `int`/`double`/`bool`/`String` structs work, as do `@HybridRecord`/`@NitroVariant`/`DateTime`/`uint64`). | Use a `@HybridRecord` or return `void` and call back via a method. |
+| L7 | A naked `TypedData` property is refused (`INVALID_PROPERTY_TYPE`); nullable typed-data params and returns work. | Use a method or wrap it in a `@HybridStruct` with a length field. |
+| L10 | `Map<String, @HybridStruct>` values must be flat; int-keyed map values cannot be nullable (E018). | Use `Map<String, @HybridRecord>` or `NitroAnyMap`. |
+| L12 | `Map`/`NitroAnyMap` properties are refused on Kotlin/Swift implementations. | Use getter/setter methods. |
+| L13 | Callback nullable primitive returns use sentinels (`Int64.min`, NaN, `-1`). | Wrap full-range values in a `@HybridRecord` callback result. |
+| L17 | Foundation type names (`Point`, `Size`, …) can clash when a file imports Foundation before the generated C header. | Rename the type or mirror the bridge's `#define`/`#undef` guard. |
+| L18 | Web `@nitroAsync` runs inline (W008), `@zeroCopy` is a copy (W009), and dart2js `int` is 53-bit. | Use `@nitroNativeAsync`/`dart2wasm` where needed. |
 
 ---
 

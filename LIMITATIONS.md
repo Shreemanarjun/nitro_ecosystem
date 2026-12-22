@@ -1,7 +1,7 @@
 # Flutter Nitro — Limitations & Current Status
 
 Comparison against React Native Nitro (`packages/react-native-nitro-modules`) as the reference implementation.  
-Last updated: 2026-06-29. Generator unit tests: 3982. macOS integration tests: 601.
+Last updated: 2026-12-22. Generator unit tests: 4835. macOS integration tests: 787.
 
 ---
 
@@ -306,3 +306,4 @@ abstract class Counter {
 | ~~L12~~ | ~~Tuple types `(A, B, C)`~~ | ~~**Gap vs RN**~~ | ✅ Done |
 | ~~L13~~ | ~~`uint64_t` scalar~~ | ~~**Gap vs RN**~~ | ✅ Done |
 | L17 | Foundation type names (`Point`, `Size`, …) clash in a file that imports Foundation before a generated header | N/A | Low |
+| L18 | Callback nullable primitive returns use sentinels (`Int64.min`, NaN, `-1`); web `@nitroAsync` runs inline, web `@zeroCopy` is a copy, and dart2js `int` is 53-bit | N/A | Low |

@@ -1147,11 +1147,13 @@ Works on web; the C++ twin is the generated `*.mock.g.h`.
 
 | ID | Limitation | Workaround |
 |---|---|---|
-| L6 | `@HybridStruct` cannot be **returned** from a callback (function parameter); `@HybridRecord` and `@NitroVariant` returns are supported. Callbacks that need to return complex data should return `void` and call back via a method. | Use a method channel or reverse callback pattern |
-| L7 | `TypedData?` (nullable `Uint8List`, etc.) is not supported as a return type (nullable typed-data *parameters* work since 0.7.7). The two-param C ABI (pointer + length) makes optional transport ambiguous. | Use a `@HybridRecord` wrapper: `@HybridRecord() class MaybeBuffer { final Uint8List? data; }` |
-| ~~L8~~ | Resolved in 0.7.0: web is fully supported — the C++ impl compiles to WASM (Emscripten) and the generated `dart:js_interop` bridge speaks the same binary wire format, including streams and `@nitroNativeAsync`. | See [migration/0.7.0.md](migration/0.7.0.md) to add web to a plugin |
-| L10 | `Map<String, @HybridStruct>` is not supported. | Use `Map<String, @HybridRecord>` instead |
-| L13 | A nullable map value only works for `int`/`double`/`bool`/`String` on a String-keyed map. An int-keyed map's values carry no type tag, and enum/record/variant values are dropped rather than kept as null (E018). | Use `NitroAnyMap`, which tags every value and carries nulls |
+| L6 | A `@HybridStruct` returned from a callback must be flat (non-null `int`/`double`/`bool`/`String` fields). `@HybridRecord`, `@NitroVariant`, `DateTime`, `uint64` and flat-struct returns are supported. | Use a `@HybridRecord` for non-flat data, or return `void` and call back via a method |
+| L7 | A naked `TypedData` **property** is not supported (`INVALID_PROPERTY_TYPE`); nullable typed-data params/returns work. | Use a method instead, or wrap it in a `@HybridStruct` with a sibling length field |
+| L10 | `Map<String, @HybridStruct>` values must be flat (non-null `int`/`double`/`bool`/`String` fields). Nullable enum/record/variant/struct map values work on String-keyed maps; int-keyed maps still have no value type tag (E018). | Use `Map<String, @HybridRecord>` for non-flat structs, or `NitroAnyMap` for int/nullable heterogeneous values |
+| L12 | A `Map`/`NitroAnyMap` **property** is refused on Kotlin/Swift implementations (`INVALID_PROPERTY_TYPE`); maps in methods and streams are supported. | Use getter/setter methods instead |
+| L13 | Nullable primitives returned from callbacks use sentinel values (`Int64.min` for `int?`/`uint64?`, NaN for `double?`, `-1` for `bool?`). | Wrap full-range nullable values in a `@HybridRecord` callback result, or return a non-nullable value |
+| L17 | Foundation type names (`Point`, `Size`, …) clash in a file that imports Foundation/UIKit before a generated C header. | Rename the type, or wrap framework imports in the generated bridge's `#define`/`#undef` sequence |
+| L18 | Web runs `@nitroAsync` inline on the main thread (W008); `@zeroCopy` on web is one bulk copy (W009); dart2js `int` is 53-bit. | Use `@nitroNativeAsync` / bound work on web, and `dart2wasm` where 64-bit ints are required |
 
 ---
 
