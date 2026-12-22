@@ -27,19 +27,16 @@ ValidationIssue? _structMapValueIssue(BridgeSpec spec, BridgeType map, String wh
   );
 }
 
-ValidationIssue? _nullableMapValueIssue(BridgeType t, String where) {
+ValidationIssue? _nullableMapValueIssue(BridgeSpec spec, BridgeType t, String where) {
   if (!t.isMap) return null;
   if (_mapValueType(t.name) case final String v when v.endsWith('?')) {
     final bare = v.substring(0, v.length - 1);
     final intKey = !t.name.startsWith('Map<String,');
-    if (!intKey && nullableMapValueTypes.contains(bare)) return null;
+    if (!intKey && _hasMapValueCodec(spec, bare)) return null;
     return ValidationIssue(
       severity: ValidationSeverity.error,
       code: 'E018',
-      message:
-          intKey
-              ? '$where — an int-keyed map cannot have a nullable value type ("$v"); its values carry no type tag.'
-              : '$where — Map value type "$v" is nullable, which only ${nullableMapValueTypes.join('/')} values support.',
+      message: intKey ? '$where — an int-keyed map cannot have a nullable value type ("$v"); its values carry no type tag.' : '$where — Map value type "$v" is nullable, but "$bare" has no map value codec.',
       hint:
           'Use NitroAnyMap, whose wire format tags each value and already carries nulls; '
           'or Map<..., $bare> omitting absent keys; or a @HybridRecord with a nullable field.',
@@ -72,6 +69,8 @@ ValidationIssue? _unsupportedMapValueIssue(
   if (!map.isMap) return null;
   final declared = stringMapValueType(map.name);
   if (declared == null) return null;
+  // A nullable unsupported value rides E018, so one bad value keeps one diagnostic.
+  if (declared.trim().endsWith('?')) return null;
   final base = bareTypeName(declared.trim());
   if (base.startsWith('Map<')) return null;
   if (_hasMapValueCodec(spec, base)) return null;

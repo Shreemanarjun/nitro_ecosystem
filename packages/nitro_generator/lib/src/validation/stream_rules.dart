@@ -6,7 +6,7 @@ extension _StreamRules on _Rules {
   void streams() {
     // ── Streams ────────────────────────────────────────────────────────────
     for (final stream in spec.streams) {
-      final streamNullableMap = _nullableMapValueIssue(stream.itemType, '${spec.dartClassName}.${stream.dartName} stream item');
+      final streamNullableMap = _nullableMapValueIssue(spec, stream.itemType, '${spec.dartClassName}.${stream.dartName} stream item');
       if (streamNullableMap != null) issues.add(streamNullableMap);
       // E009 removed: nullable stream item types are now fully supported.
       // Native posts Dart_CObject_kNull when the item is null; Dart's unpack

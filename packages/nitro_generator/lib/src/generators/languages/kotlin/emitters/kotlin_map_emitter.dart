@@ -106,6 +106,91 @@ private fun nitroJsonEncode(v: Any?): String = when (v) {
     is BooleanArray -> v.joinToString(",", "[", "]") { if (it) "true" else "false" }
     else -> nitroJsonQuote(v.toString())
 }
+private class NitroJsonParser(private val s: String) {
+    private var i = 0
+    fun parse(): Any? {
+        val v = value()
+        return v
+    }
+    private fun ws() { while (i < s.length && s[i] <= ' ') i++ }
+    private fun value(): Any? {
+        ws()
+        if (i >= s.length) return null
+        return when (val c = s[i]) {
+            '"' -> string()
+            '{' -> obj()
+            '[' -> arr()
+            't' -> { i += 4; true }
+            'f' -> { i += 5; false }
+            'n' -> { i += 4; null }
+            else -> if (c == '-' || c.isDigit()) number() else { i++; null }
+        }
+    }
+    private fun string(): String {
+        i++
+        val sb = StringBuilder()
+        while (i < s.length) {
+            val c = s[i++]
+            if (c == '"') break
+            if (c != '\\') { sb.append(c); continue }
+            if (i >= s.length) break
+            when (val e = s[i++]) {
+                '"', '\\', '/' -> sb.append(e)
+                'b' -> sb.append('\b')
+                'f' -> sb.append('\u000C')
+                'n' -> sb.append('\n')
+                'r' -> sb.append('\r')
+                't' -> sb.append('\t')
+                'u' -> if (i + 4 <= s.length) {
+                    sb.append(s.substring(i, i + 4).toInt(16).toChar())
+                    i += 4
+                }
+                else -> sb.append(e)
+            }
+        }
+        return sb.toString()
+    }
+    private fun obj(): Map<String, Any?> {
+        i++
+        val out = LinkedHashMap<String, Any?>()
+        ws()
+        if (i < s.length && s[i] == '}') { i++; return out }
+        while (i < s.length) {
+            ws()
+            val key = if (i < s.length && s[i] == '"') string() else { i++; "" }
+            ws()
+            if (i < s.length && s[i] == ':') i++
+            out[key] = value()
+            ws()
+            if (i < s.length && s[i] == ',') { i++; continue }
+            if (i < s.length && s[i] == '}') i++
+            break
+        }
+        return out
+    }
+    private fun arr(): List<Any?> {
+        i++
+        val out = ArrayList<Any?>()
+        ws()
+        if (i < s.length && s[i] == ']') { i++; return out }
+        while (i < s.length) {
+            out.add(value())
+            ws()
+            if (i < s.length && s[i] == ',') { i++; continue }
+            if (i < s.length && s[i] == ']') i++
+            break
+        }
+        return out
+    }
+    private fun number(): Any {
+        val start = i
+        if (i < s.length && s[i] == '-') i++
+        while (i < s.length && (s[i].isDigit() || s[i] == '.' || s[i] == 'e' || s[i] == 'E' || s[i] == '+' || s[i] == '-')) i++
+        val raw = s.substring(start, i)
+        return raw.toLongOrNull() ?: raw.toDoubleOrNull() ?: raw
+    }
+}
+private fun nitroJsonDecode(s: String): Any? = try { NitroJsonParser(s).parse() } catch (_: Throwable) { s }
 ''';
       jsonHelpers.trim().split('\n').forEach(writer.line);
       writer.blankLine();
@@ -186,7 +271,8 @@ final class _MapValue {
       MapValueKind.int64 => 'r.int64()',
       MapValueKind.float64 => 'r.float64()',
       MapValueKind.boolean => 'r.byte() != 0',
-      MapValueKind.string || MapValueKind.dynamic => 'r.string()',
+      MapValueKind.string => 'r.string()',
+      MapValueKind.dynamic => 'nitroJsonDecode(r.string())',
       MapValueKind.enumValue => '$base.fromNative(r.int64())',
       MapValueKind.record when isLocalRecord => 'r.blob { $base.decodeFrom(it) }',
       // A struct's decoder, like another module's record's, takes a ByteBuffer.

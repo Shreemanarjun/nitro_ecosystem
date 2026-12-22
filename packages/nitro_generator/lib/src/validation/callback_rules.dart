@@ -42,6 +42,7 @@ List<ValidationIssue> _validateCallbackParam(
       returnName == 'double' ||
       returnName == 'bool' ||
       returnName == 'String' ||
+      returnName == 'DateTime' ||
       returnName == 'AnyNativeObject' ||
       returnName == 'uint64' ||
       enumNames.contains(returnName) ||
@@ -77,6 +78,7 @@ List<ValidationIssue> _validateCallbackParam(
         name == 'double' ||
         name == 'bool' ||
         name == 'String' ||
+        name == 'DateTime' ||
         name == 'AnyNativeObject' ||
         name == 'uint64' ||
         enumNames.contains(name) ||

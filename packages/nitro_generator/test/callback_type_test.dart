@@ -118,6 +118,39 @@ void main() {
       expect(SpecValidator.validate(spec).where((i) => i.isError), isEmpty);
     });
 
+    test('DateTime and uint64 callback params and returns validate and generate', () {
+      final spec = BridgeSpec(
+        dartClassName: 'Camera',
+        lib: 'camera',
+        namespace: 'camera',
+        androidImpl: NativeImpl.kotlin,
+        sourceUri: 'camera.native.dart',
+        functions: [
+          BridgeFunction(
+            dartName: 'register',
+            cSymbol: 'camera_register',
+            isAsync: false,
+            returnType: BridgeType(name: 'void'),
+            params: [
+              BridgeParam(
+                name: 'clock',
+                type: BridgeType(
+                  name: 'DateTime Function(uint64, DateTime)',
+                  isFunction: true,
+                  functionReturnType: 'DateTime',
+                  functionParams: [BridgeType(name: 'uint64'), BridgeType(name: 'DateTime')],
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+      expect(SpecValidator.validate(spec).where((i) => i.isError), isEmpty);
+      final out = DartFfiGenerator.generate(spec);
+      expect(out, contains('NativeCallable<Int64 Function(Int64, Int64)>'));
+      expect(out, contains('return callback(arg0, DateTime.fromMillisecondsSinceEpoch(arg1)).millisecondsSinceEpoch;'));
+    });
+
     test('DartFfiGenerator emits typed NativeCallable cache and pointer argument', () {
       final out = DartFfiGenerator.generate(_callbackParamSpec());
 

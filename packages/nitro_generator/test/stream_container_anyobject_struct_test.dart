@@ -226,6 +226,7 @@ void main() {
       final ktDynamic = KotlinGenerator.generate(_mixedSpec('events', dynamicMap));
       expect(ktDynamic, contains('private fun nitroJsonQuote(s: String)'));
       expect(ktDynamic, contains('private fun nitroJsonEncode(v: Any?)'));
+      expect(ktDynamic, contains('private class NitroJsonParser'));
       expect(ktDynamic, contains('nitroEncodeMap(item, 4) { o, v -> o.putString(nitroJsonEncode(v)) }'));
       final ktString = KotlinGenerator.generate(_mixedSpec('events', stringMap));
       expect(ktString, contains('nitroEncodeMap(item, 4) { o, v -> o.putString(v) }'));
@@ -233,6 +234,7 @@ void main() {
 
       final swiftDynamic = SwiftGenerator.generate(_swiftSpec(dynamicMap));
       expect(swiftDynamic, contains('private func _nitroJSONString(_ v: Any) -> String'));
+      expect(swiftDynamic, contains('private func _nitroJSONParse(_ s: String) -> Any'));
       expect(swiftDynamic, contains('JSONSerialization.data(withJSONObject: v, options: [.fragmentsAllowed])'));
       expect(swiftDynamic, contains('_nitroEncodeMap(item, 4) { w, v in w.writeString(_nitroJSONString(v)) }'));
       final swiftString = SwiftGenerator.generate(_swiftSpec(stringMap));

@@ -44,7 +44,7 @@ extension _FunctionRules on _Rules {
         }
       }
 
-      final retNullableMap = _nullableMapValueIssue(func.returnType, '${spec.dartClassName}.${func.dartName}() return type');
+      final retNullableMap = _nullableMapValueIssue(spec, func.returnType, '${spec.dartClassName}.${func.dartName}() return type');
       if (retNullableMap != null) issues.add(retNullableMap);
 
       // E003: Nested Map (Map<String, Map<…>>) is not supported — the binary
@@ -297,7 +297,7 @@ extension _FunctionRules on _Rules {
         // E008: Map<String, @HybridStruct> parameter — not supported.
         // @HybridEnum is now supported (Gap 2): decoded from tag 1 + int64 rawValue.
         if (param.type.isMap) {
-          final paramNullableMap = _nullableMapValueIssue(param.type, '${spec.dartClassName}.${func.dartName}() parameter "${param.name}"');
+          final paramNullableMap = _nullableMapValueIssue(spec, param.type, '${spec.dartClassName}.${func.dartName}() parameter "${param.name}"');
           if (paramNullableMap != null) issues.add(paramNullableMap);
           final e008 = _structMapValueIssue(spec, param.type, '${spec.dartClassName}.${func.dartName}() — parameter "${param.name}"');
           if (e008 != null) issues.add(e008);

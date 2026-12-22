@@ -50,7 +50,7 @@ extension _PropertyRules on _Rules {
         );
         continue;
       }
-      final propNullableMap = _nullableMapValueIssue(prop.type, '${spec.dartClassName}.${prop.dartName}');
+      final propNullableMap = _nullableMapValueIssue(spec, prop.type, '${spec.dartClassName}.${prop.dartName}');
       if (propNullableMap != null) issues.add(propNullableMap);
       if (!prop.type.isRecord && !prop.type.isPointer && !_isKnownType(pName, knownTypes) && !_isKnownType(prop.type.name, knownTypes)) {
         issues.add(

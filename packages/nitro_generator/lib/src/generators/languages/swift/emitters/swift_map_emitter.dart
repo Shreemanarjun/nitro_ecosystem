@@ -85,6 +85,11 @@ private func _nitroJSONString(_ v: Any) -> String {
         ?? (try? JSONSerialization.data(withJSONObject: "\(v)", options: [.fragmentsAllowed]))
     return data.flatMap { String(data: $0, encoding: .utf8) } ?? "null"
 }
+private func _nitroJSONParse(_ s: String) -> Any {
+    guard let data = s.data(using: .utf8) else { return s }
+    if let v = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) { return v }
+    return s
+}
 ''';
       jsonHelper.trim().split('\n').forEach(writer.line);
       writer.blankLine();
@@ -174,7 +179,7 @@ final class _MapValue {
     MapValueKind.enumValue => '$base(rawValue: r.readInt())!',
     // `[4B blobLen][4B len]` precede the value's own fields.
     MapValueKind.record || MapValueKind.variant || MapValueKind.struct => 'r.pos += 8; return $base.fromReader(r)',
-    MapValueKind.dynamic => 'r.readString() as Any',
+    MapValueKind.dynamic => '_nitroJSONParse(r.readString())',
   };
 
   /// Body of a `{ w, v in … }` closure that writes one value.
