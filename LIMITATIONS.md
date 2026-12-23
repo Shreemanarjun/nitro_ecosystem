@@ -1,7 +1,7 @@
 # Flutter Nitro — Limitations & Current Status
 
 Comparison against React Native Nitro (`packages/react-native-nitro-modules`) as the reference implementation.  
-Last updated: 2026-12-22. Generator unit tests: 4835. macOS integration tests: 787.
+Last updated: 2026-12-22. Generator unit tests: 4836. macOS integration tests: 787.
 
 ---
 

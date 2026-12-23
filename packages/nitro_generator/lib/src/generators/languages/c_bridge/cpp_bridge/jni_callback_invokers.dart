@@ -73,7 +73,7 @@ void _emitJniCallbackInvokers(
           for (final f in struct.fields) {
             cParams.write(', jlong arg${i}_${f.name}');
           }
-        } else if (isNullable && (base == 'int' || base == 'double' || base == 'bool')) {
+        } else if (isNullable && (base == 'int' || base == 'double' || base == 'bool' || base == 'DateTime')) {
           cParams.write(', jlong arg${i}Null, jlong arg${i}Val');
         } else {
           cParams.write(', ${jniCParam(cbParams[i])} arg$i');
@@ -89,7 +89,7 @@ void _emitJniCallbackInvokers(
         final struct = spec.structs.where((s) => s.name == base).firstOrNull;
         if (struct != null && _isExpandableStruct(struct)) {
           typedefParts.addAll(struct.fields.map((_) => 'int64_t'));
-        } else if (isNullable && (base == 'int' || base == 'double' || base == 'bool')) {
+        } else if (isNullable && (base == 'int' || base == 'double' || base == 'bool' || base == 'DateTime')) {
           typedefParts.add('int64_t'); // isNull flag
           typedefParts.add('int64_t'); // value bits
         } else {
@@ -160,7 +160,7 @@ void _emitJniCallbackInvokers(
           case _ when struct != null && _isExpandableStruct(struct):
             // Pass each field's raw int64_t value directly — Dart receives Int64 and reconstructs.
             callParts.addAll(struct.fields.map((f) => '(int64_t)arg${i}_${f.name}'));
-          case _ when isNullable && (base == 'int' || base == 'double' || base == 'bool'):
+          case _ when isNullable && (base == 'int' || base == 'double' || base == 'bool' || base == 'DateTime'):
             // Nullable primitive: two int64_t args (isNull flag + value bits).
             callParts.add('(int64_t)arg${i}Null');
             callParts.add('(int64_t)arg${i}Val');

@@ -4,6 +4,8 @@ import 'package:nitro_generator/src/generators/languages/c_bridge/cpp_bridge_gen
 import 'package:nitro_generator/src/generators/languages/c_bridge/cpp_header_generator.dart';
 import 'package:nitro_generator/src/generators/languages/cpp_native/cpp_interface_generator.dart';
 import 'package:nitro_generator/src/generators/languages/dart/dart_ffi_generator.dart';
+import 'package:nitro_generator/src/generators/languages/kotlin/kotlin_generator.dart';
+import 'package:nitro_generator/src/generators/languages/swift/swift_generator.dart';
 import 'package:nitro_generator/src/spec_validator.dart';
 import 'package:test/test.dart';
 
@@ -149,6 +151,59 @@ void main() {
       final out = DartFfiGenerator.generate(spec);
       expect(out, contains('NativeCallable<Int64 Function(Int64, Int64)>'));
       expect(out, contains('return callback(arg0, DateTime.fromMillisecondsSinceEpoch(arg1)).millisecondsSinceEpoch;'));
+    });
+
+    test('nullable DateTime callback args and returns convert across Kotlin, JNI and Swift', () {
+      BridgeSpec specFor({bool web = false}) => BridgeSpec(
+        dartClassName: 'Clock',
+        lib: 'clock',
+        namespace: 'clock',
+        iosImpl: NativeImpl.swift,
+        androidImpl: NativeImpl.kotlin,
+        webImpl: web ? NativeImpl.wasm : null,
+        sourceUri: 'clock.native.dart',
+        functions: [
+          BridgeFunction(
+            dartName: 'subscribe',
+            cSymbol: 'clock_subscribe',
+            isAsync: false,
+            returnType: BridgeType(name: 'void'),
+            params: [
+              BridgeParam(
+                name: 'clock',
+                type: BridgeType(
+                  name: 'DateTime? Function(DateTime?)',
+                  isFunction: true,
+                  functionReturnType: 'DateTime?',
+                  functionParams: [BridgeType(name: 'DateTime?')],
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+      final spec = specFor();
+      expect(SpecValidator.validate(spec).where((i) => i.isError), isEmpty);
+
+      final kt = KotlinGenerator.generate(spec);
+      expect(kt, contains('fun subscribe(clock: (p0: Long?) -> Long?): Unit'));
+      expect(kt, contains('impl.subscribe({ p0: Long? -> run { val _r = _invoke_clock(clock, if (p0 == null) 1L else 0L, p0 ?: 0L); if (_r == Long.MIN_VALUE) null else _r } })'));
+      expect(kt, contains('external fun _invoke_clock(callbackPtr: Long, arg0Null: Long, arg0Val: Long): Long'));
+
+      final cpp = CppBridgeGenerator.generate(spec);
+      expect(cpp, contains('JNIEXPORT jlong JNICALL Java_nitro_clock_1module_ClockJniBridge__1invoke_1clock(JNIEnv* env, jobject thiz, jlong callbackPtr, jlong arg0Null, jlong arg0Val)'));
+      expect(cpp, contains('typedef int64_t (*CB)(int64_t, int64_t);'));
+      expect(cpp, contains('int64_t _ret = ((CB)callbackPtr)((int64_t)arg0Null, (int64_t)arg0Val);'));
+
+      final swift = SwiftGenerator.generate(spec);
+      expect(swift, contains('func subscribe(clock: @escaping (Date?) -> Date?) -> Void'));
+      expect(swift, contains('_ clock: @convention(c) (Int64, Int64) -> Int64'));
+      expect(swift, contains('(arg0Null != 0) ? nil : Date(timeIntervalSince1970: Double(arg0Val) / 1000.0)'));
+      expect(swift, contains('return _v == Int64.min ? nil : Date(timeIntervalSince1970: Double(_v) / 1000.0)'));
+
+      final webIssues = SpecValidator.validate(specFor(web: true)).where((i) => i.code == 'UNSUPPORTED_FUNCTION_TYPE').toList();
+      expect(webIssues, hasLength(2));
+      expect(webIssues.every((i) => i.message.contains('not supported on web')), isTrue);
     });
 
     test('DartFfiGenerator emits typed NativeCallable cache and pointer argument', () {

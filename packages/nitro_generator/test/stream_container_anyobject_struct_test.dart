@@ -148,6 +148,11 @@ void main() {
 
       final nullableValueMap = BridgeType(name: 'Map<String, int?>', isRecord: true, isMap: true);
       expect(SpecValidator.validate(_mixedSpec('events', nullableValueMap)).where((i) => i.isError), isEmpty);
+
+      final nullableKeyMap = BridgeType(name: 'Map<String?, int>', isRecord: true, isMap: true);
+      final badKeyIssues = SpecValidator.validate(_mixedSpec('events', nullableKeyMap)).where((i) => i.code == 'E011' && i.isError).toList();
+      expect(badKeyIssues, isNotEmpty);
+      expect(badKeyIssues.single.message, contains('Map<String?, int>'));
     });
 
     test('flattened struct map values remain valid', () {

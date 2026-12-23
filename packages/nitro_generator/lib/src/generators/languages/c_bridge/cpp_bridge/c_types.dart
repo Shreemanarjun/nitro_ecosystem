@@ -78,7 +78,7 @@ String _callbackParamToC(BridgeParam param, Set<String> enumNames, {Set<String>?
   for (final p in callback.functionParams) {
     final base = bareTypeName(p.name);
     final isNullable = p.name.endsWith('?');
-    if (isNullable && (base == 'int' || base == 'double' || base == 'bool')) {
+    if (isNullable && (base == 'int' || base == 'double' || base == 'bool' || base == 'DateTime')) {
       paramParts.add('int64_t'); // isNull flag
       paramParts.add('int64_t'); // value bits
     } else {
