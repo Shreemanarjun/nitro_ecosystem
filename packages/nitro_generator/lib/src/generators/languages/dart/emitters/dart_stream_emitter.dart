@@ -32,7 +32,11 @@ void _emitStreamImpls(CodeWriter writer, BridgeSpec spec) {
       case _ when isRecord:
         final decodeExpr = _decodeRecordExpr(stream.itemType, 'rawPtr', spec, owned: true);
         final nullAction = isNullable ? 'return null' : "throw StateError('Received null event on non-nullable stream ${stream.dartName}')";
-        unpackExpr = '(message) { if (message == null) { $nullAction; } final rawPtr = Pointer<Uint8>.fromAddress(message as int); try { return $decodeExpr; } finally { _nitroFree(rawPtr); } }';
+        // LazyRecordList adopts the block and frees it with its finalizer;
+        // copy decoders leave ownership with the stream wrapper.
+        unpackExpr = isLazyRecordListType(stream.itemType)
+            ? '(message) { if (message == null) { $nullAction; } final rawPtr = Pointer<Uint8>.fromAddress(message as int); return $decodeExpr; }'
+            : '(message) { if (message == null) { $nullAction; } final rawPtr = Pointer<Uint8>.fromAddress(message as int); try { return $decodeExpr; } finally { _nitroFree(rawPtr); } }';
         streamItemType = baseItemType; // nullable suffix added by isNullable check at stream signature
       case _ when isStruct || isStructBase:
         // Zero-copy path: ${baseItemType}Proxy extends ${baseItemType} and overrides every
@@ -107,9 +111,9 @@ void _emitStreamImpls(CodeWriter writer, BridgeSpec spec) {
         streamItemType = 'bool';
       case 'DateTime':
         if (isNullable) {
-          unpackExpr = '(message) => message == null ? null : DateTime.fromMillisecondsSinceEpoch(message as int)';
+          unpackExpr = '(message) => message == null ? null : DateTime.fromMicrosecondsSinceEpoch(message as int)';
         } else {
-          unpackExpr = '(message) => DateTime.fromMillisecondsSinceEpoch(message as int)';
+          unpackExpr = '(message) => DateTime.fromMicrosecondsSinceEpoch(message as int)';
         }
         streamItemType = 'DateTime';
       default:

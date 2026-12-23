@@ -100,11 +100,3 @@ void _emitJniMethods(
 /// on the Kotlin data class (`Long?` → `Ljava/lang/Long;`), not a primitive —
 /// getting this wrong makes `GetMethodID("<init>")` return null and the process
 /// aborts during plugin registration.
-String _structFieldJniSig(BridgeField f, Set<String> structNames, String Function(String) fallback) {
-  if (!StructGenerator.needsHasValue(f, structNames)) return fallback(f.type.name);
-  return switch (bareTypeName(f.type.name)) {
-    'bool' => 'Ljava/lang/Boolean;',
-    'double' || 'float' => 'Ljava/lang/Double;',
-    _ => 'Ljava/lang/Long;',
-  };
-}

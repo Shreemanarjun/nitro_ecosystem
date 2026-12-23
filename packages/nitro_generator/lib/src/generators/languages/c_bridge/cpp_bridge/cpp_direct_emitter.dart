@@ -158,7 +158,7 @@ String _generateCppDirect(BridgeSpec spec) {
   writer.line('}');
   writer.blankLine();
 
-  _emitInstanceRegistry(writer, libStem, className);
+  _emitInstanceRegistry(writer, libStem, className, scope: spec.anyNativeObjectScope);
   // Universal free for native-owned memory handed to Dart. Dart must not use
   // package:ffi's malloc.free on these pointers (CoTaskMemFree on Windows).
   writer.line('NITRO_EXPORT void ${libStem}_nitro_free(void* ptr) { if (ptr) { free(ptr); } }');
@@ -637,7 +637,7 @@ String _generateCppDirect(BridgeSpec spec) {
     writer.line('void ${libStem}_release_${st.name}(void* ptr) {');
     writer.line('    if (!ptr) { return; }');
 
-    _emitStructFieldReleases(writer, st, structNames, libStem);
+    _emitStructFieldReleases(writer, st, structNames, libStem, spec);
     // No JNI cleanup here: g_zero_copy_refs holds global refs to JVM
     // DirectByteBuffers and exists only on the JNI bridge. A cpp NativeImpl has
     // no JVM object backing a @zeroCopy field, so there is nothing to release —

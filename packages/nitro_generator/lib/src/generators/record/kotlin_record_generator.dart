@@ -142,7 +142,7 @@ String _generateKotlinRecords(BridgeSpec spec) {
   s.writeln();
 
   for (final rt in localRecords) {
-    final fields = rt.fields.map((f) => 'val ${f.name}: ${_kotlinType(f, enumNames)}').join(', ');
+    final fields = rt.fields.map((f) => 'val ${f.name}: ${_kotlinType(f, enumNames, spec)}').join(', ');
     s.writeln('@androidx.annotation.Keep');
     s.writeln('data class ${rt.name}($fields) {');
 
@@ -152,7 +152,7 @@ String _generateKotlinRecords(BridgeSpec spec) {
     s.writeln('        @JvmStatic fun decodeFrom(buf: java.nio.ByteBuffer): ${rt.name} = nitroDecode(buf) { decodeFrom(it) }');
     s.writeln('        @JvmStatic fun decodeFrom(r: NitroRecordIn): ${rt.name} {');
     for (final f in rt.fields) {
-      s.writeln('            val ${f.name} = ${_kotlinReadExpr(f, enumNames, cursorRecords)}');
+      s.writeln('            val ${f.name} = ${_kotlinReadExpr(f, enumNames, cursorRecords, spec)}');
     }
     final ctorArgs = rt.fields.map((f) => f.name).join(', ');
     s.writeln('            return ${rt.name}($ctorArgs)');
@@ -189,7 +189,7 @@ String _generateKotlinRecords(BridgeSpec spec) {
               // fromJson is used for Map<String,@HybridRecord>; struct fields not supported there.
               return '${f.name} = ${f.isNullable ? "null" : "throw UnsupportedOperationException(\"Struct field \\'${f.name}\\' cannot be reconstructed from JSON — use binary bridge instead\")"}';
             default:
-              return '${f.name} = @Suppress("UNCHECKED_CAST") (map["${f.name}"] as ${_kotlinType(f, enumNames)})';
+              return '${f.name} = @Suppress("UNCHECKED_CAST") (map["${f.name}"] as ${_kotlinType(f, enumNames, spec)})';
           }
         })
         .join(',\n                ');
@@ -241,7 +241,7 @@ String _generateKotlinRecords(BridgeSpec spec) {
     s.writeln('        fun writeBool(v: Boolean) { if (fast != null) fast.putByte(if (v) 1 else 0) else out.write(if (v) 1 else 0) }');
     s.writeln('        fun writeString(v: String) { if (fast != null) fast.putString(v) else { val b = v.toByteArray(Charsets.UTF_8); writeInt32(b.size); out.write(b) } }');
     for (final f in rt.fields) {
-      _kotlinWriteStmt(s, f);
+      _kotlinWriteStmt(s, f, spec);
     }
     s.writeln('    }');
     s.writeln();
@@ -310,7 +310,7 @@ String _generateKotlinRecords(BridgeSpec spec) {
   return s.toString();
 }
 
-String _kotlinType(BridgeRecordField f, Set<String> enumNames) {
+String _kotlinType(BridgeRecordField f, Set<String> enumNames, BridgeSpec spec) {
   switch (f.kind) {
     case RecordFieldKind.primitive:
       return _kotlinBase(f.dartType) + (f.isNullable ? '?' : '');
@@ -333,8 +333,22 @@ String _kotlinType(BridgeRecordField f, Set<String> enumNames) {
       final kotlinType = _kotlinTypedDataType(bareTypeName(f.dartType));
       return kotlinType + (f.isNullable ? '?' : '');
     case RecordFieldKind.struct:
+    case RecordFieldKind.variant:
       return bareTypeName(f.dartType) + (f.isNullable ? '?' : '');
+    case RecordFieldKind.map:
+      final mt = f.dartType.endsWith('?') ? f.dartType.substring(0, f.dartType.length - 1) : f.dartType;
+      return '${KotlinMapEmitter.mapFieldType(mt, spec)}${f.isNullable ? '?' : ''}';
+    case RecordFieldKind.listMap:
+      final item = f.itemTypeName ?? _kotlinListMapItem(f.dartType);
+      return 'List<${KotlinMapEmitter.mapFieldType(item, spec)}>${f.isNullable ? '?' : ''}';
+    case RecordFieldKind.customType:
+      return 'ByteArray${f.isNullable ? '?' : ''}';
   }
+}
+
+String _kotlinListMapItem(String listType) {
+  final t = listType.endsWith('?') ? listType.substring(0, listType.length - 1) : listType;
+  return t.startsWith('List<') && t.endsWith('>') ? t.substring(5, t.length - 1).trim() : t;
 }
 
 String _kotlinTypedDataType(String dartType) {
@@ -376,7 +390,7 @@ String _kotlinBase(String dartType) {
   }
 }
 
-String _kotlinReadExpr(BridgeRecordField f, Set<String> enumNames, Set<String> cursorRecords) {
+String _kotlinReadExpr(BridgeRecordField f, Set<String> enumNames, Set<String> cursorRecords, BridgeSpec spec) {
   String nullable(String read) => f.isNullable ? '(if (r.byte() == 0) null else $read)' : read;
   // A record of this file reads from the cursor; anything else that decodes
   // itself (a struct, another module's record) takes a ByteBuffer.
@@ -409,6 +423,17 @@ String _kotlinReadExpr(BridgeRecordField f, Set<String> enumNames, Set<String> c
       return nullable('(0 until r.int32()).map { ${nested(f.itemTypeName!)} }');
     case RecordFieldKind.typedData:
       return nullable(_kotlinTypedDataRead(bareTypeName(f.dartType)));
+    case RecordFieldKind.map:
+      final mt = f.dartType.endsWith('?') ? f.dartType.substring(0, f.dartType.length - 1) : f.dartType;
+      return nullable(KotlinMapEmitter.mapFieldRead(mt, spec, 'r.bytes()'));
+    case RecordFieldKind.listMap:
+      final item = f.itemTypeName ?? _kotlinListMapItem(f.dartType);
+      return nullable('(0 until r.int32()).map { ${KotlinMapEmitter.mapFieldRead(item, spec, 'r.bytes()')} }');
+    case RecordFieldKind.customType:
+      return nullable('r.bytes()');
+    case RecordFieldKind.variant:
+      final base = bareTypeName(f.dartType);
+      return nullable('run { val _vb = r.bytes(); val _bb = java.nio.ByteBuffer.wrap(_vb).order(java.nio.ByteOrder.LITTLE_ENDIAN); _bb.getInt(); $base.fromReader(${KotlinTypeMapper.codec(base, 'RecordReader')}(_bb)) }');
   }
 }
 
@@ -461,7 +486,7 @@ String _kotlinPrimRead(String base) => switch (base) {
   _ => 'r.int64()',
 };
 
-void _kotlinWriteStmt(CodeWriter s, BridgeRecordField f) {
+void _kotlinWriteStmt(CodeWriter s, BridgeRecordField f, BridgeSpec spec) {
   switch (f.kind) {
     case RecordFieldKind.primitive:
       final base = bareTypeName(f.dartType);
@@ -523,6 +548,42 @@ void _kotlinWriteStmt(CodeWriter s, BridgeRecordField f) {
         s.writeln('        ${f.name}?.writeFieldsTo(out, buf)');
       } else {
         s.writeln('        ${f.name}.writeFieldsTo(out, buf)');
+      }
+      break;
+    case RecordFieldKind.map:
+      final mt = f.dartType.endsWith('?') ? f.dartType.substring(0, f.dartType.length - 1) : f.dartType;
+      String mapOut(String v) {
+        return 'val _mb = ${KotlinMapEmitter.mapFieldEncode(mt, spec, v)}; writeInt32(_mb.size); out.write(_mb)';
+      }
+      if (f.isNullable) {
+        s.writeln('        writeBool(${f.name} != null)');
+        s.writeln('        if (${f.name} != null) { ${mapOut('${f.name}!!')} }');
+      } else {
+        s.writeln('        ${mapOut(f.name)}');
+      }
+      break;
+    case RecordFieldKind.listMap:
+      final item = f.itemTypeName ?? _kotlinListMapItem(f.dartType);
+      _kotlinWriteListField(s, f, (a) {
+        s.writeln('        writeInt32($a.size)');
+        s.writeln('        for (_e in $a) { val _mb = ${KotlinMapEmitter.mapFieldEncode(item, spec, '_e')}; writeInt32(_mb.size); out.write(_mb) }');
+      });
+      break;
+    case RecordFieldKind.customType:
+      if (f.isNullable) {
+        s.writeln('        writeBool(${f.name} != null)');
+        s.writeln('        ${f.name}?.let { writeInt32(it.size); out.write(it) }');
+      } else {
+        s.writeln('        writeInt32(${f.name}.size); out.write(${f.name})');
+      }
+      break;
+    case RecordFieldKind.variant:
+      String varOut(String v) => 'val _vb = $v.encode(); writeInt32(_vb.size); out.write(_vb)';
+      if (f.isNullable) {
+        s.writeln('        writeBool(${f.name} != null)');
+        s.writeln('        ${f.name}?.let { ${varOut('it')} }');
+      } else {
+        s.writeln('        ${varOut(f.name)}');
       }
       break;
   }
@@ -629,6 +690,11 @@ int _recordBytesHint(BridgeRecordType rt) {
         total += nullableTag + 68; // 4-byte count + ~64 bytes avg payload
       case RecordFieldKind.struct:
         total += nullableTag + 64; // struct fields inline, estimate 64 bytes
+      case RecordFieldKind.map:
+      case RecordFieldKind.listMap:
+      case RecordFieldKind.customType:
+      case RecordFieldKind.variant:
+        total += nullableTag + 64;
     }
   }
   return total > 0 ? total : 32;

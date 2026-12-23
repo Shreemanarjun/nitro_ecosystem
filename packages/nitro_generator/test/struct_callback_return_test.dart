@@ -132,7 +132,7 @@ void main() {
       expect(out, contains('std::unique_ptr<uint8_t, void (*)(void*)> _rp(_rawfn_pointAt((int64_t)_a0), free);'));
       expect(out, contains('if (!_rp) throw std::runtime_error("pointAt: the callback returned no Point");'));
       expect(out, contains('NitroRecordReader _rr(_rp.get() + 4, (size_t)_rn);'));
-      expect(out, contains('return nitro_Point_fromReader(_rr);'));
+      expect(out, contains('return nitro_geo_Point_fromReader(_rr);'));
     });
 
     // An int64_t return cannot hold a pointer on a 32-bit ABI, and wasm

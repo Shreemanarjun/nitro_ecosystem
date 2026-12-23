@@ -227,6 +227,14 @@ class KotlinFunctionEmitter {
     writer.line('        _asyncExecutor.execute {');
     writer.line('            try {');
     switch (retType) {
+      case _ when func.isResult:
+        writer.line('            try {');
+        writer.line('                val _result = ${KotlinTypeMapper.runBlockingCall(func, "impl.${func.dartName}($callParams)")}');
+        _emitKotlinResultBytes(writer, func, spec, mapper, '                ');
+        writer.line('                postBytesToPort(dartPort, _bytes)');
+        writer.line('            } catch (_e: Throwable) {');
+        writer.line('                postBytesToPort(dartPort, nitroEncodeResultError(_e.message ?: "Unknown error"))');
+        writer.line('            }');
       case _ when isUnit:
         writer.line('            ${KotlinTypeMapper.runBlockingCall(func, "impl.${func.dartName}($callParams)")}');
         writer.line('            postNullToPort(dartPort)');
@@ -829,7 +837,6 @@ class KotlinFunctionEmitter {
     KotlinTypeMapper mapper,
     String callParams,
   ) {
-    final retBaseName = bareTypeName(func.returnType.name);
     // A value with no encoding of its own (nullable, list, typed data, struct)
     // travels as a one-field record — see BridgeSpec.resultWrapper.
     writer.line('        return try {');
@@ -839,10 +846,40 @@ class KotlinFunctionEmitter {
     } else {
       writer.line('            val _result = ${KotlinTypeMapper.syncImplCall(func, "impl.${func.dartName}($callParams)")}');
     }
+    _emitKotlinResultBytes(writer, func, spec, mapper, '            ');
+    writer.line('            _bytes');
+    writer.line('        } catch (_e: Throwable) {');
+    writer.line('            nitroEncodeResultError(_e.message ?: "Unknown error")');
+    writer.line('        }');
+  }
+
+  /// Assumes a `val _result` in scope and emits `val _bytes = <result blob>`.
+  static void _emitKotlinResultBytes(
+    CodeWriter writer,
+    BridgeFunction func,
+    BridgeSpec spec,
+    KotlinTypeMapper mapper,
+    String indent,
+  ) {
+    final retBaseName = bareTypeName(func.returnType.name);
     switch (spec.resultCarrier(func)) {
       // A value with no encoding of its own travels as a one-field record.
       case WrappedCarrier(:final wrapper):
-        writer.line('            nitroWriteResultTag(0, ${wrapper.name}(_result).encode())');
+        writer.line('$indent val _bytes = nitroWriteResultTag(0, ${wrapper.name}(_result).encode())');
+      case CustomCarrier(:final isNullable):
+        if (isNullable) {
+          writer.line('$indent val _bytes = if (_result == null) nitroWriteResultTag(2, byteArrayOf(0, 0, 0, 0)) else {');
+          writer.line('$indent    val _b = _result');
+          writer.line('$indent    val _hw = java.nio.ByteBuffer.allocate(4 + _b.size).order(java.nio.ByteOrder.LITTLE_ENDIAN)');
+          writer.line('$indent    _hw.putInt(_b.size); _hw.put(_b)');
+          writer.line('$indent    nitroWriteResultTag(0, _hw.array())');
+          writer.line('$indent}');
+        } else {
+          writer.line('${indent}val _b = _result');
+          writer.line('${indent}val _hw = java.nio.ByteBuffer.allocate(4 + _b.size).order(java.nio.ByteOrder.LITTLE_ENDIAN)');
+          writer.line('${indent}_hw.putInt(_b.size); _hw.put(_b)');
+          writer.line('$indent val _bytes = nitroWriteResultTag(0, _hw.array())');
+        }
       // The value's usual `[4B len][payload]` block behind the tag, built by
       // the encoder its plain return uses. Tag 2: ok, and the value is null.
       case BlockCarrier(:final kind, :final isNullable):
@@ -852,19 +889,23 @@ class KotlinFunctionEmitter {
           BlockKind.variantList => _emitVariantListEncode(block..line('        val result = _result'), func),
           BlockKind.variant => '_result.encode()',
         };
-        final pad = isNullable ? '        ' : '    ';
-        if (isNullable) writer.line('            if (_result == null) byteArrayOf(2, 0, 0, 0, 0) else {');
-        for (final l in block.toString().split('\n').where((l) => l.isNotEmpty)) {
-          writer.line('$pad$l');
+        final lines = block.toString().split('\n').where((l) => l.isNotEmpty).toList();
+        if (isNullable) {
+          writer.line('$indent val _bytes = if (_result == null) byteArrayOf(2, 0, 0, 0, 0) else {');
+          for (final l in lines) {
+            writer.line('$indent    $l');
+          }
+          writer.line('$indent    nitroWriteResultTag(0, $blob)');
+          writer.line('$indent}');
+        } else {
+          for (final l in lines) {
+            writer.line('$indent$l');
+          }
+          writer.line('$indent val _bytes = nitroWriteResultTag(0, $blob)');
         }
-        writer.line('$pad        nitroWriteResultTag(0, $blob)');
-        if (isNullable) writer.line('            }');
       case ScalarCarrier() || RecordCarrier() || NoCarrier():
-        writer.line('            ${_kotlinResultEncodeOk(retBaseName, mapper)}');
+        writer.line('$indent val _bytes = ${_kotlinResultEncodeOk(retBaseName, mapper)}');
     }
-    writer.line('        } catch (_e: Throwable) {');
-    writer.line('            nitroEncodeResultError(_e.message ?: "Unknown error")');
-    writer.line('        }');
   }
 
   static String _kotlinResultEncodeOk(String retBaseName, KotlinTypeMapper mapper) {

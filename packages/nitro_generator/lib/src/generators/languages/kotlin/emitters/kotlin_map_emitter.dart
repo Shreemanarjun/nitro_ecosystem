@@ -13,7 +13,27 @@ import 'kotlin_type_mapper.dart';
 class KotlinMapEmitter {
   /// Whether [spec] needs the helpers (and the array codec they build on).
   static bool usesMaps(BridgeSpec spec) =>
-      spec.functions.any((f) => _isStringMap(f.returnType) || f.params.any((p) => _isStringMap(p.type))) || spec.properties.any((p) => _isStringMap(p.type)) || spec.streams.any((s) => _isStringMap(s.itemType));
+      spec.functions.any((f) => _isStringMap(f.returnType) || f.params.any((p) => _isStringMap(p.type))) ||
+      spec.properties.any((p) => _isStringMap(p.type)) ||
+      spec.streams.any((s) => _isStringMap(s.itemType)) ||
+      spec.recordTypes.any((r) => r.fields.any((f) => _fieldIsStringMap(f))) ||
+      spec.structs.any((st) => st.fields.any((f) => f.type.name.startsWith('Map<String,')));
+
+  static bool _fieldIsStringMap(BridgeRecordField f) =>
+      (f.kind == RecordFieldKind.map && f.dartType.startsWith('Map<String,')) || (f.kind == RecordFieldKind.listMap && (f.itemTypeName ?? f.dartType).startsWith('Map<String,'));
+
+  /// Kotlin type for a map field's declared Map type string.
+  static String mapFieldType(String mapTypeName, BridgeSpec spec) => 'Map<String, ${_MapValue.of(mapTypeName, spec).kotlinType}>';
+
+  static String mapFieldRead(String mapTypeName, BridgeSpec spec, String bytesExpr) {
+    final v = _MapValue.of(mapTypeName, spec);
+    return 'nitroDecodeMap($bytesExpr) { r -> ${v.read} }';
+  }
+
+  static String mapFieldEncode(String mapTypeName, BridgeSpec spec, String value) {
+    final v = _MapValue.of(mapTypeName, spec);
+    return 'nitroEncodeMap($value, ${v.kind.wire.tag}) { o, v -> ${v.write} }';
+  }
 
   static bool _isStringMap(BridgeType t) => t.isMap && !t.isAnyMap;
 
@@ -26,7 +46,12 @@ class KotlinMapEmitter {
       return declared != null && bareTypeName(declared.trim()) == 'dynamic';
     }
 
-    return spec.functions.any((f) => isDynamic(f.returnType) || f.params.any((p) => isDynamic(p.type))) || spec.properties.any((p) => isDynamic(p.type)) || spec.streams.any((s) => isDynamic(s.itemType));
+    return spec.functions.any((f) => isDynamic(f.returnType) || f.params.any((p) => isDynamic(p.type))) ||
+        spec.properties.any((p) => isDynamic(p.type)) ||
+        spec.streams.any((s) => isDynamic(s.itemType)) ||
+        spec.recordTypes.any(
+          (r) => r.fields.any((f) => _fieldIsStringMap(f) && bareTypeName(stringMapValueType(f.dartType.endsWith('?') ? f.dartType.substring(0, f.dartType.length - 1) : f.dartType) ?? '') == 'dynamic'),
+        );
   }
 
   /// The generic helpers, over `NitroRecordIn` / `NitroRecordOut`: values are

@@ -104,8 +104,8 @@ void _emitFunctionImpls(CodeWriter writer, BridgeSpec spec) {
             return ['${p.name}.nativeValue'];
           }
           if (t == 'bool') return [p.name]; // Bool FFI type — pass directly, no int conversion
-          if (t == 'DateTime') return ['${p.name}.millisecondsSinceEpoch'];
-          if (t == 'DateTime?') return ['arena.packInt(${p.name}?.millisecondsSinceEpoch)'];
+          if (t == 'DateTime') return ['${p.name}.microsecondsSinceEpoch'];
+          if (t == 'DateTime?') return ['arena.packInt(${p.name}?.microsecondsSinceEpoch)'];
           // AnyNativeObject: encode as instanceId; nullable uses -1 sentinel.
           if (p.type.isAnyNativeObject) {
             if (t.endsWith('?')) return ['${p.name}?.instanceId ?? -1'];
@@ -115,7 +115,9 @@ void _emitFunctionImpls(CodeWriter writer, BridgeSpec spec) {
           final tBaseCustom = bareTypeName(t);
           if (spec.isCustomTypeName(tBaseCustom)) {
             final ct = spec.customTypeByName(tBaseCustom)!;
-            return ['const ${ct.codecClass}().encode(${p.name}, arena)'];
+            return [
+              '(() { final _p = arena<Uint8>(${ct.encodedSize}); _p.asTypedList(${ct.encodedSize}).setAll(0, const ${ct.codecClass}().encode(${p.name})); return _p; })()',
+            ];
           }
           // Optional primitives: NitroOpt* packed struct encoding via Arena.
           if (t == 'int?') return ['arena.packInt(${p.name})'];
@@ -187,7 +189,7 @@ void _emitFunctionImpls(CodeWriter writer, BridgeSpec spec) {
             final t = p.type.name;
             final tBase = p.type.baseName;
             if (t == 'bool') return p.name; // Bool FFI type — pass directly
-            if (t == 'DateTime') return '${p.name}.millisecondsSinceEpoch';
+            if (t == 'DateTime') return '${p.name}.microsecondsSinceEpoch';
             // Nullable enum: TcStatus? → -1 for null, rawValue otherwise
             if (spec.isEnumName(tBase)) {
               return t.endsWith('?') ? '${p.name} == null ? -1 : ${p.name}.nativeValue' : '${p.name}.nativeValue';

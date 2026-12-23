@@ -65,9 +65,10 @@ class EnumGenerator {
       s.writeln('#ifndef $guard');
       s.writeln('#define $guard');
       s.writeln('typedef enum {');
+      final prefix = 'NITRO_${spec.lib.replaceAll('-', '_').toUpperCase()}_';
       for (var i = 0; i < e.values.length; i++) {
         s.writeln(
-          '  ${e.name.toUpperCase()}_${_toScreamingSnake(e.values[i])} = ${e.nativeValueAt(i)},',
+          '  $prefix${e.name.toUpperCase()}_${_toScreamingSnake(e.values[i])} = ${e.nativeValueAt(i)},',
         );
       }
       s.writeln('} ${e.name};');

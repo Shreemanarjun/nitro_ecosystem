@@ -62,16 +62,27 @@ extension _StructRules on _Rules {
     for (final st in spec.structs) {
       for (final field in st.fields) {
         final fName = bareTypeName(field.type.name);
-        if (!_knownPrimitives.contains(fName) && !structNames.contains(fName) && !enumNames.contains(fName)) {
+        final isKnown =
+            _knownPrimitives.contains(fName) ||
+            structNames.contains(fName) ||
+            enumNames.contains(fName) ||
+            spec.isRecordName(fName) ||
+            spec.isVariantName(fName) ||
+            spec.isCustomTypeName(fName) ||
+            field.type.isRecord ||
+            field.type.isMap ||
+            field.type.isAnyMap ||
+            field.type.name.startsWith('Map<') ||
+            fName == 'NitroAnyMap';
+        if (!isKnown) {
           issues.add(
             ValidationIssue(
               severity: ValidationSeverity.error,
               code: 'INVALID_STRUCT_FIELD_TYPE',
               message: '${st.name}.${field.name} — struct field type "$fName" is not supported.',
               hint:
-                  'Struct fields must be int, double, bool, String, TypedData, '
-                  'a @HybridEnum, or another @HybridStruct. '
-                  'For complex/nested fields, use @HybridRecord instead of @HybridStruct.',
+                  'Struct fields must be int, double, bool, String, DateTime, TypedData, '
+                  'a @HybridEnum, @HybridStruct, @HybridRecord, @NitroVariant, Map, or @NitroCustomType.',
             ),
           );
         }

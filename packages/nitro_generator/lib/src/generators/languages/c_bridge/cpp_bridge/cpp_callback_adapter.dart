@@ -227,7 +227,7 @@ String _emitDesktopCallbackWrapper(
         writer.line('            if (!_rp) throw std::runtime_error("${p.name}: the callback returned no $retBase");');
         writer.line('            int32_t _rn; memcpy(&_rn, _rp.get(), 4);');
         writer.line('            NitroRecordReader _rr(_rp.get() + 4, (size_t)_rn);');
-        writer.line('            return nitro_${retBase}_fromReader(_rr);');
+        writer.line('            return nitro_${spec.lib.replaceAll('-', '_')}_${retBase}_fromReader(_rr);');
       default:
         writer.line('            return $callExpr;');
     }

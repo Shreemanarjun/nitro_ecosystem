@@ -339,7 +339,7 @@ class SwiftTypeMapper implements TypeMapper {
         // Nullable DateTime: two C params → Swift Date?
         allArgDecls.add('arg${i}Null');
         allArgDecls.add('arg${i}Val');
-        callArgsList.add('(arg${i}Null != 0) ? nil : Date(timeIntervalSince1970: Double(arg${i}Val) / 1000.0)');
+        callArgsList.add('(arg${i}Null != 0) ? nil : _nitroDateFromMicros(arg${i}Val)');
       } else {
         final argVar = 'arg$i';
         allArgDecls.add(argVar);
@@ -374,7 +374,7 @@ class SwiftTypeMapper implements TypeMapper {
           continue;
         }
         if (base == 'DateTime') {
-          callArgsList.add('Int64(($argVar.timeIntervalSince1970 * 1000).rounded())');
+          callArgsList.add('_nitroDateToMicros($argVar)');
           continue;
         }
         callArgsList.add(argVar);
@@ -399,9 +399,9 @@ class SwiftTypeMapper implements TypeMapper {
       case 'bool':
         bodyCall = '($callExpr) != 0';
       case 'DateTime':
-        bodyCall = 'Date(timeIntervalSince1970: Double($callExpr) / 1000.0)';
+        bodyCall = '_nitroDateFromMicros($callExpr)';
       case 'DateTime?':
-        bodyCall = '{ let _v = $callExpr; return _v == Int64.min ? nil : Date(timeIntervalSince1970: Double(_v) / 1000.0) }()';
+        bodyCall = '{ let _v = $callExpr; return _v == Int64.min ? nil : _nitroDateFromMicros(_v) }()';
       // A Dart callback that threw hands back nothing (a null pointer, or the
       // exceptional 0): that is reported from the call that invoked it, never
       // force-unwrapped (see _nitroCallbackReturnedNothing).

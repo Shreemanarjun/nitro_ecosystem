@@ -327,7 +327,7 @@ class CppBridgeGenerator {
           writer.line('#endif');
         }
 
-        _emitStructFieldReleases(writer, st, structNames, libStem);
+        _emitStructFieldReleases(writer, st, structNames, libStem, spec);
         writer.line('    free(ptr);');
         writer.line('}');
       }

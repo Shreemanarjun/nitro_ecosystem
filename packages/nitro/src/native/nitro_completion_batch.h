@@ -35,6 +35,7 @@
 // the exported <lib>_nitro_post/bind/ack declared in the bridge header).
 #ifdef __cplusplus
 #include <atomic>
+#include <condition_variable>
 #include <memory>
 #include <mutex>
 #include <unordered_map>
@@ -191,10 +192,18 @@ class NitroCompletionBatch {
     std::vector<std::pair<int64_t, std::unique_ptr<Owned>>> dropped;
     FreeItem freeItem = nullptr;
     {
-      std::lock_guard<std::mutex> lk(mu_);
+      std::unique_lock<std::mutex> lk(mu_);
       auto c = coalesced_.find(port);
       if (c != coalesced_.end()) freeItem = c->second;
       coalesced_.erase(port);
+      // The in-flight barrier: a thread already inside postItems (or ack's
+      // pending flush) owns a synchronous Dart post. Wait for it to return
+      // before removing the port state or handing the caller a sentinel, so
+      // an owned item can never be posted after the release marker.
+      postCv_.wait(lk, [&] {
+        auto it = ports_.find(port);
+        return it == ports_.end() || it->second.activePosts == 0;
+      });
       auto it = ports_.find(port);
       if (it != ports_.end()) {
         dropped.swap(it->second.pending);
@@ -259,8 +268,18 @@ class NitroCompletionBatch {
         return true;
       }
       st.inFlight = true;
+      if (stream) st.activePosts++;
     }
-    return stream ? postItems(batchPort, {obj}) : postPairs(batchPort, {{idOrPort, obj}});
+    if (!stream) return postPairs(batchPort, {{idOrPort, obj}});
+    const bool posted = postItems(batchPort, {obj});
+    {
+      std::lock_guard<std::mutex> lk(mu_);
+      auto it = ports_.find(batchPort);
+      if (it != ports_.end()) {
+        if (--it->second.activePosts == 0) postCv_.notify_all();
+      }
+    }
+    return posted;
   }
 
   // Dart side, after handling a batch: flush what accumulated, or go idle.
@@ -279,14 +298,25 @@ class NitroCompletionBatch {
       pending.swap(it->second.pending);
       auto c = coalesced_.find(batchPort);
       stream = c != coalesced_.end();
-      if (stream) freeItem = c->second;
+      if (stream) {
+        freeItem = c->second;
+        it->second.activePosts++;
+      }
     }
     if (stream) {
       std::vector<Dart_CObject*> items;
       items.reserve(pending.size());
       for (auto& p : pending) items.push_back(&p.second->obj);
       // A port closed between the post and this flush never takes ownership.
-      if (!postItems(batchPort, items)) freeItems(freeItem, pending);
+      const bool posted = postItems(batchPort, items);
+      {
+        std::lock_guard<std::mutex> lk(mu_);
+        auto it = ports_.find(batchPort);
+        if (it != ports_.end()) {
+          if (--it->second.activePosts == 0) postCv_.notify_all();
+        }
+      }
+      if (!posted) freeItems(freeItem, pending);
       return;
     }
     std::vector<std::pair<int64_t, Dart_CObject*>> pairs;
@@ -298,6 +328,7 @@ class NitroCompletionBatch {
  private:
   struct State {
     bool inFlight = false;
+    int activePosts = 0;
     std::vector<std::pair<int64_t, std::unique_ptr<Owned>>> pending;
   };
 
@@ -447,6 +478,7 @@ class NitroCompletionBatch {
   }
 
   std::mutex mu_;
+  std::condition_variable postCv_;
   int64_t seq_ = 0;
   std::unordered_map<int64_t, int64_t> bound_;  // id → batch port
   std::unordered_map<int64_t, FreeItem> coalesced_;  // stream port → item free (own batch target)

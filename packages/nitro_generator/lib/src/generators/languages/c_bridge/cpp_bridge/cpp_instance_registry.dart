@@ -71,8 +71,9 @@ void _emitStreamPortRegistry(CodeWriter writer, BridgeSpec spec) {
 void _emitInstanceRegistry(
   CodeWriter writer,
   String libStem,
-  String className,
-) {
+  String className, {
+  int scope = 0,
+}) {
   // ── Multi-instance registry (mirrors RN Nitro's HybridObjectRegistry) ────
   // g_instances maps instanceId → shared_ptr<Hybrid$className>.
   // Factory mode (recommended): register_factory() → create_instance() calls it.
@@ -93,10 +94,13 @@ void _emitInstanceRegistry(
   writer.line('    static std::mutex m;');
   writer.line('    return m;');
   writer.line('}');
-  writer.line('static std::atomic<int64_t>& _g_next_instance_id() {');
-  writer.line('    static std::atomic<int64_t> id{1};');
+  writer.line('static std::atomic<uint64_t>& _g_next_instance_id() {');
+  writer.line('    static std::atomic<uint64_t> id{1};');
   writer.line('    return id;');
   writer.line('}');
+  writer.line('// AnyNativeObject reference: [16-bit module scope][47-bit local id].');
+  writer.line('static constexpr uint64_t _kNitroInstanceScope = ${scope & 0xFFFF}ULL;');
+  writer.line('static constexpr uint64_t _kNitroInstanceLocalMask = (1ULL << 47) - 1;');
   writer.line('static Hybrid${className}Factory& _g_factory() {');
   writer.line('    static Hybrid${className}Factory f;');
   writer.line('    return f;');
@@ -160,7 +164,9 @@ void _emitInstanceRegistry(
   writer.line('        auto inst = _g_factory()(key ? key : "");');
   writer.line('        if (!inst) return -1;');
   writer.line('        std::lock_guard<std::mutex> _lk(_g_instances_mtx());');
-  writer.line('        int64_t id = ++_g_next_instance_id();');
+  writer.line('        uint64_t local = _g_next_instance_id().fetch_add(1);');
+  writer.line('        if (local > _kNitroInstanceLocalMask) { return -1; }');
+  writer.line('        int64_t id = (int64_t)((_kNitroInstanceScope << 47) | local);');
   writer.line('        _g_instances()[id] = std::move(inst);');
   writer.line('        return id;');
   writer.line('    }');

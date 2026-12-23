@@ -11,7 +11,29 @@ import '../../../code_writer.dart';
 /// `[4B keyLen][key][1B tag][value]`; tag 0 is a null value.
 class SwiftMapEmitter {
   /// Whether [spec] needs the helpers (and the reader/writer they build on).
-  static bool usesMaps(BridgeSpec spec) => spec.functions.any((f) => f.returnType.isMap || f.params.any((p) => p.type.isMap)) || spec.properties.any((p) => p.type.isMap) || spec.streams.any((s) => s.itemType.isMap);
+  static bool usesMaps(BridgeSpec spec) =>
+      spec.functions.any((f) => f.returnType.isMap || f.params.any((p) => p.type.isMap)) ||
+      spec.properties.any((p) => p.type.isMap) ||
+      spec.streams.any((s) => s.itemType.isMap) ||
+      spec.recordTypes.any((r) => r.fields.any((f) => _fieldIsStringMap(f))) ||
+      spec.structs.any((st) => st.fields.any((f) => f.type.name.startsWith('Map<String,')));
+
+  static bool _fieldIsStringMap(BridgeRecordField f) =>
+      (f.kind == RecordFieldKind.map && f.dartType.startsWith('Map<String,')) || (f.kind == RecordFieldKind.listMap && (f.itemTypeName ?? f.dartType).startsWith('Map<String,'));
+
+  static String mapFieldType(String mapTypeName, BridgeSpec spec) => swiftType(mapTypeName, spec);
+
+  static String mapFieldRead(String mapTypeName, BridgeSpec spec, String dataExpr) {
+    final v = _MapValue.of(mapTypeName, spec);
+    final decode = v.isNullable ? '_nitroDecodeNullableMap' : '_nitroDecodeMap';
+    return '({ let _d = $dataExpr; return _d.withUnsafeBytes { _p in $decode(UnsafeMutableRawPointer(mutating: _p.baseAddress!)) { r in ${v.read} } } })()';
+  }
+
+  static String mapFieldEncodeData(String mapTypeName, BridgeSpec spec, String value) {
+    final v = _MapValue.of(mapTypeName, spec);
+    final encode = v.isNullable ? '_nitroEncodeNullableMap' : '_nitroEncodeMap';
+    return '({ let _mp = $encode($value, ${v.kind.wire.tag}) { w, v in ${v.write} }!; let _n = Int(Int32(littleEndian: _mp.withMemoryRebound(to: Int32.self, capacity: 1) { \$0.pointee })) + 4; let _d = Data(bytes: _mp, count: _n); free(_mp); return _d })()';
+  }
 
   static bool _usesDynamicValues(BridgeSpec spec) {
     bool isDynamic(BridgeType t) {

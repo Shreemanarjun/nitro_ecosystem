@@ -57,7 +57,7 @@ void _emitAppleCppDispatch(
   // that targets native AND web/desktop used to collapse every instance onto
   // a single global impl here, so two instances shared all state.
   // register_impl() still works: it parks a raw pointer at slot 0.
-  _emitInstanceRegistry(writer, libStem, className);
+  _emitInstanceRegistry(writer, libStem, className, scope: spec.anyNativeObjectScope);
   // Universal free for native-owned memory handed to Dart. Dart must not use
   // package:ffi's malloc.free on these pointers (CoTaskMemFree on Windows).
   writer.line('NITRO_EXPORT void ${libStem}_nitro_free(void* ptr) { if (ptr) { free(ptr); } }');

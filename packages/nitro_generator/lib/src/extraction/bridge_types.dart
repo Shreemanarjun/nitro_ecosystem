@@ -168,8 +168,8 @@ BridgeType _makeBridgeType(
       );
     }
 
-    // Map<String, T> — JSON object bridge
-    if (elName == 'Map' && type.typeArguments.length == 2 && type.typeArguments.first.getDisplayString(withNullability: false) == 'String') {
+    // Map<K, V> — binary map bridge (string-key or int-key wire).
+    if (elName == 'Map' && type.typeArguments.length == 2) {
       return BridgeType(
         name: displayName,
         isRecord: true,

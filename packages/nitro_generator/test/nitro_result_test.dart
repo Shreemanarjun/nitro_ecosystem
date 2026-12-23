@@ -389,7 +389,7 @@ void main() {
       );
     });
 
-    test('E015 when @NitroResult combined with isNativeAsync', () {
+    test('no E015 when @NitroResult combined with isNativeAsync', () {
       final spec = BridgeSpec(
         dartClassName: 'Auth',
         lib: 'auth',
@@ -408,11 +408,7 @@ void main() {
         ],
       );
       final issues = SpecValidator.validate(spec);
-      expect(
-        issues.any((i) => i.code == 'E015'),
-        isTrue,
-        reason: 'E015 expected for @NitroResult + isNativeAsync',
-      );
+      expect(issues.any((i) => i.code == 'E015'), isFalse, reason: '@NitroNativeAsync + @NitroResult is supported');
     });
 
     test('E015 when @NitroResult wraps void return type', () {
@@ -462,8 +458,8 @@ void main() {
             dartName: 'asyncLogin',
             cSymbol: 'auth_async_login',
             isAsync: false,
-            isNativeAsync: true,
-            returnType: BridgeType(name: 'String'),
+            returnType: BridgeType(name: 'List<int?>', isRecord: true),
+            resultField: BridgeRecordField(name: 'value', dartType: 'List<int?>', kind: RecordFieldKind.listPrimitive, itemTypeName: 'int'),
             params: [],
             isResult: true,
           ),

@@ -31,13 +31,13 @@ Last updated: 2026-12-22. Generator unit tests: 4836. macOS integration tests: 7
 | `Record<string, T>` → `std::unordered_map` | `Map<String, T>` | ✅ |
 | `[A, B, C]` → `std::tuple<A, B, C>` | `@NitroTuple` typedef `(A, B, C)` — positional record, same binary wire as @HybridRecord | ✅ L12 |
 | `A \| B \| C` → `std::variant<A,B,C>` | `@NitroVariant` | ✅ |
-| `Date` → `std::chrono::time_point` | `DateTime` → `int64_t` ms-epoch | ✅ L11 |
+| `Date` → `std::chrono::time_point` | `DateTime` → `int64_t` µs-epoch | ✅ L11 |
 | `ArrayBuffer` → `jsi::MutableBuffer` | `Uint8List` / TypedData | ✅ (via TypedData) |
 | `AnyMap` → heterogeneous typed map | `NitroAnyMap` / `NitroAnyValue` | ✅ |
 | `HybridObject<Platforms>` | `NativeImpl.swift` / `.kotlin` / `.cpp` | ✅ |
-| `AnyHybridObject` (untyped ref) | `AnyNativeObject` → `int64_t` instanceId | ✅ L14 |
+| `AnyHybridObject` (untyped ref) | `AnyNativeObject` → `int64_t` packed `[16-bit module scope][47-bit local id]` | ✅ L14 |
 | `BoxedHybridObject<T>` (cross-runtime) | — (Dart isolate paradigm difference) | N/A L15 |
-| `CustomType<T>` + `JSIConverter<T>` | `@NitroCustomType(codec:)` + `NitroFfiCodec<T>` | ✅ L16 |
+| `CustomType<T>` + `JSIConverter<T>` | `@NitroCustomType(codec:)` + `NitroByteCodec<T>` (`NitroFfiCodec` is the native alias) | ✅ L16 |
 | `Promise<T>` | `Future<T>` / `@nitroAsync` / `NitroPromise<T>` | ✅ |
 | Streams / Observables | `Stream<T>` via `@NitroStream` | ✅ (Flutter advantage) |
 | `Sync<T>` callback tag | All callbacks are sync (NativeCallable) | ✅ (implicit) |
@@ -187,9 +187,9 @@ backend.
 ### L11 — `DateTime` bridge type ✅
 **Status:** Fully implemented. RN Nitro maps JS `Date` ↔ `std::chrono::system_clock::time_point` via JSI; Flutter Nitro maps `DateTime` ↔ `int64_t` milliseconds-since-epoch.  
 **Wire format:**
-- Non-null `DateTime` → `int64_t` (same wire as `int`); Dart encodes `.millisecondsSinceEpoch`, decodes `DateTime.fromMillisecondsSinceEpoch()`
+- Non-null `DateTime` → `int64_t` microseconds since epoch; Dart encodes `.microsecondsSinceEpoch`, decodes `DateTime.fromMicrosecondsSinceEpoch()`
 - `DateTime?` → `Pointer<NitroOptInt64>` 9-byte packed struct `[1B hasValue][8B Int64]` (same wire as `int?`)
-- Swift: `Date` ↔ `Int64` via `Int64(v.timeIntervalSince1970 * 1000)` / `Date(timeIntervalSince1970: Double(v)/1000.0)`
+- Swift: `Date` ↔ `Int64` via `_nitroDateToMicros` / `_nitroDateFromMicros` (rounded and range-clamped). `Date` stores IEEE-754 double seconds, so consecutive microseconds are exactly distinct only within ±2^32 s of 1970 (about 1834–2106); outside that range the value is deterministically rounded to the nearest representable instant.
 - Kotlin: `Long` (non-null), `NitroOptInt64.decode(byteArray).nullable` (nullable)
 - All transports: sync, `@nitroAsync`, `@NitroNativeAsync`, callback param/return, stream item, property getter/setter  
 
@@ -198,6 +198,16 @@ backend.
 **Merged:** 2026-06-29.
 
 ---
+
+## Additional Fixes (2026-12-24)
+
+- **Struct fields:** `@HybridStruct` now carries maps, `@HybridRecord`, `@NitroVariant`, `NitroAnyMap` and `@NitroCustomType` as owned encoded blob pointers, including Dart/web codecs and C++ deep clone/release. DateTime struct fields use a real `int64_t`/`@Int64()`/wasm 8-byte slot.
+- **Result values:** `@NitroResult` uses direct block carriers for every key of `Map`, `CustomCarrier` (`[4B len][codec bytes]`) for custom types, and supports `@NitroNativeAsync` (including web unpack and late-completion drop cleanup).
+- **Callbacks:** void callbacks remain `NativeCallable.listener` and are allowed on `@nitroAsync`/`@NitroNativeAsync`; value-returning callbacks on async worker bridges are rejected with E016 instead of aborting across isolates.
+- **Custom codecs:** one byte codec contract (`NitroByteCodec<T>` with `encode`/`decode`; `NitroWireCodec<T>` implements it, `NitroFfiCodec<T>` is the native alias) works on native and web.
+- **Streams:** `LazyRecordList` and other consuming decoders own their block without the stream wrapper double-freeing it; stream cancel uses an in-flight post barrier before release.
+- **Identifiers:** enum constants and generated C++ helpers are module-prefixed to avoid Foundation/global collisions.
+- **`AnyNativeObject`:** instance ids are packed as `[16-bit module scope][47-bit local id]`, keeping the int64 wire and `-1` null sentinel while avoiding cross-module registry collisions (16-bit scope + 47-bit local limit).
 
 ## Known Limitations (Open)
 
@@ -214,7 +224,7 @@ backend.
 ### L8 — Web / WASM ✅ (resolved in 0.7.0)
 **Status:** Full support. `web: NativeImpl.wasm` compiles the same C++ impl with Emscripten (or the seeded `web/src/Hybrid<Class>.cpp` once its marker line is removed); a generated `dart:js_interop` bridge drives the identical binary wire format over the module heap. Streams and `@nitroNativeAsync` work — completions arrive through a module post callback that replaces `Dart_PostCObject_DL` (`nitro_wasm_compat.h`). Verified in Chrome under BOTH `flutter build web` (dart2js) and `--wasm` (dart2wasm).  
 **Note:** RN Nitro has no web support — this is a Flutter-nitro advantage.  
-**Remaining web caveats:** `@nitroAsync` runs inline on the main thread (no isolates — W008); `@zeroCopy` is one bulk copy (W009); `int` has 53-bit fidelity under dart2js; `@HybridStruct` fields carrying a record/variant/map are E017 (use `@HybridRecord`); the C++ impl must not spawn threads. See migration/0.7.0.md.
+**Remaining web caveats:** `@nitroAsync` runs inline on the main thread (no isolates — W008); `@zeroCopy` is one bulk copy (W009); `int` has 53-bit fidelity under dart2js; `@HybridStruct` record/variant/map/custom fields are carried as encoded blob pointers; the C++ impl must not spawn threads. See migration/0.7.0.md.
 
 ### L10 — `Map<String, @HybridStruct>` ✅ (0.9.0, flat structs)
 **Status:** Supported for a struct whose fields are all non-null `int`, `double`, `bool` or `String`; each value is encoded as bytes (tag 5), like a record.  

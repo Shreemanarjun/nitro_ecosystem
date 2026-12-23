@@ -147,7 +147,7 @@ void sharedTypeShapes() {
     );
     final h = CppInterfaceGenerator.generate(spec);
     expect(h, contains('struct Circle {'));
-    expect(h, contains('nitro_decode_Shape('));
+    expect(h, contains('nitro_decode_mix_Shape('));
   });
 
   test('Swift variant whose field is named `w` does not shadow the writer', () {

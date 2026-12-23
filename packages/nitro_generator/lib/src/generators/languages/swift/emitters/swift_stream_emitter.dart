@@ -202,13 +202,13 @@ class SwiftStreamEmitter {
       case 'DateTime':
         if (isNullable) {
           writer.line('${indent}if let v = item {');
-          writer.line('$indent    var _ms = Int64((v.timeIntervalSince1970 * 1000).rounded())');
+          writer.line('$indent    var _ms = _nitroDateToMicros(v)');
           writer.line('$indent    if !emitCb(dartPort, &_ms) { $cancel }');
           writer.line('$indent} else {');
           writer.line('$indent    if !emitCb(dartPort, nil) { $cancel }');
           writer.line('$indent}');
         } else {
-          writer.line('${indent}if !emitCb(dartPort, Int64((item.timeIntervalSince1970 * 1000).rounded())) { $cancel }');
+          writer.line('${indent}if !emitCb(dartPort, _nitroDateToMicros(item)) { $cancel }');
         }
       case _ when isNullable:
         // Nullable scalar/AnyNativeObject pointer types: pass nil for null.

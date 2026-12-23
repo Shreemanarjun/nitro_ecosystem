@@ -163,6 +163,7 @@ extension _FunctionRules on _Rules {
         );
       } else if (retName != 'void' &&
           !func.returnType.isRecord && // @HybridRecord types bridge as String
+          !retName.startsWith('Map<') && // Map<K, V> binary bridge
           !func.returnType.isAnyMap && // NitroAnyMap — isAnyMap is a separate flag from isRecord
           !func.returnType.isPointer && // raw FFI pointers
           !func.returnType.isNativeHandle && // NativeHandle<T> is always void*
@@ -305,6 +306,7 @@ extension _FunctionRules on _Rules {
 
         final pName = bareTypeName(param.type.name);
         if (!param.type.isRecord && // @HybridRecord params bridge as String
+            !pName.startsWith('Map<') && // Map<K, V> binary bridge
             !param.type.isAnyMap && // NitroAnyMap — isAnyMap is a separate flag from isRecord
             !param.type.isPointer && // raw FFI pointers
             !param.type.isNativeHandle && // NativeHandle<T> → void*

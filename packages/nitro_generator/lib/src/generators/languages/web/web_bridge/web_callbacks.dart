@@ -90,7 +90,7 @@ void _emitOneCallbackHelper(CodeWriter w, BridgeSpec spec, BridgeParam p, String
       case 'int' || 'uint64':
         conv = 'dartI64(a$i)';
       case 'DateTime':
-        conv = 'DateTime.fromMillisecondsSinceEpoch(dartI64(a$i))';
+        conv = 'DateTime.fromMicrosecondsSinceEpoch(dartI64(a$i))';
       case 'double' || 'float':
         conv = '(a$i! as JSNumber).toDartDouble';
       case 'bool':
@@ -138,7 +138,7 @@ void _emitOneCallbackHelper(CodeWriter w, BridgeSpec spec, BridgeParam p, String
       // into a nitro_alloc'd buffer.
       retConv = 'return _module.nitroAllocCString(_r).toJS;';
     case 'DateTime':
-      retConv = 'return jsI64(_r.millisecondsSinceEpoch);';
+      retConv = 'return jsI64(_r.microsecondsSinceEpoch);';
     case _ when spec.isEnumName(retName):
       retConv = 'return jsI64(_r.nativeValue);';
     case _ when spec.callbackReturnsBlock(retName):

@@ -978,6 +978,10 @@ class _BenchmarkCppImpl extends BenchmarkCpp {
           }
         })(raw);
       },
+      onDrop: (raw) {
+        if (raw != null && raw != 0)
+          _nitroFree(Pointer<Uint8>.fromAddress(raw as int));
+      },
       cleanup: () => calloc.free(_nitroErr),
       batch: _nitroBatch,
       methodName: 'computeStats',
@@ -1006,6 +1010,10 @@ class _BenchmarkCppImpl extends BenchmarkCpp {
             _nitroFree(rawPtr);
           }
         })(raw);
+      },
+      onDrop: (raw) {
+        if (raw != null && raw != 0)
+          _nitroFree(Pointer<Uint8>.fromAddress(raw as int));
       },
       cleanup: () => calloc.free(_nitroErr),
       batch: _nitroBatch,

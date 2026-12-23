@@ -507,17 +507,17 @@ void main() {
       expect(cppOutput, contains('using FilterResult = std::variant<FilterAccepted, FilterRejected>;'));
     });
 
-    test('emits nitro_decode_FilterResult function', () {
-      expect(cppOutput, contains('inline FilterResult nitro_decode_FilterResult(NitroCppBuffer buf)'));
+    test('emits nitro_decode_mylib_FilterResult function', () {
+      expect(cppOutput, contains('inline FilterResult nitro_decode_mylib_FilterResult(NitroCppBuffer buf)'));
       expect(cppOutput, contains('case 0:')); // FilterAccepted tag
       expect(cppOutput, contains('case 1:')); // FilterRejected tag (actually no — only 2 cases so tag 0 and implicit)
     });
 
-    test('emits nitro_encode_FilterResult function', () {
-      expect(cppOutput, contains('inline void nitro_encode_FilterResult(const FilterResult& v, NitroRecordWriter& w)'));
+    test('emits nitro_encode_mylib_FilterResult function', () {
+      expect(cppOutput, contains('inline void nitro_encode_mylib_FilterResult(const FilterResult& v, NitroRecordWriter& w)'));
       expect(cppOutput, contains('std::visit'));
       // Convenience wrapper for method returns: malloc'd [4B len][payload].
-      expect(cppOutput, contains('inline NitroCppBuffer nitro_FilterResult_to_native(const FilterResult& v)'));
+      expect(cppOutput, contains('inline NitroCppBuffer nitro_mylib_FilterResult_to_native(const FilterResult& v)'));
     });
 
     test('variant parameter in method uses NitroCppBuffer', () {
@@ -729,17 +729,9 @@ void main() {
       expect(issues.where((i) => i.code == 'E015'), isEmpty, reason: '@nitroAsync is now allowed with @NitroResult');
     });
 
-    test('@NitroResult + @NitroNativeAsync still produces E015', () {
+    test('@NitroResult + @NitroNativeAsync no longer produces E015', () {
       final issues = SpecValidator.validate(asyncResultSpec(isNativeAsync: true));
-      expect(issues.any((i) => i.code == 'E015'), isTrue, reason: 'NativeAsync cannot encode NitroResultValue buffers via Dart_PostCObject_DL');
-    });
-
-    test('@NitroResult + @nitroAsync message no longer mentions @nitroAsync', () {
-      // Regression: old message told users to "remove @nitroAsync" — should not say that now.
-      final issues = SpecValidator.validate(asyncResultSpec(isNativeAsync: true));
-      final e015 = issues.firstWhere((i) => i.code == 'E015', orElse: () => throw 'no E015');
-      expect(e015.message, isNot(contains('@nitroAsync')));
-      expect(e015.message, contains('@NitroNativeAsync'));
+      expect(issues.where((i) => i.code == 'E015'), isEmpty, reason: '@NitroNativeAsync posts the same tagged result blob');
     });
   });
 

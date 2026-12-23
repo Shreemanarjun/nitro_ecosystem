@@ -150,7 +150,7 @@ void main() {
       expect(SpecValidator.validate(spec).where((i) => i.isError), isEmpty);
       final out = DartFfiGenerator.generate(spec);
       expect(out, contains('NativeCallable<Int64 Function(Int64, Int64)>'));
-      expect(out, contains('return callback(arg0, DateTime.fromMillisecondsSinceEpoch(arg1)).millisecondsSinceEpoch;'));
+      expect(out, contains('return callback(arg0, DateTime.fromMicrosecondsSinceEpoch(arg1)).microsecondsSinceEpoch;'));
     });
 
     test('nullable DateTime callback args and returns convert across Kotlin, JNI and Swift', () {
@@ -198,8 +198,8 @@ void main() {
       final swift = SwiftGenerator.generate(spec);
       expect(swift, contains('func subscribe(clock: @escaping (Date?) -> Date?) -> Void'));
       expect(swift, contains('_ clock: @convention(c) (Int64, Int64) -> Int64'));
-      expect(swift, contains('(arg0Null != 0) ? nil : Date(timeIntervalSince1970: Double(arg0Val) / 1000.0)'));
-      expect(swift, contains('return _v == Int64.min ? nil : Date(timeIntervalSince1970: Double(_v) / 1000.0)'));
+      expect(swift, contains('(arg0Null != 0) ? nil : _nitroDateFromMicros(arg0Val)'));
+      expect(swift, contains('return _v == Int64.min ? nil : _nitroDateFromMicros(_v)'));
 
       final webIssues = SpecValidator.validate(specFor(web: true)).where((i) => i.code == 'UNSUPPORTED_FUNCTION_TYPE').toList();
       expect(webIssues, hasLength(2));
@@ -358,15 +358,43 @@ void main() {
   });
 
   group('SpecValidator — E016 (callback param on @NitroAsync)', () {
-    test('E016 error when a callback param is on a plain @NitroAsync method', () {
+    test('void listener callback is allowed on @NitroAsync (safe across isolates)', () {
       final issues = SpecValidator.validate(_asyncCallbackParamSpec(isAsync: true, isNativeAsync: false));
-      expect(issues.any((i) => i.code == 'E016'), isTrue, reason: 'callback param + @NitroAsync should be rejected');
+      expect(issues.where((i) => i.code == 'E016'), isEmpty);
     });
 
-    test('E016 hint mentions @NitroNativeAsync as the alternative', () {
-      final issues = SpecValidator.validate(_asyncCallbackParamSpec(isAsync: true, isNativeAsync: false));
-      final e016 = issues.firstWhere((i) => i.code == 'E016');
-      expect(e016.hint, contains('NitroNativeAsync'));
+    test('E016 rejects a value-returning callback on @NitroAsync', () {
+      final spec = _asyncCallbackParamSpec(isAsync: true, isNativeAsync: false);
+      final cb = spec.functions.single.params.single.type;
+      final valueSpec = BridgeSpec(
+        dartClassName: spec.dartClassName,
+        lib: spec.lib,
+        namespace: spec.namespace,
+        androidImpl: spec.androidImpl,
+        sourceUri: spec.sourceUri,
+        functions: [
+          BridgeFunction(
+            dartName: spec.functions.single.dartName,
+            cSymbol: spec.functions.single.cSymbol,
+            isAsync: true,
+            returnType: BridgeType(name: 'int', isFuture: true),
+            params: [
+              BridgeParam(
+                name: 'callback',
+                type: BridgeType(
+                  name: cb.name,
+                  isFunction: true,
+                  functionReturnType: 'int',
+                  functionParams: cb.functionParams,
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+      final issues = SpecValidator.validate(valueSpec);
+      expect(issues.any((i) => i.code == 'E016'), isTrue);
+      expect(issues.firstWhere((i) => i.code == 'E016').hint, contains('void'));
     });
 
     test('no E016 when the same callback param is on a @NitroNativeAsync method', () {

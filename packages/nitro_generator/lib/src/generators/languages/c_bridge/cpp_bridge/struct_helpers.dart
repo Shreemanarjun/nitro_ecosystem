@@ -42,6 +42,21 @@ void _emitStructCloneHelpers(CodeWriter writer, BridgeSpec spec) {
         writer.line('        _c.$n = ($base*)malloc(sizeof($base));');
         writer.line('        *_c.$n = _nitro_clone_$base(*_s.$n);');
         writer.line('    }');
+      } else if (spec.isHeapStructField(f)) {
+        if (spec.isCustomStructField(f)) {
+          final size = spec.customTypeByName(base)!.encodedSize;
+          writer.line('    if (_s.$n) {');
+          writer.line('        _c.$n = (uint8_t*)malloc($size);');
+          writer.line('        if (_c.$n) memcpy(_c.$n, _s.$n, $size);');
+          writer.line('    }');
+        } else {
+          writer.line('    if (_s.$n) {');
+          writer.line('        int32_t _len = *(const int32_t*)_s.$n;');
+          writer.line('        size_t _total = (size_t)_len + 4;');
+          writer.line('        _c.$n = (uint8_t*)malloc(_total);');
+          writer.line('        if (_c.$n) memcpy(_c.$n, _s.$n, _total);');
+          writer.line('    }');
+        }
       }
     }
     writer.line('    return _c;');
@@ -94,6 +109,7 @@ void _emitStructFieldReleases(
   BridgeStruct st,
   Set<String> structNames,
   String libStem,
+  BridgeSpec spec,
 ) {
   bool isNestedStruct(BridgeField f) => structNames.contains(bareTypeName(f.type.name));
   bool isOwnedTypedData(BridgeField f) => f.type.isTypedData && !f.zeroCopy;
@@ -113,6 +129,8 @@ void _emitStructFieldReleases(
       final nested = bareTypeName(f.type.name);
       writer.line('    if (st_ptr->${f.name}) { ${libStem}_release_$nested(st_ptr->${f.name}); st_ptr->${f.name} = nullptr; }');
     } else if (isOwnedTypedData(f)) {
+      writer.line('    if (st_ptr->${f.name}) { free(st_ptr->${f.name}); st_ptr->${f.name} = nullptr; }');
+    } else if (spec.isHeapStructField(f)) {
       writer.line('    if (st_ptr->${f.name}) { free(st_ptr->${f.name}); st_ptr->${f.name} = nullptr; }');
     }
   }

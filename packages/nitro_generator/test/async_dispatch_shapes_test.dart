@@ -186,7 +186,7 @@ void main() {
     expect(useAny, contains('_useAnyPtr(_instanceId, obj.instanceId, _nitroErr, port)'));
     final useColor = dart.substring(dart.indexOf('Future<Color> useColor('), dart.indexOf('Future<void> withCb('));
     expect(useColor, contains('final arena = Arena();'));
-    expect(useColor, contains('const ColorCodec().encode(color, arena)'));
+    expect(useColor, contains('const ColorCodec().encode(color)'));
     expect(useColor, contains('NitroRuntime.openNativeAsync<Color>('));
     final withCb = dart.substring(dart.indexOf('Future<void> withCb('));
     expect(withCb, contains('_nativeCallbackWithCbCb(cb).nativeFunction'));

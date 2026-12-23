@@ -9,6 +9,7 @@ void _emitNativeAsyncBody(
 ) {
   final unpack = _nativeAsyncUnpack(func, spec);
   final openType = _nativeAsyncOpenType(func, spec);
+  final drop = _nativeAsyncDrop(func, spec);
   // Fresh-per-call error slot — unlike sync's one instance-owned slot,
   // native-async calls aren't serialized (multiple can be in flight
   // concurrently on the same instance), so each call gets its own struct.
@@ -37,6 +38,7 @@ void _emitNativeAsyncBody(
     writer.line('      return ${func.isAsync && !func.returnsFutureOr ? 'await ' : ''}NitroRuntime.openNativeAsync<$openType>(');
     writer.line('        call: (port) => _${func.dartName}Ptr($callArgs, _nitroErr, port),');
     writer.line('        unpack: $wrappedUnpack,');
+    if (drop != null) writer.line('        onDrop: $drop,');
     writer.line('        cleanup: () => calloc.free(_nitroErr),');
     writer.line('        batch: _nitroBatch,');
     if (_takesCallback(func)) writer.line('        spin: false,');
@@ -54,6 +56,7 @@ void _emitNativeAsyncBody(
     writer.line('    return NitroRuntime.openNativeAsync<$openType>(');
     writer.line('      call: (port) => _${func.dartName}Ptr($callArgs, _nitroErr, port),');
     writer.line('      unpack: $wrappedUnpack,');
+    if (drop != null) writer.line('      onDrop: $drop,');
     writer.line('      cleanup: () => calloc.free(_nitroErr),');
     writer.line('      batch: _nitroBatch,');
     if (_takesCallback(func)) writer.line('      spin: false,');
@@ -66,6 +69,41 @@ void _emitNativeAsyncBody(
 /// the event loop. The completion spin reads the result ahead of the event
 /// loop, so the future would complete before that callback ran.
 bool _takesCallback(BridgeFunction func) => func.params.any((p) => p.type.isFunction);
+
+/// Late-completion drop hook for `@NitroNativeAsync`: when the caller times out
+/// or forgets the future, a posted owned block is freed instead of leaking.
+/// Returns null for scalar results that need no cleanup.
+String? _nativeAsyncDrop(BridgeFunction func, BridgeSpec spec) {
+  final rt = func.returnType.name;
+  final rtBase = bareTypeName(rt);
+  final isNullable = rt.endsWith('?');
+  if (rt == 'void') return null;
+  if (func.isResult) {
+    return '(raw) { if (raw != null && raw != 0) _nitroFree(Pointer<Uint8>.fromAddress(raw as int)); }';
+  }
+  if (func.returnType.isTypedData && func.zeroCopyReturn) return null;
+  if (func.returnType.isTypedData) {
+    return '(raw) { if (raw is int && raw != 0) _nitroFree(Pointer<Uint8>.fromAddress(raw)); }';
+  }
+  if (isNullable && const {'int', 'uint64', 'double', 'bool', 'DateTime'}.contains(rtBase)) {
+    return '(raw) { if (raw != null && raw != 0) _nitroFree(Pointer<Uint8>.fromAddress(raw as int)); }';
+  }
+  if (func.returnType.isAnyMap || func.returnType.isMap || func.returnType.isRecord) {
+    // Records (including lazy lists), maps and AnyMap all post a malloc'd
+    // framed buffer. On abandonment no Dart object adopted it, so free it raw.
+    return '(raw) { if (raw != null && raw != 0) _nitroFree(Pointer<Uint8>.fromAddress(raw as int)); }';
+  }
+  if (spec.isVariantName(rtBase)) {
+    return '(raw) { if (raw != null && raw != 0) _nitroFree(Pointer<Uint8>.fromAddress(raw as int)); }';
+  }
+  if (spec.isStructName(rtBase)) {
+    return '(raw) { if (raw == null || raw == 0) return; final ptr = Pointer<${rtBase}Ffi>.fromAddress(raw as int); ptr.ref.freeFields(_nitroFree); _nitroFree(ptr); }';
+  }
+  if (spec.isCustomTypeName(rtBase)) {
+    return '(raw) { if (raw != null && raw != 0) _nitroFree(Pointer<Uint8>.fromAddress(raw as int)); }';
+  }
+  return null;
+}
 
 /// The Dart type parameter for openNativeAsync`<T>` for this function.
 String _nativeAsyncOpenType(BridgeFunction func, BridgeSpec spec) {
@@ -160,7 +198,7 @@ String _nativeAsyncUnpack(BridgeFunction func, BridgeSpec spec) {
   // @HybridRecord  — native posts kInt64 (pointer to binary buffer)
   if (func.returnType.isRecord) {
     final decodeExpr = _decodeRecordExpr(func.returnType, 'rawPtr', spec, owned: true);
-    final isLazy = func.returnType.recordListItemType != null && !func.returnType.recordListItemIsPrimitive;
+    final isLazy = isLazyRecordListType(func.returnType);
     if (isNullable) {
       if (isLazy) {
         return '(raw) { if (raw == null) return null; final rawPtr = Pointer<Uint8>.fromAddress(raw as int); if (rawPtr == nullptr) return null; return $decodeExpr; }';
@@ -226,9 +264,9 @@ String _nativeAsyncUnpack(BridgeFunction func, BridgeSpec spec) {
   // DateTime / DateTime?  — non-null: posts kInt64 ms; nullable: posts kInt64 (pointer address to NitroOptInt64)
   if (rtBase == 'DateTime') {
     if (isNullable) {
-      return '(raw) { if (raw == null || raw == 0) return null; final ptr = Pointer<NitroOptInt64>.fromAddress(raw as int); final ms = ptr.decoded; _nitroFree(ptr); return ms != null ? DateTime.fromMillisecondsSinceEpoch(ms) : null; }';
+      return '(raw) { if (raw == null || raw == 0) return null; final ptr = Pointer<NitroOptInt64>.fromAddress(raw as int); final ms = ptr.decoded; _nitroFree(ptr); return ms != null ? DateTime.fromMicrosecondsSinceEpoch(ms) : null; }';
     }
-    return '(raw) => DateTime.fromMillisecondsSinceEpoch(raw as int)';
+    return '(raw) => DateTime.fromMicrosecondsSinceEpoch(raw as int)';
   }
 
   // AnyNativeObject — posts kInt64 instanceId; nullable uses -1 sentinel
@@ -256,9 +294,9 @@ String _nativeAsyncUnpack(BridgeFunction func, BridgeSpec spec) {
   if (spec.isCustomTypeName(rtBase)) {
     final ct = spec.customTypeByName(rtBase)!;
     if (isNullable) {
-      return '(raw) { if (raw == null) return null; final rawPtr = Pointer<Uint8>.fromAddress(raw as int); if (rawPtr == nullptr) return null; try { return const ${ct.codecClass}().decode(rawPtr); } finally { _nitroFree(rawPtr); } }';
+      return '(raw) { if (raw == null) return null; final rawPtr = Pointer<Uint8>.fromAddress(raw as int); if (rawPtr == nullptr) return null; try { return const ${ct.codecClass}().decode(rawPtr.asTypedList(${ct.encodedSize})); } finally { _nitroFree(rawPtr); } }';
     }
-    return '(raw) { if (raw == null || raw == 0) { throw StateError("${func.dartName} (native-async): native posted null for a non-nullable $rt result — post the encoded value, or make the return type nullable"); } final rawPtr = Pointer<Uint8>.fromAddress(raw as int); try { return const ${ct.codecClass}().decode(rawPtr)!; } finally { _nitroFree(rawPtr); } }';
+    return '(raw) { if (raw == null || raw == 0) { throw StateError("${func.dartName} (native-async): native posted null for a non-nullable $rt result — post the encoded value, or make the return type nullable"); } final rawPtr = Pointer<Uint8>.fromAddress(raw as int); try { return const ${ct.codecClass}().decode(rawPtr.asTypedList(${ct.encodedSize}))!; } finally { _nitroFree(rawPtr); } }';
   }
 
   // Fallthrough: unknown type — cast directly (should not normally occur).
@@ -304,7 +342,7 @@ void _emitReturnDecode(
       return;
     case ReturnKind.record:
       final decodeExpr = _decodeRecordExpr(returnType, resVar, spec, owned: true);
-      final isLazy = returnType.recordListItemType != null && !returnType.recordListItemIsPrimitive;
+      final isLazy = isLazyRecordListType(returnType);
       // Nullable @HybridRecord: C returns nullptr when Kotlin returns null ByteArray?.
       final isNullableRecord = returnType.isNullable || returnType.name.endsWith('?');
       if (isNullableRecord) {
@@ -400,9 +438,9 @@ void _emitReturnDecode(
       writer.line('$indent}');
       writer.line('${indent}return _variant;');
     case ReturnKind.dateTime:
-      writer.line('${indent}return DateTime.fromMillisecondsSinceEpoch($resVar);');
+      writer.line('${indent}return DateTime.fromMicrosecondsSinceEpoch($resVar);');
     case ReturnKind.dateTimeNullable:
-      writer.line('${indent}final _msResult = $resVar.decoded;${optIsBorrowed ? '' : ' _nitroFree($resVar);'} return _msResult != null ? DateTime.fromMillisecondsSinceEpoch(_msResult) : null;');
+      writer.line('${indent}final _msResult = $resVar.decoded;${optIsBorrowed ? '' : ' _nitroFree($resVar);'} return _msResult != null ? DateTime.fromMicrosecondsSinceEpoch(_msResult) : null;');
     case ReturnKind.anyNativeObject:
       writer.line('${indent}return AnyNativeObject($resVar);');
     case ReturnKind.anyNativeObjectNullable:
@@ -413,7 +451,7 @@ void _emitReturnDecode(
       writer.line('${indent}if ($resVar == nullptr) throw StateError(\'$ctName returned null\');');
       writer.line('${indent}final _ctResult;');
       writer.line('${indent}try {');
-      writer.line('$indent  _ctResult = const ${ct.codecClass}().decode($resVar)!;');
+      writer.line('$indent  _ctResult = const ${ct.codecClass}().decode($resVar.asTypedList(${ct.encodedSize}))!;');
       writer.line('$indent} finally {');
       writer.line('$indent  _nitroFree($resVar);');
       writer.line('$indent}');
@@ -424,7 +462,7 @@ void _emitReturnDecode(
       writer.line('${indent}if ($resVar == nullptr) return null;');
       writer.line('${indent}final _ctNResult;');
       writer.line('${indent}try {');
-      writer.line('$indent  _ctNResult = const ${ctN.codecClass}().decode($resVar);');
+      writer.line('$indent  _ctNResult = const ${ctN.codecClass}().decode($resVar.asTypedList(${ctN.encodedSize}));');
       writer.line('$indent} finally {');
       writer.line('$indent  _nitroFree($resVar);');
       writer.line('$indent}');

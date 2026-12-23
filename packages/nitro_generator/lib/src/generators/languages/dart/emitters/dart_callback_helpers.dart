@@ -350,9 +350,9 @@ String _callbackInvocationArgs(BridgeType callbackType, BridgeSpec spec) {
         }
       case 'DateTime':
         if (isNullable) {
-          args.add('arg${i}Null != 0 ? null : DateTime.fromMillisecondsSinceEpoch(arg${i}Val)');
+          args.add('arg${i}Null != 0 ? null : DateTime.fromMicrosecondsSinceEpoch(arg${i}Val)');
         } else {
-          args.add('DateTime.fromMillisecondsSinceEpoch(arg$i)');
+          args.add('DateTime.fromMicrosecondsSinceEpoch(arg$i)');
         }
       default:
         args.add('arg$i');
@@ -419,9 +419,9 @@ String? _callbackReturnExpression(BridgeType callbackType, BridgeSpec spec, Stri
   // DateTime / DateTime?: encode to ms-since-epoch Int64.
   if (returnName == 'DateTime') {
     if (isNullableRet) {
-      return '(() { final _v = $invocation; return _v == null ? -9223372036854775808 : _v.millisecondsSinceEpoch; })()';
+      return '(() { final _v = $invocation; return _v == null ? -9223372036854775808 : _v.microsecondsSinceEpoch; })()';
     }
-    return '$invocation.millisecondsSinceEpoch';
+    return '$invocation.microsecondsSinceEpoch';
   }
   // @HybridRecord return: encoded to a [4B len][payload] block the native
   // wrapper frees with C-runtime free() — allocate with the module's own

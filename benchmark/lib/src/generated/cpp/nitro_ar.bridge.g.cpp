@@ -1264,8 +1264,13 @@ void nitro_ar_release_live_tracking_updates_stream(int64_t dart_port) {
     g_nitro_batch_nitro_ar.uncoalesce(dart_port);
 }
 
-static int64_t nitro_ar_g_next_instance_id = 0;
-NITRO_EXPORT int64_t nitro_ar_create_instance(const char* key) { (void)key; return nitro_ar_g_next_instance_id++; }
+static int64_t nitro_ar_g_next_instance_id = 1;
+NITRO_EXPORT int64_t nitro_ar_create_instance(const char* key) {
+    (void)key;
+    int64_t _local = nitro_ar_g_next_instance_id++;
+    if (_local > 140737488355327LL) { return -1; }
+    return (int64_t)(((uint64_t)13534ULL << 47) | (uint64_t)_local);
+}
 NITRO_EXPORT void nitro_ar_destroy_instance(int64_t instanceId) { (void)instanceId; }
 NITRO_EXPORT void nitro_ar_nitro_free(void* ptr) { if (ptr) { free(ptr); } }
 NITRO_EXPORT void* nitro_ar_nitro_alloc(size_t size) { return malloc(size); }

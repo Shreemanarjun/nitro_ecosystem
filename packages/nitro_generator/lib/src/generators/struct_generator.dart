@@ -1,5 +1,83 @@
 import '../bridge_spec.dart';
+import 'languages/kotlin/emitters/kotlin_map_emitter.dart';
+import 'languages/swift/emitters/swift_map_emitter.dart';
 import 'code_writer.dart';
+
+/// Splits `Map<K, V>` into its key/value strings; null if not a map type.
+({String key, String value})? _structParseMap(String typeName) {
+  final t = typeName.endsWith('?') ? typeName.substring(0, typeName.length - 1) : typeName;
+  if (!t.startsWith('Map<') || !t.endsWith('>')) return null;
+  final inner = t.substring(4, t.length - 1);
+  var depth = 0;
+  for (var i = 0; i < inner.length; i++) {
+    if (inner[i] == '<') depth++;
+    if (inner[i] == '>') depth--;
+    if (inner[i] == ',' && depth == 0) {
+      return (key: inner.substring(0, i).trim(), value: inner.substring(i + 1).trim());
+    }
+  }
+  return null;
+}
+
+String _structMapSuffix(String valueType) {
+  final nullable = valueType.endsWith('?');
+  final b = nullable ? valueType.substring(0, valueType.length - 1) : valueType;
+  return b[0].toUpperCase() + b.substring(1) + (nullable ? 'Nullable' : '');
+}
+
+String _structMapDecodeExpr(BridgeSpec spec, String mapType, String ptrExpr) {
+  final m = _structParseMap(mapType);
+  if (m == null) return ptrExpr;
+  if (m.key == 'String') return '_nitroDecodeMapBinary${_structMapSuffix(m.value)}($ptrExpr)';
+  final ks = m.key[0].toUpperCase() + m.key.substring(1);
+  return '_nitroDecodeIntKeyMapBinary$ks${_structMapSuffix(m.value)}($ptrExpr)';
+}
+
+String _structMapEncodeExpr(BridgeSpec spec, String mapType, String valueExpr, String arenaExpr) {
+  final m = _structParseMap(mapType);
+  if (m == null) return valueExpr;
+  if (m.key == 'String') return '_nitroEncodeMapBinary${_structMapSuffix(m.value)}($valueExpr, $arenaExpr)';
+  final ks = m.key[0].toUpperCase() + m.key.substring(1);
+  return '_nitroEncodeIntKeyMapBinary$ks${_structMapSuffix(m.value)}($valueExpr, $arenaExpr)';
+}
+
+String _structHeapDecodeExpr(BridgeSpec spec, BridgeField f, String ptrExpr) {
+  final base = bareTypeName(f.type.name);
+  final nullable = f.type.name.endsWith('?');
+  String dec;
+  if (spec.isCustomTypeName(base)) {
+    final ct = spec.customTypeByName(base)!;
+    dec = 'const ${ct.codecClass}().decode($ptrExpr.asTypedList(${ct.encodedSize}))';
+    if (!nullable) dec = '$dec!';
+  } else if (spec.isRecordName(base)) {
+    dec = '${base}RecordExt.fromReader(RecordReader.fromNative($ptrExpr))';
+  } else if (spec.isVariantName(base)) {
+    dec = '${base}VariantExt.fromNative($ptrExpr)';
+  } else if (base == 'NitroAnyMap') {
+    dec = 'nitroAnyMapFromNative($ptrExpr)';
+  } else {
+    dec = _structMapDecodeExpr(spec, f.type.name, ptrExpr);
+  }
+  return nullable ? '$ptrExpr.address == 0 ? null : $dec' : dec;
+}
+
+String _structHeapEncodeExpr(BridgeSpec spec, BridgeField f, String valueExpr, String arenaExpr) {
+  final base = bareTypeName(f.type.name);
+  final nullable = f.type.name.endsWith('?');
+  final v = nullable ? '$valueExpr!' : valueExpr;
+  String enc;
+  if (spec.isCustomTypeName(base)) {
+    final ct = spec.customTypeByName(base)!;
+    enc = '(() { final _b = const ${ct.codecClass}().encode($v); final _p = $arenaExpr<Uint8>(${ct.encodedSize}); _p.asTypedList(${ct.encodedSize}).setAll(0, _b); return _p; })()';
+  } else if (spec.isRecordName(base) || spec.isVariantName(base)) {
+    enc = '$v.toNative($arenaExpr)';
+  } else if (base == 'NitroAnyMap') {
+    enc = '$v.toNative($arenaExpr)';
+  } else {
+    enc = _structMapEncodeExpr(spec, f.type.name, v, arenaExpr);
+  }
+  return nullable ? '$valueExpr == null ? nullptr : $enc' : enc;
+}
 
 /// Field names that are treated as the element-count of a zero-copy TypedData sibling.
 const _kLengthFieldNames = {
@@ -51,8 +129,9 @@ class StructGenerator {
       }
       s.writeln('final class ${st.name}Ffi extends Struct {');
       for (final f in st.fields) {
-        final ffiType = _dartTypeToFfi(f.type.name, enumNames, structNames);
-        final annotationType = _dartTypeToFfiAnnotation(f.type.name, enumNames, structNames);
+        final heap = spec.isHeapStructField(f);
+        final ffiType = heap ? 'Pointer<Uint8>' : _dartTypeToFfi(f.type.name, enumNames, structNames);
+        final annotationType = heap ? '' : _dartTypeToFfiAnnotation(f.type.name, enumNames, structNames);
         if (annotationType.isNotEmpty) {
           s.writeln('  @$annotationType()');
         }
@@ -74,11 +153,11 @@ class StructGenerator {
       s.writeln('    return ${st.name}(');
       // Positional parameters first (Dart requires positional before named).
       for (final f in st.fields.where((f) => !f.isNamed)) {
-        s.writeln('      ${_fieldConversion(f, st, enumNames, structNames)},');
+        s.writeln('      ${_fieldConversion(f, st, enumNames, structNames, spec)},');
       }
       // Named parameters after positional.
       for (final f in st.fields.where((f) => f.isNamed)) {
-        s.writeln('      ${f.name}: ${_fieldConversion(f, st, enumNames, structNames)},');
+        s.writeln('      ${f.name}: ${_fieldConversion(f, st, enumNames, structNames, spec)},');
       }
       s.writeln('    );');
       s.writeln('  }');
@@ -108,6 +187,10 @@ class StructGenerator {
           s.writeln('    if (${f.name} != nullptr) {');
           s.writeln('      nativeFree(${f.name});');
           s.writeln('    }');
+        } else if (spec.isHeapStructField(f)) {
+          s.writeln('    if (${f.name} != nullptr) {');
+          s.writeln('      nativeFree(${f.name});');
+          s.writeln('    }');
         }
       }
       s.writeln('  }');
@@ -123,6 +206,8 @@ class StructGenerator {
         // spare bit, which the validator rejects (E019).
         String orNullptr(String encode) => nullable ? '${f.name} == null ? nullptr : $encode' : encode;
         switch (typeName) {
+          case _ when spec.isHeapStructField(f):
+            s.writeln('    ptr.ref.${f.name} = ${_structHeapEncodeExpr(spec, f, f.name, 'arena')};');
           case _ when f.type.isTypedData:
             s.writeln('    ptr.ref.${f.name} = ${orNullptr('${f.name}${nullable ? '!' : ''}.toPointer(arena)')};');
             // Populate the synthetic length field so C can round-trip the size.
@@ -140,7 +225,7 @@ class StructGenerator {
             };
             final present = switch (typeName) {
               'bool' => '(${f.name}! ? 1 : 0)',
-              'DateTime' => '${f.name}!.millisecondsSinceEpoch',
+              'DateTime' => '${f.name}!.microsecondsSinceEpoch',
               _ when enumNames.contains(typeName) => '${f.name}!.nativeValue',
               _ => '${f.name}!',
             };
@@ -151,7 +236,7 @@ class StructGenerator {
               '    ptr.ref.${f.name} = ${orNullptr('${f.name}${nullable ? '!' : ''}.toNitroUtf8(allocator: arena)')};',
             );
           case 'DateTime':
-            s.writeln('    ptr.ref.${f.name} = ${f.name}.millisecondsSinceEpoch;');
+            s.writeln('    ptr.ref.${f.name} = ${f.name}.microsecondsSinceEpoch;');
           case _ when enumNames.contains(typeName):
             s.writeln('    ptr.ref.${f.name} = ${f.name}.nativeValue;');
           case _ when structNames.contains(typeName):
@@ -268,12 +353,17 @@ class StructGenerator {
         if (_needsHasValue(f, structNames)) {
           final decoded = switch (typeName) {
             'bool' => '_native.ref.${f.name} != 0',
-            'DateTime' => 'DateTime.fromMillisecondsSinceEpoch(_native.ref.${f.name})',
+            'DateTime' => 'DateTime.fromMicrosecondsSinceEpoch(_native.ref.${f.name})',
             _ when enumNames.contains(typeName) => '_native.ref.${f.name}.to$typeName()',
             _ => '_native.ref.${f.name}',
           };
           s.writeln('  @override');
           s.writeln('  $dartFieldType get ${f.name} => _native.ref.${hasValueField(f.name)} != 0 ? $decoded : null;');
+          continue;
+        }
+        if (spec.isHeapStructField(f)) {
+          s.writeln('  @override');
+          s.writeln('  $dartFieldType get ${f.name} => ${_structHeapDecodeExpr(spec, f, '_native.ref.${f.name}')};');
           continue;
         }
         switch (f.type.name) {
@@ -290,7 +380,7 @@ class StructGenerator {
           case 'String':
             readExpr = '_native.ref.${f.name}.toDartString()';
           case 'DateTime':
-            readExpr = 'DateTime.fromMillisecondsSinceEpoch(_native.ref.${f.name})';
+            readExpr = 'DateTime.fromMicrosecondsSinceEpoch(_native.ref.${f.name})';
           case _ when enumNames.contains(typeName):
             readExpr = '_native.ref.${f.name}.to$typeName()';
           case _ when structNames.contains(typeName):
@@ -332,6 +422,7 @@ class StructGenerator {
     BridgeStruct st,
     Set<String> enumNames,
     Set<String> structNames,
+    BridgeSpec spec,
   ) {
     final typeName = bareTypeName(f.type.name);
     // Dispatch on the BARE name: matching f.type.name exactly meant a `String?`
@@ -340,12 +431,15 @@ class StructGenerator {
     final nullable = f.type.name.endsWith('?');
     // Only pointer-shaped fields can carry a null (nullptr) in a flat C struct.
     String orNull(String decode) => nullable ? '${f.name}.address == 0 ? null : $decode' : decode;
+    if (spec.isHeapStructField(f)) {
+      return _structHeapDecodeExpr(spec, f, f.name);
+    }
     // A nullable scalar/enum reads its synthesized presence byte; the payload
     // slot is meaningless when the byte is 0.
     if (_needsHasValue(f, structNames)) {
       final decoded = switch (typeName) {
         'bool' => '${f.name} != 0',
-        'DateTime' => 'DateTime.fromMillisecondsSinceEpoch(${f.name})',
+        'DateTime' => 'DateTime.fromMicrosecondsSinceEpoch(${f.name})',
         _ when enumNames.contains(typeName) => '${f.name}.to$typeName()',
         _ => f.name,
       };
@@ -362,7 +456,7 @@ class StructGenerator {
       case 'String':
         return orNull('${f.name}.toDartString()');
       case 'DateTime':
-        return 'DateTime.fromMillisecondsSinceEpoch(${f.name})';
+        return 'DateTime.fromMicrosecondsSinceEpoch(${f.name})';
       case _ when enumNames.contains(typeName):
         return '${f.name}.to$typeName()';
       case _ when structNames.contains(typeName):
@@ -397,6 +491,8 @@ class StructGenerator {
         return '0.0';
       case 'int':
         return '0';
+      case 'DateTime':
+        return 'DateTime.fromMicrosecondsSinceEpoch(0)';
       case 'bool':
         return 'false';
       case 'String':
@@ -422,7 +518,11 @@ class StructGenerator {
       case 'Uint64List':
         return 'Uint64List(0)';
       default:
-        return 'null';
+        if (base.startsWith('Map<')) {
+          final m = _structParseMap(base);
+          if (m != null) return '<${m.key}, ${m.value}>{}';
+        }
+        return type.endsWith('?') ? 'null' : '(throw UnimplementedError())';
     }
   }
 
@@ -448,7 +548,7 @@ class StructGenerator {
       if (st.packed) s.writeln('#pragma pack(push, 1)');
       s.writeln('typedef struct {');
       for (final f in st.fields) {
-        final cType = _dartTypeToCType(f.type.name, enumNames, structNames);
+        final cType = spec.isHeapStructField(f) ? 'uint8_t*' : _dartTypeToCType(f.type.name, enumNames, structNames);
         s.writeln('  $cType ${f.name}; ${f.zeroCopy ? "/* zero-copy */" : ""}');
         // When a TypedData field has no explicit companion length field, inject
         // a synthetic int64_t '${field}Length' field so the JNI bridge can
@@ -485,7 +585,7 @@ class StructGenerator {
       s.writeln('@androidx.annotation.Keep');
       final params = st.fields
           .map(
-            (f) => 'val ${f.name}: ${_dartTypeToKotlin(f.type.name, f.type.isNullable, f.zeroCopy, enumNames, structNames)}',
+            (f) => 'val ${f.name}: ${_dartTypeToKotlin(f.type.name, f.type.isNullable, f.zeroCopy, enumNames, structNames, spec)}',
           )
           .join(', ');
       s.writeln('data class ${st.name}($params) {');
@@ -494,7 +594,7 @@ class StructGenerator {
       s.writeln('    companion object {');
       s.writeln('        @JvmStatic fun decodeFrom(buf: java.nio.ByteBuffer): ${st.name} {');
       for (final f in st.fields) {
-        s.writeln('            val ${f.name} = ${_kotlinReadCallForStruct(f, enumNames, structNames)}');
+        s.writeln('            val ${f.name} = ${_kotlinReadCallForStruct(f, enumNames, structNames, spec)}');
       }
       final ctorArgs = st.fields.map((f) => f.name).join(', ');
       s.writeln('            return ${st.name}($ctorArgs)');
@@ -516,10 +616,10 @@ class StructGenerator {
       for (final f in st.fields) {
         if (f.type.isNullable) {
           s.writeln('        out.write(if (${f.name} == null) 0 else 1)');
-          final writeExpr = _kotlinWriteCallForStruct(f, enumNames, structNames, 'it');
+          final writeExpr = _kotlinWriteCallForStruct(f, enumNames, structNames, 'it', spec);
           s.writeln('        ${f.name}?.let { $writeExpr }');
         } else {
-          final writeExpr = _kotlinWriteCallForStruct(f, enumNames, structNames);
+          final writeExpr = _kotlinWriteCallForStruct(f, enumNames, structNames, null, spec);
           s.writeln('        $writeExpr');
         }
       }
@@ -541,16 +641,24 @@ class StructGenerator {
   }
 
   /// Kotlin expression to read one struct field from a [java.nio.ByteBuffer].
-  static String _kotlinReadCallForStruct(BridgeField f, Set<String> enumNames, Set<String> structNames) {
-    var expr = _kotlinReadExprNoNull(f, enumNames, structNames);
+  static String _kotlinReadCallForStruct(BridgeField f, Set<String> enumNames, Set<String> structNames, BridgeSpec spec) {
+    var expr = _kotlinReadExprNoNull(f, enumNames, structNames, spec);
     if (f.type.isNullable) {
       return '(if (buf.get().toInt() != 0) $expr else null)';
     }
     return expr;
   }
 
-  static String _kotlinReadExprNoNull(BridgeField f, Set<String> enumNames, Set<String> structNames) {
+  static String _kotlinReadExprNoNull(BridgeField f, Set<String> enumNames, Set<String> structNames, BridgeSpec spec) {
     final base = bareTypeName(f.type.name);
+    if (spec.isHeapStructField(f)) {
+      String blobRead(String inner) => '{ val _len = buf.int; val _b = ByteArray(_len); buf.get(_b); $inner }()';
+      if (spec.isCustomTypeName(base)) return blobRead('_b');
+      if (spec.isRecordName(base)) return blobRead('$base.decodeFrom(_b)');
+      if (spec.isVariantName(base)) return blobRead('run { val _bb = java.nio.ByteBuffer.wrap(_b).order(java.nio.ByteOrder.LITTLE_ENDIAN); _bb.getInt(); $base.fromReader(RecordReader(_bb)) }');
+      if (base == 'NitroAnyMap') return blobRead('Map<String, Any?>');
+      if (base.startsWith('Map<')) return blobRead(KotlinMapEmitter.mapFieldRead(base, spec, '_b'));
+    }
     if (enumNames.contains(base)) return 'buf.long';
     if (structNames.contains(base)) return '$base.decodeFrom(buf)';
     if (f.type.isTypedData) {
@@ -565,6 +673,7 @@ class StructGenerator {
     }
     switch (base) {
       case 'int':
+      case 'DateTime':
         return 'buf.long';
       case 'double':
         return 'buf.double';
@@ -579,9 +688,14 @@ class StructGenerator {
 
   /// Kotlin statement to write one struct field to [out]/[buf].
   /// Assumes local helper functions [writeInt], [writeDouble], etc. exist in scope.
-  static String _kotlinWriteCallForStruct(BridgeField f, Set<String> enumNames, Set<String> structNames, [String? varOverride]) {
+  static String _kotlinWriteCallForStruct(BridgeField f, Set<String> enumNames, Set<String> structNames, [String? varOverride, BridgeSpec? spec]) {
     final name = varOverride ?? f.name;
     final base = bareTypeName(f.type.name);
+    if (spec != null && spec.isHeapStructField(f)) {
+      if (spec.isCustomTypeName(base)) return 'run { writeInt32($name.size); out.write($name) }';
+      if (spec.isRecordName(base) || spec.isVariantName(base)) return 'run { val _eb = $name.encode(); writeInt32(_eb.size); out.write(_eb) }';
+      if (base.startsWith('Map<')) return 'run { val _mb = ${KotlinMapEmitter.mapFieldEncode(base, spec, name)}; writeInt32(_mb.size); out.write(_mb) }';
+    }
     if (enumNames.contains(base)) return 'writeInt($name.toLong())';
     if (structNames.contains(base)) return '$name.writeFieldsTo(out, buf)';
     if (f.type.isTypedData) {
@@ -595,6 +709,8 @@ class StructGenerator {
     }
     switch (base) {
       case 'int':
+        return 'writeInt($name)';
+      case 'DateTime':
         return 'writeInt($name)';
       case 'double':
         return 'writeDouble($name)';
@@ -627,8 +743,10 @@ class StructGenerator {
           total += 32; // rough estimate for nested struct
         case _ when f.type.isTypedData:
           total += 36; // 4-byte len + ~32 byte hint
+        case _ when base.startsWith('Map<') || base == 'NitroAnyMap':
+          total += 64;
         default:
-          total += 8;
+          total += 64;
       }
     }
     return total > 0 ? total : 32;
@@ -657,7 +775,7 @@ class StructGenerator {
       // ── Public user-facing Swift struct ──────────────────────────────────
       s.writeln('public struct ${st.name} {');
       for (final f in st.fields) {
-        final swiftType = _dartTypeToSwift(f.type.name, f.zeroCopy, enumNames, structNames);
+        final swiftType = _dartTypeToSwift(f.type.name, f.zeroCopy, enumNames, structNames, spec);
         // A nullable scalar/enum is an Optional on the user-facing struct; the
         // C shadow keeps the flat slot plus its presence byte.
         final publicType = _needsHasValue(f, structNames) ? '$swiftType?' : swiftType;
@@ -681,7 +799,7 @@ class StructGenerator {
       s.writeln('// C-ABI shadow — layout matches the C typedef ${st.name}');
       s.writeln('struct _${st.name}C {');
       for (final f in st.fields) {
-        final shadowType = _dartTypeToSwiftCShadow(f.type.name, f.zeroCopy, enumNames, structNames);
+        final shadowType = _dartTypeToSwiftCShadow(f.type.name, f.zeroCopy, enumNames, structNames, spec);
         s.writeln('  var ${f.name}: $shadowType');
         if (f.type.isTypedData && _needsSyntheticLen(st, f.name)) {
           s.writeln('  var ${f.name}Length: Int64');
@@ -726,7 +844,7 @@ class StructGenerator {
           fromFields.add('      ${hasValueField(f.name)}: s.${f.name} == nil ? 0 : 1');
           continue;
         }
-        fromFields.add('      ${f.name}: ${_swiftFromSwiftExpr(f, enumNames, structNames)}');
+        fromFields.add('      ${f.name}: ${_swiftFromSwiftExpr(f, enumNames, structNames, spec)}');
         if (f.type.isTypedData && _needsSyntheticLen(st, f.name)) {
           // Zero-copy fields carry their synthesized length on the public
           // struct; copied fields use the temp computed above.
@@ -766,6 +884,8 @@ class StructGenerator {
           s.writeln('      v.deallocate()');
           s.writeln('      ptr.pointee.${f.name} = nil');
           s.writeln('    }');
+        } else if (spec.isHeapStructField(f)) {
+          s.writeln('    if let v = ptr.pointee.${f.name} { free(v); ptr.pointee.${f.name} = nil }');
         }
       }
       s.writeln('  }');
@@ -795,7 +915,7 @@ class StructGenerator {
         if (f.type.isTypedData && !f.zeroCopy) {
           toFields.add('      ${f.name}: _arr_${f.name}');
         } else {
-          toFields.add('      ${f.name}: ${_swiftToSwiftExpr(f, enumNames, structNames)}');
+          toFields.add('      ${f.name}: ${_swiftToSwiftExpr(f, enumNames, structNames, spec)}');
         }
         if (f.zeroCopy && f.type.isTypedData && _needsSyntheticLen(st, f.name)) {
           toFields.add('      ${f.name}Length: ${f.name}Length');
@@ -811,12 +931,16 @@ class StructGenerator {
   }
 
   /// C-ABI Swift type for a shadow struct field. Must exactly match the C struct.
-  static String _dartTypeToSwiftCShadow(String t, [bool isZeroCopy = false, Set<String> enumNames = const {}, Set<String> structNames = const {}]) {
+  static String _dartTypeToSwiftCShadow(String t, [bool isZeroCopy = false, Set<String> enumNames = const {}, Set<String> structNames = const {}, BridgeSpec? spec]) {
     final base = bareTypeName(t);
     if (enumNames.contains(base)) return 'Int32'; // C enum is int32_t
     if (structNames.contains(base)) return 'UnsafeMutablePointer<_${base}C>?';
+    if (spec != null && (spec.isHeapStructField(BridgeField(name: '', type: BridgeType(name: t))))) {
+      return 'UnsafeMutablePointer<UInt8>?';
+    }
     switch (base) {
       case 'int':
+      case 'DateTime':
         return 'Int64';
       case 'double':
         return 'Double';
@@ -872,10 +996,16 @@ class StructGenerator {
   }
 
   /// Swift expression to convert a Swift struct field value → C shadow field.
-  static String _swiftFromSwiftExpr(BridgeField f, Set<String> enumNames, Set<String> structNames) {
+  static String _swiftFromSwiftExpr(BridgeField f, Set<String> enumNames, Set<String> structNames, BridgeSpec spec) {
     final base = bareTypeName(f.type.name);
     if (f.type.isTypedData && !f.zeroCopy) return '_buf_${f.name}';
     if (f.type.isTypedData && f.zeroCopy) return 's.${f.name}';
+    if (spec.isHeapStructField(f)) {
+      String dataToPtr(String dataExpr) => '({ let _d = $dataExpr; let _p = UnsafeMutablePointer<UInt8>.allocate(capacity: _d.count); _d.copyBytes(to: _p, count: _d.count); return _p })()';
+      if (spec.isCustomTypeName(base)) return dataToPtr('Data(s.${f.name})');
+      if (spec.isRecordName(base) || spec.isVariantName(base)) return 's.${f.name}.toNative()';
+      if (base.startsWith('Map<')) return dataToPtr(SwiftMapEmitter.mapFieldEncodeData(base, spec, 's.${f.name}'));
+    }
     if (enumNames.contains(base)) return 'Int32(s.${f.name}.rawValue)';
     if (structNames.contains(base)) return '_${base}C.fromSwiftPtr(s.${f.name})'; // pointer alloc
     switch (base) {
@@ -883,14 +1013,27 @@ class StructGenerator {
         return 'strdup(s.${f.name})';
       case 'bool':
         return 's.${f.name} ? 1 : 0';
+      case 'DateTime':
+        return '_nitroDateToMicros(s.${f.name})';
       default:
         return 's.${f.name}';
     }
   }
 
   /// Swift expression to convert a C shadow field value → Swift struct field.
-  static String _swiftToSwiftExpr(BridgeField f, Set<String> enumNames, Set<String> structNames) {
+  static String _swiftToSwiftExpr(BridgeField f, Set<String> enumNames, Set<String> structNames, BridgeSpec spec) {
     final base = bareTypeName(f.type.name);
+    if (spec.isHeapStructField(f)) {
+      if (spec.isCustomTypeName(base)) {
+        final size = spec.customTypeByName(base)!.encodedSize;
+        return 'Array(UnsafeBufferPointer(start: ${f.name}, count: ${f.name} == nil ? 0 : $size))';
+      }
+      if (spec.isRecordName(base)) return '${f.name}.map { $base.fromReader(NitroRecordReader(ptr: \$0)) }';
+      if (spec.isVariantName(base)) return '${f.name}.map { $base.fromReader(NitroRecordReader(ptr: \$0)) }';
+      if (base.startsWith('Map<')) {
+        return '${f.name}.map { _p -> ${SwiftMapEmitter.mapFieldType(base, spec)} in let _n = Int(Int32(littleEndian: _p.withMemoryRebound(to: Int32.self, capacity: 1) { \$0.pointee })) + 4; return ${SwiftMapEmitter.mapFieldRead(base, spec, 'Data(bytes: _p, count: _n)')} }';
+      }
+    }
     if (enumNames.contains(base)) {
       // Force-unwrap: the C bridge always sends a valid rawValue; crashing on
       // corruption is intentional and avoids silent wrong-enum-case bugs.
@@ -903,6 +1046,8 @@ class StructGenerator {
         return '${f.name}.map { String(cString: \$0) } ?? ""';
       case 'bool':
         return '${f.name} != 0';
+      case 'DateTime':
+        return '_nitroDateFromMicros(${f.name})';
       default:
         return f.name;
     }
@@ -934,7 +1079,9 @@ class StructGenerator {
   static bool _needsHasValue(BridgeField f, Set<String> structNames) {
     if (!f.type.name.endsWith('?')) return false;
     if (f.type.isTypedData) return false;
+    if (f.type.isRecord || f.type.isMap || f.type.isAnyMap) return false;
     final base = bareTypeName(f.type.name);
+    if (base == 'NitroAnyMap' || f.type.name.startsWith('Map<')) return false;
     return base != 'String' && !structNames.contains(base);
   }
 
@@ -948,6 +1095,7 @@ class StructGenerator {
     if (structNames.contains(base)) return '$base*';
     switch (base) {
       case 'int':
+      case 'DateTime':
         return 'int64_t';
       case 'double':
         return 'double';
@@ -980,9 +1128,21 @@ class StructGenerator {
     }
   }
 
-  static String _dartTypeToKotlin(String t, bool isNullable, [bool isZeroCopy = false, Set<String> enumNames = const {}, Set<String> structNames = const {}]) {
+  static String _dartTypeToKotlin(String t, bool isNullable, [bool isZeroCopy = false, Set<String> enumNames = const {}, Set<String> structNames = const {}, BridgeSpec? spec]) {
     final base = bareTypeName(t);
     String kotlinType;
+    if (spec != null && spec.isCustomTypeName(base)) {
+      return isNullable ? 'ByteArray?' : 'ByteArray';
+    }
+    if (spec != null && (spec.isRecordName(base) || spec.isVariantName(base))) {
+      return isNullable ? '$base?' : base;
+    }
+    if (spec != null && (base.startsWith('Map<') || base == 'NitroAnyMap')) {
+      final mt = base == 'NitroAnyMap' ? 'Map<String, dynamic>' : base;
+      if (base == 'NitroAnyMap') return isNullable ? 'Map<String, Any?>?' : 'Map<String, Any?>';
+      final mapType = KotlinMapEmitter.mapFieldType(mt, spec);
+      return isNullable ? '$mapType?' : mapType;
+    }
     // Enum fields are stored as Long in Kotlin data classes (matches JNI Long
     // bridging used for enum function params/returns).
     if (enumNames.contains(base)) {
@@ -993,6 +1153,7 @@ class StructGenerator {
     } else {
       switch (base) {
         case 'int':
+        case 'DateTime':
           kotlinType = 'Long';
           break;
         case 'double':
@@ -1024,14 +1185,22 @@ class StructGenerator {
     return isNullable ? '$kotlinType?' : kotlinType;
   }
 
-  static String _dartTypeToSwift(String t, [bool isZeroCopy = false, Set<String> enumNames = const {}, Set<String> structNames = const {}]) {
+  static String _dartTypeToSwift(String t, [bool isZeroCopy = false, Set<String> enumNames = const {}, Set<String> structNames = const {}, BridgeSpec? spec]) {
     final base = bareTypeName(t);
     if (enumNames.contains(base)) return base;
     // Nested @HybridStruct — use its Swift struct by the same name.
     if (structNames.contains(base)) return base;
+    if (spec != null) {
+      if (spec.isCustomTypeName(base)) return '[UInt8]';
+      if (spec.isRecordName(base) || spec.isVariantName(base)) return base;
+      if (base.startsWith('Map<')) return SwiftMapEmitter.mapFieldType(base, spec);
+      if (base == 'NitroAnyMap') return '[String: Any]';
+    }
     switch (base) {
       case 'int':
         return 'Int64';
+      case 'DateTime':
+        return 'Date';
       case 'double':
         return 'Double';
       case 'bool':
@@ -1069,6 +1238,7 @@ class StructGenerator {
     if (structNames.contains(base)) return 'Pointer<${base}Ffi>';
     switch (base) {
       case 'int':
+      case 'DateTime':
         return 'int';
       case 'double':
         return 'double';
@@ -1109,6 +1279,7 @@ class StructGenerator {
     if (structNames.contains(base)) return ''; // Pointer<NestedFfi> — no annotation
     switch (base) {
       case 'int':
+      case 'DateTime':
         return 'Int64';
       case 'double':
         return 'Double';

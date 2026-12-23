@@ -58,11 +58,11 @@ String _generateSwiftRecords(BridgeSpec spec, {bool emitBoilerplate = true}) {
     s.writeln('public struct ${rt.name}: NitroEncodable {');
     for (final f in rt.fields) {
       final opt = f.isNullable ? '?' : '';
-      s.writeln('  public var ${f.name}: ${_swiftType(f)}$opt');
+      s.writeln('  public var ${f.name}: ${_swiftType(f, spec)}$opt');
     }
     s.writeln();
 
-    final params = rt.fields.map((f) => '${f.name}: ${_swiftType(f)}${f.isNullable ? '?' : ''}').join(', ');
+    final params = rt.fields.map((f) => '${f.name}: ${_swiftType(f, spec)}${f.isNullable ? '?' : ''}').join(', ');
     s.writeln('  public init($params) {');
     for (final f in rt.fields) {
       s.writeln('    self.${f.name} = ${f.name}');
@@ -80,14 +80,14 @@ String _generateSwiftRecords(BridgeSpec spec, {bool emitBoilerplate = true}) {
     // Joiner, not suffix — trailing commas in argument lists are Swift 6.1+
     // only (SE-0439); Xcode <= 16.2 fails with "Unexpected ',' separator"
     // (issue #22).
-    s.writeln(rt.fields.map((f) => '      ${f.name}: ${_swiftRead(f)}').join(',\n'));
+    s.writeln(rt.fields.map((f) => '      ${f.name}: ${_swiftRead(f, spec)}').join(',\n'));
     s.writeln('    )');
     s.writeln('  }');
     s.writeln();
 
     s.writeln('  public func writeFields(_ writer: NitroRecordWriter) {');
     for (final f in rt.fields) {
-      _swiftWriteStmt(s, f);
+      _swiftWriteStmt(s, f, spec);
     }
     s.writeln('  }');
     s.writeln();
@@ -125,7 +125,7 @@ String _generateSwiftRecords(BridgeSpec spec, {bool emitBoilerplate = true}) {
   return s.toString();
 }
 
-String _swiftType(BridgeRecordField f) {
+String _swiftType(BridgeRecordField f, BridgeSpec spec) {
   switch (f.kind) {
     case RecordFieldKind.primitive:
       return _swiftBase(f.dartType);
@@ -143,7 +143,22 @@ String _swiftType(BridgeRecordField f) {
       return _swiftTypedDataType(bareTypeName(f.dartType));
     case RecordFieldKind.struct:
       return bareTypeName(f.dartType);
+    case RecordFieldKind.map:
+      final mt = f.dartType.endsWith('?') ? f.dartType.substring(0, f.dartType.length - 1) : f.dartType;
+      return SwiftMapEmitter.mapFieldType(mt, spec);
+    case RecordFieldKind.listMap:
+      final item = f.itemTypeName ?? _swiftListMapItem(f.dartType);
+      return '[${SwiftMapEmitter.mapFieldType(item, spec)}]';
+    case RecordFieldKind.customType:
+      return '[UInt8]';
+    case RecordFieldKind.variant:
+      return bareTypeName(f.dartType);
   }
+}
+
+String _swiftListMapItem(String listType) {
+  final t = listType.endsWith('?') ? listType.substring(0, listType.length - 1) : listType;
+  return t.startsWith('List<') && t.endsWith('>') ? t.substring(5, t.length - 1).trim() : t;
 }
 
 String _swiftTypedDataType(String dartType) {
@@ -217,7 +232,7 @@ String _swiftReadCall(String base) {
   }
 }
 
-String _swiftRead(BridgeRecordField f) {
+String _swiftRead(BridgeRecordField f, BridgeSpec spec) {
   switch (f.kind) {
     case RecordFieldKind.primitive:
       final base = bareTypeName(f.dartType);
@@ -254,6 +269,22 @@ String _swiftRead(BridgeRecordField f) {
       final base = bareTypeName(f.dartType);
       if (f.isNullable) return 'r.readNullTag() ? nil : $base.fromReader(r)';
       return '$base.fromReader(r)';
+    case RecordFieldKind.map:
+      final mt = f.dartType.endsWith('?') ? f.dartType.substring(0, f.dartType.length - 1) : f.dartType;
+      final read = SwiftMapEmitter.mapFieldRead(mt, spec, 'r.readBlob()');
+      return f.isNullable ? 'r.readNullTag() ? nil : $read' : read;
+    case RecordFieldKind.listMap:
+      final item = f.itemTypeName ?? _swiftListMapItem(f.dartType);
+      final read = '(0..<Int(r.readInt32())).map { _ in ${SwiftMapEmitter.mapFieldRead(item, spec, 'r.readBlob()')} }';
+      return f.isNullable ? 'r.readNullTag() ? nil : $read' : read;
+    case RecordFieldKind.customType:
+      final read = 'Array(r.readBlob())';
+      return f.isNullable ? 'r.readNullTag() ? nil : $read' : read;
+    case RecordFieldKind.variant:
+      final base = bareTypeName(f.dartType);
+      final read =
+          '({ let _d = r.readBlob(); return _d.withUnsafeBytes { _p -> $base in let _q = UnsafeMutablePointer<UInt8>.allocate(capacity: _d.count); _q.initialize(from: _p.bindMemory(to: UInt8.self).baseAddress!, count: _d.count); defer { _q.deallocate() }; return $base.fromReader(NitroRecordReader(ptr: _q)) } })()';
+      return f.isNullable ? 'r.readNullTag() ? nil : $read' : read;
   }
 }
 
@@ -279,7 +310,7 @@ String _swiftTypedDataRead(String dartType) {
   }
 }
 
-void _swiftWriteStmt(CodeWriter s, BridgeRecordField f) {
+void _swiftWriteStmt(CodeWriter s, BridgeRecordField f, BridgeSpec spec) {
   switch (f.kind) {
     case RecordFieldKind.primitive:
       final base = bareTypeName(f.dartType);
@@ -346,6 +377,40 @@ void _swiftWriteStmt(CodeWriter s, BridgeRecordField f) {
         s.writeln('    if let val = ${f.name} { val.writeFields(writer) }');
       } else {
         s.writeln('    ${f.name}.writeFields(writer)');
+      }
+      break;
+    case RecordFieldKind.map:
+      final mt = f.dartType.endsWith('?') ? f.dartType.substring(0, f.dartType.length - 1) : f.dartType;
+      if (f.isNullable) {
+        s.writeln('    writer.writeNullTag(${f.name} == nil)');
+        s.writeln('    if let val = ${f.name} { writer.writeBlob(${SwiftMapEmitter.mapFieldEncodeData(mt, spec, 'val')}) }');
+      } else {
+        s.writeln('    writer.writeBlob(${SwiftMapEmitter.mapFieldEncodeData(mt, spec, f.name)})');
+      }
+      break;
+    case RecordFieldKind.listMap:
+      final item = f.itemTypeName ?? _swiftListMapItem(f.dartType);
+      _swiftWriteListField(s, f, (a) {
+        s.writeln('    writer.writeInt32(Int32($a.count))');
+        s.writeln('    for e in $a { writer.writeBlob(${SwiftMapEmitter.mapFieldEncodeData(item, spec, 'e')}) }');
+      });
+      break;
+    case RecordFieldKind.customType:
+      if (f.isNullable) {
+        s.writeln('    writer.writeNullTag(${f.name} == nil)');
+        s.writeln('    if let val = ${f.name} { writer.writeBlob(Data(val)) }');
+      } else {
+        s.writeln('    writer.writeBlob(Data(${f.name}))');
+      }
+      break;
+    case RecordFieldKind.variant:
+      if (f.isNullable) {
+        s.writeln('    writer.writeNullTag(${f.name} == nil)');
+        s.writeln(
+          '    if let val = ${f.name} { let _vp = val.toNative()!; writer.writeBlob(Data(bytes: _vp, count: 4 + Int(Int32(littleEndian: _vp.withMemoryRebound(to: Int32.self, capacity: 1) { \$0.pointee })))); free(_vp) }',
+        );
+      } else {
+        s.writeln('    let _vp = ${f.name}.toNative()!; writer.writeBlob(Data(bytes: _vp, count: 4 + Int(Int32(littleEndian: _vp.withMemoryRebound(to: Int32.self, capacity: 1) { \$0.pointee })))); free(_vp)');
       }
       break;
   }

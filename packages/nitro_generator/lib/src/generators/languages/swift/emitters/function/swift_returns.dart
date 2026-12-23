@@ -30,14 +30,21 @@ void _emitResultOk(CodeWriter writer, BridgeFunction func, BridgeSpec spec, Stri
     // validator rejects falls here too, as it always did.)
     case RecordCarrier() || NoCarrier():
       writer.line('${indent}return _nitroEncodeResultRecord($value)');
+    case CustomCarrier(:final isNullable):
+      if (isNullable) {
+        writer.line('${indent}guard let result = $value else { return _nitroWriteResultTag(2, nil) }');
+      } else if (value != 'result') {
+        writer.line('${indent}let result = $value');
+      }
+      writer.line('${indent}return _nitroEncodeResult(0) { \$0.writeBlob(Data(result)) }');
     // A value with no encoding of its own travels as a one-field record.
     case WrappedCarrier(:final wrapper, :final wire):
       final isNullable = wrapper.fields.single.isNullable;
       // Date and UInt64 cross as an int64, as on every other path.
       final field = switch (wire) {
         WrappedWire.asIs => value,
-        WrappedWire.dateTime when isNullable => '$value.map { Int64((\$0.timeIntervalSince1970 * 1000).rounded()) }',
-        WrappedWire.dateTime => 'Int64(($value.timeIntervalSince1970 * 1000).rounded())',
+        WrappedWire.dateTime when isNullable => '$value.map { _nitroDateToMicros(\$0) }',
+        WrappedWire.dateTime => '_nitroDateToMicros($value)',
         WrappedWire.uint64 when isNullable => '$value.map { Int64(bitPattern: \$0) }',
         WrappedWire.uint64 => 'Int64(bitPattern: $value)',
       };

@@ -201,8 +201,14 @@ RecordFieldKind _recordFieldKind(
     // Name sets cover this file's types; the annotation check covers types
     // imported from another .native.dart (shared type files, other modules).
     bool isA(DartType t, Set<String> names, String annotation) => names.contains(t.getDisplayString(withNullability: false)) || (t.element != null && _hasAnnotation(t.element!, annotation));
+    if (type.element.name == 'Map' && type.typeArguments.isNotEmpty) {
+      return RecordFieldKind.map;
+    }
     if (type.element.name == 'List' && type.typeArguments.isNotEmpty) {
       final item = type.typeArguments.first;
+      if (item is InterfaceType && item.element.name == 'Map' && item.typeArguments.isNotEmpty) {
+        return RecordFieldKind.listMap;
+      }
       if (isA(item, recordTypeNames, 'HybridRecord') || isA(item, structTypeNames, 'HybridStruct')) {
         return RecordFieldKind.listRecordObject;
       }
@@ -213,6 +219,12 @@ RecordFieldKind _recordFieldKind(
     }
     if (isA(type, recordTypeNames, 'HybridRecord')) {
       return RecordFieldKind.recordObject;
+    }
+    if (isA(type, const {'NitroVariant'}, 'NitroVariant')) {
+      return RecordFieldKind.variant;
+    }
+    if (isA(type, const {'NitroCustomType'}, 'NitroCustomType')) {
+      return RecordFieldKind.customType;
     }
     // @HybridStruct embedded inline in a @HybridRecord — each field written as primitives.
     if (isA(type, structTypeNames, 'HybridStruct')) {

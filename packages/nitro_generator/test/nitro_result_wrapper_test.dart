@@ -402,15 +402,15 @@ void main() {
 
     test('Dart rebuilds the DateTime; a uint64 is the int', () {
       final dart = DartFfiGenerator.generate(_spec(functions: functions));
-      expect(dart, contains('return NitroOk(DateTime.fromMillisecondsSinceEpoch(r.readInt()));'));
-      expect(dart, contains('return NitroOk(r.readNullTag() ? null : DateTime.fromMillisecondsSinceEpoch(r.readInt()));'));
+      expect(dart, contains('return NitroOk(DateTime.fromMicrosecondsSinceEpoch(r.readInt()));'));
+      expect(dart, contains('return NitroOk(r.readNullTag() ? null : DateTime.fromMicrosecondsSinceEpoch(r.readInt()));'));
       expect(dart, contains('return NitroOk(r.readNullTag() ? null : r.readInt());'));
     });
 
     test('Swift converts Date (rounded to the millisecond) and UInt64 (same bits)', () {
       final swift = SwiftGenerator.generate(_spec(functions: functions));
-      expect(swift, contains('ResAtOk(value: Int64((result.timeIntervalSince1970 * 1000).rounded()))'));
-      expect(swift, contains(r'ResOptAtOk(value: result.map { Int64(($0.timeIntervalSince1970 * 1000).rounded()) })'));
+      expect(swift, contains('ResAtOk(value: _nitroDateToMicros(result))'));
+      expect(swift, contains(r'ResOptAtOk(value: result.map { _nitroDateToMicros($0) })'));
       expect(swift, contains('ResBigOk(value: Int64(bitPattern: result))'));
       expect(swift, contains(r'ResOptBigOk(value: result.map { Int64(bitPattern: $0) })'));
     });

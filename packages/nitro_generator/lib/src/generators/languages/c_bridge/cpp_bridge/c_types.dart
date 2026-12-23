@@ -272,6 +272,25 @@ String _jniSigType(String t) {
   }
 }
 
+String _jniStructFieldSig(BridgeSpec spec, BridgeField f, Set<String> enumNames, Set<String> structNames) {
+  final base = bareTypeName(f.type.name);
+  if (spec.isHeapStructField(f)) {
+    if (spec.isCustomTypeName(base)) return '[B';
+    if (base == 'NitroAnyMap' || base.startsWith('Map<')) return 'Ljava/util/Map;';
+    return 'L${spec.jniPackageOf(base)}/$base;';
+  }
+  if (StructGenerator.needsHasValue(f, structNames)) {
+    return switch (base) {
+      'bool' => 'Ljava/lang/Boolean;',
+      'double' || 'float' => 'Ljava/lang/Double;',
+      _ => 'Ljava/lang/Long;',
+    };
+  }
+  if (enumNames.contains(base)) return 'J';
+  if (structNames.contains(base)) return 'L${spec.jniPackageOf(base)}/$base;';
+  return _jniSigType(f.type.name);
+}
+
 String _jniSigTypeC(String t) {
   final base = bareTypeName(t);
   if (base.startsWith('NativeHandle<')) return 'jlong';

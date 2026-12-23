@@ -68,7 +68,7 @@ void _emitNativeAsync(
         if (p.type.name == 'uint64?') return '${p.name}: ${p.name}_dec';
         if (p.type.name == 'double?') return '${p.name}: ${p.name}_dec';
         if (p.type.name == 'bool?') return '${p.name}: ${p.name}_dec';
-        if (p.type.name == 'DateTime') return '${p.name}: Date(timeIntervalSince1970: Double(${p.name})/1000.0)';
+        if (p.type.name == 'DateTime') return '${p.name}: _nitroDateFromMicros(${p.name})';
         if (p.type.name == 'DateTime?') return '${p.name}: ${p.name}_dec';
         if (isBool) return '${p.name}: ${p.name} != 0';
         if (p.type.isTypedData) return '${p.name}: ${p.name}Arr';
@@ -134,7 +134,7 @@ void _emitNativeAsync(
         writer.line('    let ${p.name}_dec: Bool? = { guard let _p = ${p.name}, _p[0] != 0 else { return nil }; return _p[1] != 0 }()');
       case 'DateTime?':
         writer.line(
-          '    let ${p.name}_dec: Date? = { guard let _p = ${p.name}, _p[0] != 0 else { return nil }; var _rv: Int64 = 0; Swift.withUnsafeMutableBytes(of: &_rv) { \$0.baseAddress!.copyMemory(from: UnsafeRawPointer(_p + 1), byteCount: 8) }; return Date(timeIntervalSince1970: Double(_rv)/1000.0) }()',
+          '    let ${p.name}_dec: Date? = { guard let _p = ${p.name}, _p[0] != 0 else { return nil }; var _rv: Int64 = 0; Swift.withUnsafeMutableBytes(of: &_rv) { \$0.baseAddress!.copyMemory(from: UnsafeRawPointer(_p + 1), byteCount: 8) }; return _nitroDateFromMicros(_rv) }()',
         );
       case _ when p.type.isRecord && p.type.name.startsWith('List<'):
         // Handled below via _emitParamConversions (List<record/enum/variant/primitive>).
@@ -299,13 +299,13 @@ void _emitNativeAsync(
             writer.line('        let _result = try await impl.${func.dartName}($callArgs)');
             writer.line('        var _obj = Dart_CObject()');
             writer.line('        _obj.type = Dart_CObject_kInt64');
-            writer.line('        _obj.value.as_int64 = Int64((_result.timeIntervalSince1970 * 1000).rounded())');
+            writer.line('        _obj.value.as_int64 = _nitroDateToMicros(_result)');
           case 'DateTime?':
             writer.line('        let _result = try await impl.${func.dartName}($callArgs)');
             writer.line('        let _out_ndt = UnsafeMutablePointer<UInt8>.allocate(capacity: 9)');
             writer.line('        _out_ndt[0] = _result != nil ? 1 : 0');
             writer.line(
-              '        if let _v = _result { Swift.withUnsafeBytes(of: Int64((_v.timeIntervalSince1970 * 1000).rounded())) { UnsafeMutableRawPointer(_out_ndt + 1).copyMemory(from: \$0.baseAddress!, byteCount: 8) } }',
+              '        if let _v = _result { Swift.withUnsafeBytes(of: _nitroDateToMicros(_v)) { UnsafeMutableRawPointer(_out_ndt + 1).copyMemory(from: \$0.baseAddress!, byteCount: 8) } }',
             );
             writer.line('        var _obj = Dart_CObject()');
             writer.line('        _obj.type = Dart_CObject_kInt64');

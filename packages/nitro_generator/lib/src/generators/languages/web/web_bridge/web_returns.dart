@@ -13,10 +13,11 @@ void _emitResultDecode(
   BridgeFunction func,
   BridgeType type,
   String resVar,
-  String indent,
-) {
+  String indent, {
+  bool pointerIsDartInt = false,
+}) {
   final base = _bare(type.name);
-  w.line('${indent}final _p = dartI64($resVar);');
+  w.line('${indent}final _p = ${pointerIsDartInt ? '($resVar as num).toInt()' : 'dartI64($resVar)'};');
   // No blob at all (allocation failure): never read a tag at address 0.
   // In a block: the formatter wraps this long line, and a wrapped statement
   // without braces is a lint (curly_braces_in_flow_control_structures) in the
@@ -30,7 +31,7 @@ void _emitResultDecode(
   w.line('${i2}final _tag = _m.readBytes(_p, 1)[0];');
   // Tag 2: ok, and the value is null. Before the error branch, which takes
   // every other non-zero tag.
-  if (carrier case BlockCarrier(isNullable: true)) {
+  if (carrier case BlockCarrier(isNullable: true) || CustomCarrier(isNullable: true)) {
     w.line('${i2}if (_tag == 2) return NitroOk(null);');
   }
   w.line('${i2}if (_tag != 0) {');
@@ -41,7 +42,11 @@ void _emitResultDecode(
   final framed = '_m.readFramed(_p + 1)';
   final (String? reader, String value) = switch (carrier) {
     // Sent as a one-field record (BridgeSpec.resultWrapper): read the field.
-    WrappedCarrier() => ('r', dartWrappedResultRead(carrier)),
+    WrappedCarrier() => ('r', dartWrappedResultRead(carrier, spec)),
+    CustomCarrier(:final isNullable) => (
+      'r',
+      'const ${spec.customTypeByName(base)!.codecClass}().decode(r.readBlob())${isNullable ? '' : '!'}',
+    ),
     BlockCarrier() || RecordCarrier() => (null, _framedDecodeExpr(spec, type, framed)),
     ScalarCarrier(:final kind) => (
       '_r',
@@ -105,7 +110,7 @@ void _emitReturnDecode(
         return;
       }
       if (rtBase == 'DateTime') {
-        w.line('${indent}return DateTime.fromMillisecondsSinceEpoch(dartI64($resVar));');
+        w.line('${indent}return DateTime.fromMicrosecondsSinceEpoch(dartI64($resVar));');
       } else {
         w.line('${indent}return dartI64($resVar);');
       }
@@ -221,7 +226,7 @@ void _emitReturnDecode(
     w.line('${indent}final _bytes = _m.readBytes(_ptr, const ${ct.codecClass}().encodedSize);');
     w.line('${indent}_m.nitroFree(_ptr);');
     final bang = nullable ? '' : '!';
-    w.line('${indent}return const ${ct.codecClass}().decodeBytes(_bytes)$bang;');
+    w.line('${indent}return const ${ct.codecClass}().decode(_bytes)$bang;');
     return;
   }
   // Framed blobs (records, variants, maps, AnyMap, tuples, lists) are OWNED
@@ -243,10 +248,10 @@ void _decodeNullablePrim(CodeWriter w, BridgeSpec spec, String base, String resV
   w.line('${indent}final _bytes = _m.readBytes(_p, $size);');
   if (!borrowed) w.line('${indent}_m.nitroFree(_p);');
   if (base == 'DateTime') {
-    w.line('${indent}final _ms = const NitroIntWireCodec().decodeBytes(_bytes);');
-    w.line('${indent}return _ms != null ? DateTime.fromMillisecondsSinceEpoch(_ms) : null;');
+    w.line('${indent}final _ms = const NitroIntWireCodec().decode(_bytes);');
+    w.line('${indent}return _ms != null ? DateTime.fromMicrosecondsSinceEpoch(_ms) : null;');
   } else {
-    w.line('${indent}return const $codec().decodeBytes(_bytes);');
+    w.line('${indent}return const $codec().decode(_bytes);');
   }
 }
 
@@ -259,7 +264,7 @@ String _framedDecodeExpr(BridgeSpec spec, BridgeType type, String framedVar) {
   if (type.isTuple) {
     return '_nitroDecodeTuple_$base($framedVar)';
   }
-  if (type.isMap) {
+  if (type.isMap || base.startsWith('Map<')) {
     return '_nitroDecodeMapBytes${_mapHelperSuffix(spec, base)}($framedVar)';
   }
   if (type.recordListItemType != null) {

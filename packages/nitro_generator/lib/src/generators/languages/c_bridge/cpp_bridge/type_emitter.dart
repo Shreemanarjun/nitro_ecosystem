@@ -16,6 +16,12 @@ void _emitJniTypeHelpers(
     // packing) only frees the fields that were actually populated.
     writer.line('    ${st.name} result{};');
     for (final f in st.fields) {
+      if (spec.isHeapStructField(f)) {
+        // Encoded blob pointer fields are populated by language codecs; the
+        // JNI packer leaves them empty rather than guessing a foreign codec.
+        writer.line('    result.${f.name} = nullptr;');
+        continue;
+      }
       final isEnumField = enumNames.contains(bareTypeName(f.type.name));
       final isZeroCopyField = _isZeroCopy(st, f.name);
       final getter = isEnumField ? 'GetLongField' : _jniGetter(f.type.name);
@@ -198,6 +204,7 @@ void _emitJniTypeHelpers(
     }
     final ctorArgs = st.fields
         .map((f) {
+          if (spec.isHeapStructField(f)) return 'nullptr';
           if (StructGenerator.needsHasValue(f, structNames)) return 'j_${f.name}';
           final isEnum = enumNames.contains(bareTypeName(f.type.name));
           final isNestedStruct = structNames.contains(bareTypeName(f.type.name));
@@ -218,6 +225,7 @@ void _emitJniTypeHelpers(
         .join(', ');
     writer.line('    jobject result = env->NewObject(g_cls_${st.name}, g_ctor_${st.name}, $ctorArgs);');
     for (final f in st.fields) {
+      if (spec.isHeapStructField(f)) continue;
       if (StructGenerator.needsHasValue(f, structNames)) {
         writer.line('    if (j_${f.name}) env->DeleteLocalRef(j_${f.name});');
         continue;

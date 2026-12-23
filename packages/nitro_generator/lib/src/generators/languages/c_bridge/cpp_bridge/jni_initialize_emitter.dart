@@ -152,16 +152,7 @@ void _emitJniInitializeAndPostHelpers(
     for (final st in spec.structs) {
       final jniClass = '${spec.jniPackageOf(st.name)}/${st.name}';
 
-      final ctorSig =
-          '(${st.fields.map((f) {
-            final isEnum = enumNames.contains(bareTypeName(f.type.name));
-            final isNestedStruct = structNames.contains(bareTypeName(f.type.name));
-            if (StructGenerator.needsHasValue(f, structNames)) return _structFieldJniSig(f, structNames, _jniSigType);
-            if (isEnum) return 'J';
-            if (_isZeroCopy(st, f.name)) return 'Ljava/nio/ByteBuffer;';
-            if (isNestedStruct) return 'L${spec.jniPackageOf(bareTypeName(f.type.name))}/${bareTypeName(f.type.name)};';
-            return _jniSigType(f.type.name);
-          }).join('')})V';
+      final ctorSig = '(${st.fields.map((f) => _isZeroCopy(st, f.name) ? 'Ljava/nio/ByteBuffer;' : _jniStructFieldSig(spec, f, enumNames, structNames)).join('')})V';
       writer.line('    {');
       writer.line('        jclass local_cls_${st.name} = env->FindClass("$jniClass");');
       writer.line('        if (local_cls_${st.name} != nullptr) {');
@@ -169,13 +160,7 @@ void _emitJniInitializeAndPostHelpers(
       writer.line('            env->DeleteLocalRef(local_cls_${st.name});');
       writer.line('            g_ctor_${st.name} = env->GetMethodID(g_cls_${st.name}, "<init>", "$ctorSig");');
       for (final f in st.fields) {
-        final isEnum = enumNames.contains(bareTypeName(f.type.name));
-        final isZeroCopy = _isZeroCopy(st, f.name);
-        final isNestedStruct = structNames.contains(bareTypeName(f.type.name));
-        final sig =
-            StructGenerator.needsHasValue(f, structNames)
-                ? _structFieldJniSig(f, structNames, _jniSigType)
-                : (isEnum ? 'J' : (isZeroCopy ? 'Ljava/nio/ByteBuffer;' : (isNestedStruct ? 'L${spec.jniPackageOf(bareTypeName(f.type.name))}/${bareTypeName(f.type.name)};' : _jniSigType(f.type.name))));
+        final sig = _isZeroCopy(st, f.name) ? 'Ljava/nio/ByteBuffer;' : _jniStructFieldSig(spec, f, enumNames, structNames);
         writer.line('            g_fid_${st.name}_${f.name} = env->GetFieldID(g_cls_${st.name}, "${f.name}", "$sig");');
       }
       writer.line('        }');

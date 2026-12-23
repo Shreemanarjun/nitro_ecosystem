@@ -83,6 +83,18 @@ void _emitCppResultOk(CodeWriter writer, BridgeSpec spec, BridgeFunction func, S
         isNullable ? '        if (!_res.data) { NitroRecordWriter _w; return _nitro_desktop_result_blob(2, _w); }' : '        if (!_res.data) { return _nitro_desktop_result_err("${func.dartName} returned no value"); }',
       );
       tagBlock();
+    case CustomCarrier(:final isNullable):
+      final ct = spec.customTypeByName(bareTypeName(func.returnType.name))!;
+      writer.line('        uint8_t* _raw = (uint8_t*)$call;');
+      if (isNullable) {
+        writer.line('        if (!_raw) { NitroRecordWriter _w; return _nitro_desktop_result_blob(2, _w); }');
+      } else {
+        writer.line('        if (!_raw) { return _nitro_desktop_result_err("${func.dartName} returned no value"); }');
+      }
+      writer.line('        NitroRecordWriter _w;');
+      writer.line('        _w.writeBytes(_raw, ${ct.encodedSize});');
+      writer.line('        free(_raw);');
+      writer.line('        return _nitro_desktop_result_blob(0, _w);');
     // A nullable value, a list, typed data or a struct: the impl returns the
     // value itself and it is encoded as a one-field record
     // (BridgeSpec.resultWrapper), which is how Dart reads it back.
