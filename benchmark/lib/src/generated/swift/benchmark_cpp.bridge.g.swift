@@ -43,6 +43,9 @@ struct _BenchmarkPointC {
     return p
   }
 
+  static func freeOwnedFields(_ ptr: UnsafeMutablePointer<_BenchmarkPointC>) {
+  }
+
   func toSwift() -> BenchmarkPoint {
     return BenchmarkPoint(
       x: x,
@@ -75,6 +78,9 @@ struct _BenchmarkBoxC {
     let p = UnsafeMutablePointer<_BenchmarkBoxC>.allocate(capacity: 1)
     p.initialize(to: fromSwift(s))
     return p
+  }
+
+  static func freeOwnedFields(_ ptr: UnsafeMutablePointer<_BenchmarkBoxC>) {
   }
 
   func toSwift() -> BenchmarkBox {

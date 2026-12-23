@@ -59,6 +59,9 @@ struct _Vector3C {
     return p
   }
 
+  static func freeOwnedFields(_ ptr: UnsafeMutablePointer<_Vector3C>) {
+  }
+
   func toSwift() -> Vector3 {
     return Vector3(
       x: x,
@@ -95,6 +98,9 @@ struct _QuaternionC {
     let p = UnsafeMutablePointer<_QuaternionC>.allocate(capacity: 1)
     p.initialize(to: fromSwift(s))
     return p
+  }
+
+  static func freeOwnedFields(_ ptr: UnsafeMutablePointer<_QuaternionC>) {
   }
 
   func toSwift() -> Quaternion {
@@ -134,6 +140,9 @@ struct _BoundingBoxC {
     let p = UnsafeMutablePointer<_BoundingBoxC>.allocate(capacity: 1)
     p.initialize(to: fromSwift(s))
     return p
+  }
+
+  static func freeOwnedFields(_ ptr: UnsafeMutablePointer<_BoundingBoxC>) {
   }
 
   func toSwift() -> BoundingBox {
@@ -181,6 +190,21 @@ struct _PackageDimensionsC {
     return p
   }
 
+  static func freeOwnedFields(_ ptr: UnsafeMutablePointer<_PackageDimensionsC>) {
+    if let v = ptr.pointee.vector3 {
+      _Vector3C.freeOwnedFields(v)
+      v.deinitialize(count: 1)
+      v.deallocate()
+      ptr.pointee.vector3 = nil
+    }
+    if let v = ptr.pointee.quaternion {
+      _QuaternionC.freeOwnedFields(v)
+      v.deinitialize(count: 1)
+      v.deallocate()
+      ptr.pointee.quaternion = nil
+    }
+  }
+
   func toSwift() -> PackageDimensions {
     return PackageDimensions(
       length: length,
@@ -220,6 +244,9 @@ struct _RawDepthMapC {
     let p = UnsafeMutablePointer<_RawDepthMapC>.allocate(capacity: 1)
     p.initialize(to: fromSwift(s))
     return p
+  }
+
+  static func freeOwnedFields(_ ptr: UnsafeMutablePointer<_RawDepthMapC>) {
   }
 
   func toSwift() -> RawDepthMap {
