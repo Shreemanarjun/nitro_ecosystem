@@ -115,7 +115,7 @@ class CppHeaderGenerator {
     if (cStructs.isNotEmpty) nodes.add(CodeSnippet(cStructs));
 
     if (spec.isTypeOnly) {
-      return CodeFile(nodes).render();
+      return scopeCppTypeNames(CodeFile(nodes).render(), spec);
     }
 
     nodes.addAll(const [
@@ -341,7 +341,7 @@ class CppHeaderGenerator {
       CodeLine('#endif'),
     ]);
 
-    return CodeFile(nodes).render();
+    return scopeCppTypeNames(CodeFile(nodes).render(), spec);
   }
 
   static String _typeToC(String dartType) {

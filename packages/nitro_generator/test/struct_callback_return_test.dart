@@ -122,7 +122,7 @@ void main() {
 
   group('C++', () {
     test('the impl gets the struct by value; a record is still the raw block', () {
-      expect(CppInterfaceGenerator.generate(_spec(allCpp: true)), contains('virtual double sum(std::function<Point(int64_t)> pointAt, int64_t n) = 0;'));
+      expect(CppInterfaceGenerator.generate(_spec(allCpp: true)), contains('virtual double sum(std::function<geo_Point(int64_t)> pointAt, int64_t n) = 0;'));
       expect(CppInterfaceGenerator.generate(_spec(allCpp: true, returns: 'Config')), contains('virtual double sum(std::function<void*(int64_t)> pointAt, int64_t n) = 0;'));
     });
 

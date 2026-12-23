@@ -13,7 +13,9 @@ import '../../record_generator.dart';
 ///   - `shared_ptr<Hybrid${ClassName}>` factory for multi-instance support
 ///   - `NitroRecordWriter` / `NitroRecordReader` for binary codec
 class CppInterfaceGenerator {
-  static String generate(BridgeSpec spec) {
+  static String generate(BridgeSpec spec) => scopeCppTypeNames(_generateUnscoped(spec), spec);
+
+  static String _generateUnscoped(BridgeSpec spec) {
     if (!spec.hasCppImpl && !spec.webIsWasm) {
       return '// Not applicable: NativeImpl is not cpp for this module.\n';
     }

@@ -96,7 +96,11 @@ class KotlinGenerator {
 
     // Emit NitroAnyMap binary codec helper when any function or stream uses
     // NitroAnyMap.
-    final hasAnyMap = spec.functions.any((f) => f.returnType.isAnyMap || f.params.any((p) => p.type.isAnyMap)) || spec.properties.any((p) => p.type.isAnyMap) || spec.streams.any((s) => s.itemType.isAnyMap);
+    final hasAnyMap =
+        spec.functions.any((f) => f.returnType.isAnyMap || f.params.any((p) => p.type.isAnyMap)) ||
+        spec.properties.any((p) => p.type.isAnyMap) ||
+        spec.streams.any((s) => s.itemType.isAnyMap) ||
+        spec.structs.any((st) => st.fields.any((f) => f.type.isAnyMap || bareTypeName(f.type.name) == 'NitroAnyMap'));
     if (hasAnyMap) {
       _emitKotlinAnyMapHelper(writer);
     }
@@ -604,10 +608,27 @@ class KotlinGenerator {
     ];
 
     // A variant declared here needs this package's RecordReader/RecordWriter
-    // (not in the runtime AAR; module files emit their own copy).
-    if (spec.localVariants.isNotEmpty) {
+    // (not in the runtime AAR; module files emit their own copy). Map/custom
+    // struct codecs need the map helpers too.
+    final typeOnlyUsesMaps = KotlinMapEmitter.usesMaps(spec);
+    final typeOnlyHasAnyMap = spec.structs.any((st) => st.fields.any((f) => f.type.isAnyMap || bareTypeName(f.type.name) == 'NitroAnyMap'));
+    if (spec.localVariants.isNotEmpty || typeOnlyUsesMaps) {
       final helpers = CodeWriter();
-      _emitKotlinBridgeHelpers(helpers, hasVariantBridge: true, emitRecordHelpers: spec.nativeRecordTypes.isEmpty);
+      _emitKotlinBridgeHelpers(
+        helpers,
+        hasVariantBridge: spec.localVariants.isNotEmpty,
+        emitRecordHelpers: spec.nativeRecordTypes.isEmpty,
+      );
+      nodes.add(CodeSnippet(helpers.toString()));
+    }
+    if (typeOnlyUsesMaps) {
+      final helpers = CodeWriter();
+      KotlinMapEmitter.emitHelpers(helpers, spec);
+      nodes.add(CodeSnippet(helpers.toString()));
+    }
+    if (typeOnlyHasAnyMap) {
+      final helpers = CodeWriter();
+      _emitKotlinAnyMapHelper(helpers);
       nodes.add(CodeSnippet(helpers.toString()));
     }
 

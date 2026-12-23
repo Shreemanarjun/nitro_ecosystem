@@ -723,14 +723,14 @@ void main() {
 
     test('struct stream deep-clones per subscriber and releases failed posts', () {
       final mixed = CppBridgeGenerator.generate(_mixedSpec('events', BridgeType(name: 'Point'), structs: [_pointStruct]));
-      final start = mixed.indexOf('void HybridMod::emit_events(Point item)');
+      final start = mixed.indexOf('void HybridMod::emit_events(mod_Point item)');
       expect(start, isNot(-1));
       final body = mixed.substring(start, start + 1200);
       expect(body, contains('*st_ptr = _nitro_clone_Point(item);'));
       expect(body, contains('mod_release_Point(st_ptr);'));
 
       final direct = CppBridgeGenerator.generate(_cppDirectSpec(BridgeType(name: 'Point'), structs: [_pointStruct]));
-      final directStart = direct.indexOf('void HybridMod::emit_events(Point item)');
+      final directStart = direct.indexOf('void HybridMod::emit_events(mod_Point item)');
       expect(directStart, isNot(-1));
       final directBody = direct.substring(directStart, directStart + 1200);
       expect(directBody, contains('*st_ptr = _nitro_clone_Point(item);'));
@@ -740,7 +740,7 @@ void main() {
       final direct = CppBridgeGenerator.generate(
         _cppDirectSpec(_nullablePointType, structs: [_pointStruct]),
       );
-      final start = direct.indexOf('void HybridMod::emit_events(std::optional<Point> item)');
+      final start = direct.indexOf('void HybridMod::emit_events(std::optional<mod_Point> item)');
       expect(start, isNot(-1));
       final body = direct.substring(start, start + 1500);
       expect(body, contains('if (!item.has_value())'));

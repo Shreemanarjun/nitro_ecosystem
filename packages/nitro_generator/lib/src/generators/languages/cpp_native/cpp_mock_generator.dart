@@ -12,7 +12,9 @@ import 'cpp_interface_generator.dart';
 class CppMockGenerator {
   // ── Mock header ─────────────────────────────────────────────────────────────
 
-  static String generateMockHeader(BridgeSpec spec) {
+  static String generateMockHeader(BridgeSpec spec) => scopeCppTypeNames(_generateMockHeaderUnscoped(spec), spec);
+
+  static String _generateMockHeaderUnscoped(BridgeSpec spec) {
     if (!spec.hasCppImpl && !spec.webIsWasm) {
       return '// Not applicable: NativeImpl is not cpp for this module.\n';
     }
@@ -73,7 +75,9 @@ class CppMockGenerator {
 
   // ── Test starter ────────────────────────────────────────────────────────────
 
-  static String generateTestStarter(BridgeSpec spec) {
+  static String generateTestStarter(BridgeSpec spec) => scopeCppTypeNames(_generateTestStarterUnscoped(spec), spec);
+
+  static String _generateTestStarterUnscoped(BridgeSpec spec) {
     if (!spec.hasCppImpl && !spec.webIsWasm) {
       return '// Not applicable: NativeImpl is not cpp for this module.\n';
     }

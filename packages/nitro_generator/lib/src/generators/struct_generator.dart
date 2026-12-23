@@ -1,3 +1,4 @@
+import '../apple_system_names.dart';
 import '../bridge_spec.dart';
 import 'languages/kotlin/emitters/kotlin_map_emitter.dart';
 import 'languages/swift/emitters/swift_map_emitter.dart';
@@ -542,7 +543,9 @@ class StructGenerator {
     final s = CodeWriter();
     s.writeln('// --- Structs ---');
     for (final st in localStructs) {
-      final guard = 'NITRO_STRUCT_${st.name.toUpperCase()}_DEFINED';
+      final stem = spec.lib.replaceAll('-', '_');
+      final guarded = foundationNamesIos.contains(st.name) || foundationNamesMacosOnly.contains(st.name);
+      final guard = guarded ? 'NITRO_${stem.toUpperCase()}_STRUCT_${st.name.toUpperCase()}_DEFINED' : 'NITRO_STRUCT_${st.name.toUpperCase()}_DEFINED';
       s.writeln('#ifndef $guard');
       s.writeln('#define $guard');
       if (st.packed) s.writeln('#pragma pack(push, 1)');
@@ -567,7 +570,7 @@ class StructGenerator {
       s.writeln('#endif // $guard');
       s.writeln();
     }
-    return s.toString();
+    return scopeCppTypeNames(s.toString(), spec);
   }
 
   /// Generates Kotlin @Keep data classes for structs, including binary
@@ -603,6 +606,21 @@ class StructGenerator {
       s.writeln('            val buf = java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN)');
       s.writeln('            return decodeFrom(buf)');
       s.writeln('        }');
+      for (final f in st.fields) {
+        if (!spec.isHeapStructField(f)) continue;
+        final base = bareTypeName(f.type.name);
+        final String? ktType =
+            base == 'NitroAnyMap'
+                ? 'Map<String, Any?>'
+                : base.startsWith('Map<')
+                ? KotlinMapEmitter.mapFieldType(base, spec)
+                : null;
+        if (ktType == null) continue;
+        final encode = base == 'NitroAnyMap' ? 'NitroAnyMapCodec.encode(v)' : KotlinMapEmitter.mapFieldEncode(base, spec, 'v');
+        final decode = base == 'NitroAnyMap' ? 'NitroAnyMapCodec.decode(b)' : KotlinMapEmitter.mapFieldRead(base, spec, 'b');
+        s.writeln('        @JvmStatic fun __nitroEncode_${f.name}(v: $ktType): ByteArray = $encode');
+        s.writeln('        @JvmStatic fun __nitroDecode_${f.name}(b: ByteArray): $ktType = $decode');
+      }
       s.writeln('    }');
       s.writeln();
 
@@ -654,9 +672,9 @@ class StructGenerator {
     if (spec.isHeapStructField(f)) {
       String blobRead(String inner) => '{ val _len = buf.int; val _b = ByteArray(_len); buf.get(_b); $inner }()';
       if (spec.isCustomTypeName(base)) return blobRead('_b');
-      if (spec.isRecordName(base)) return blobRead('$base.decodeFrom(_b)');
+      if (spec.isRecordName(base)) return blobRead('$base.decode(_b)');
       if (spec.isVariantName(base)) return blobRead('run { val _bb = java.nio.ByteBuffer.wrap(_b).order(java.nio.ByteOrder.LITTLE_ENDIAN); _bb.getInt(); $base.fromReader(RecordReader(_bb)) }');
-      if (base == 'NitroAnyMap') return blobRead('Map<String, Any?>');
+      if (base == 'NitroAnyMap') return blobRead('NitroAnyMapCodec.decode(_b)');
       if (base.startsWith('Map<')) return blobRead(KotlinMapEmitter.mapFieldRead(base, spec, '_b'));
     }
     if (enumNames.contains(base)) return 'buf.long';
@@ -694,6 +712,7 @@ class StructGenerator {
     if (spec != null && spec.isHeapStructField(f)) {
       if (spec.isCustomTypeName(base)) return 'run { writeInt32($name.size); out.write($name) }';
       if (spec.isRecordName(base) || spec.isVariantName(base)) return 'run { val _eb = $name.encode(); writeInt32(_eb.size); out.write(_eb) }';
+      if (base == 'NitroAnyMap') return 'run { val _mb = NitroAnyMapCodec.encode($name); writeInt32(_mb.size); out.write(_mb) }';
       if (base.startsWith('Map<')) return 'run { val _mb = ${KotlinMapEmitter.mapFieldEncode(base, spec, name)}; writeInt32(_mb.size); out.write(_mb) }';
     }
     if (enumNames.contains(base)) return 'writeInt($name.toLong())';

@@ -319,6 +319,11 @@ class SwiftGenerator {
     final swiftStructs = StructGenerator.generateSwift(spec);
     if (swiftStructs.isNotEmpty) nodes.add(CodeSnippet(swiftStructs));
 
+    final mapHelpers = CodeWriter();
+    _emitSwiftMapHelpers(mapHelpers, spec);
+    _emitSwiftAnyMapHelpers(mapHelpers, spec);
+    if (mapHelpers.toString().trim().isNotEmpty) nodes.add(CodeSnippet(mapHelpers.toString()));
+
     final swiftRecords = RecordGenerator.generateSwift(spec);
     if (swiftRecords.isNotEmpty) nodes.add(CodeSnippet(swiftRecords));
 

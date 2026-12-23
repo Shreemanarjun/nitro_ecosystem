@@ -206,7 +206,9 @@ backend.
 - **Callbacks:** void callbacks remain `NativeCallable.listener` and are allowed on `@nitroAsync`/`@NitroNativeAsync`; value-returning callbacks on async worker bridges are rejected with E016 instead of aborting across isolates.
 - **Custom codecs:** one byte codec contract (`NitroByteCodec<T>` with `encode`/`decode`; `NitroWireCodec<T>` implements it, `NitroFfiCodec<T>` is the native alias) works on native and web.
 - **Streams:** `LazyRecordList` and other consuming decoders own their block without the stream wrapper double-freeing it; stream cancel uses an in-flight post barrier before release.
-- **Identifiers:** enum constants and generated C++ helpers are module-prefixed to avoid Foundation/global collisions.
+- **Identifiers:** Foundation-colliding C/C++ type names, their include guards and enum constants, plus generated C++ helper names, are module-prefixed to avoid Foundation/global collisions; generated headers can follow Foundation/UIKit imports.
+- **Non-flat struct fields:** Kotlin/Swift struct codecs, C++ inline struct codecs and JNI pack/unpack now encode, decode, clone, release and free maps, `NitroAnyMap`, records, variants, custom types and nested structs (no nullptr stubs). C++ compile gates cover the all-C++ and wasm paths.
+- **Stream release race:** a permanent C++ probe (`packages/nitro/test/completion_batch_release_race_test.dart`) verifies `uncoalesce` waits for an in-flight synchronous post so an owned item is delivered before the release sentinel.
 - **`AnyNativeObject`:** instance ids are packed as `[16-bit module scope][47-bit local id]`, keeping the int64 wire and `-1` null sentinel while avoiding cross-module registry collisions (16-bit scope + 47-bit local limit).
 
 ## Known Limitations (Open)
@@ -297,10 +299,8 @@ abstract class Counter {
 **Tests:** 18 unit tests in `test/nitro_custom_type_test.dart`.  
 **Merged:** 2026-06-29.
 
-### L17 — Foundation type names outside the generated bridge ⚠️
-**Status:** A `@HybridStruct` / `@HybridEnum` named after a Foundation type (`Point`, `Size`, `Rect`, `Style`, …) compiles in the generated bridge under SwiftPM (0.8.8). It does not compile in a file that imports Foundation or UIKit before a generated header.  
-**Reason:** The bridge renames Foundation's own names while it imports it. A file that has already imported Foundation holds the system type, so `<lib>.bridge.g.h` / `<lib>.native.g.h` then redefine it. That is your own `.mm` implementation of a `NativeImpl.cpp` module, and every file of a CocoaPods build, whose prefix header imports UIKit first.  
-**Workaround:** Rename the type, or wrap the framework imports in your file the way the bridge does: `#define Point NitroSystem_Point`, the `#import`s, `#undef Point`, then the generated header.
+### L17 — Foundation type names outside the generated bridge ✅
+**Status:** Fixed. A `@HybridStruct` / `@HybridEnum` / `@HybridRecord` / `@NitroVariant` named after a Foundation type (`Point`, `Size`, `Rect`, `Style`, `Duration`, …) is now emitted with a module prefix (`geo_Point`, `geo_Size`, `geo_Style`, `geo_Duration`), its C guard and enum constants are module-scoped, and all generated references and helper names use the scoped spellings. Generated headers can therefore be included after Foundation/UIKit in user `.mm` files and CocoaPods prefix headers.
 
 ---
 
@@ -314,5 +314,5 @@ abstract class Counter {
 | ~~L10~~ | ~~`Map<String, @HybridStruct>`~~ (flat structs; others stay refused) | N/A | ✅ Done |
 | ~~L12~~ | ~~Tuple types `(A, B, C)`~~ | ~~**Gap vs RN**~~ | ✅ Done |
 | ~~L13~~ | ~~`uint64_t` scalar~~ | ~~**Gap vs RN**~~ | ✅ Done |
-| L17 | Foundation type names (`Point`, `Size`, …) clash in a file that imports Foundation before a generated header | N/A | Low |
+| ~~L17~~ | ~~Foundation type names (`Point`, `Size`, …) clash in a file that imports Foundation before a generated header~~ | N/A | ✅ Done |
 | L18 | Callback nullable primitive returns use sentinels (`Int64.min`, NaN, `-1`); web `@nitroAsync` runs inline, web `@zeroCopy` is a copy, and dart2js `int` is 53-bit | N/A | Low |

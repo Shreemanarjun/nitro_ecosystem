@@ -75,6 +75,13 @@ class KotlinVariantEmitter {
           writer.line('}');
         });
         writer.line('}');
+        writer.line('@JvmStatic fun decode(bytes: ByteArray): $name {');
+        writer.indent(() {
+          writer.line('val _bb = java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN)');
+          writer.line('_bb.getInt()');
+          writer.line('return fromReader(RecordReader(_bb))');
+        });
+        writer.line('}');
       });
       writer.line('}');
 

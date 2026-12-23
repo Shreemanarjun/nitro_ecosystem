@@ -1,5 +1,6 @@
 import 'package:nitro_annotations/nitro_annotations.dart';
 
+import 'apple_system_names.dart';
 import 'map_wire.dart';
 
 /// Discriminated kind for a [BridgeType], derived from its boolean flags.
@@ -28,6 +29,80 @@ enum BridgeTypeKind {
   anyNativeObject, // AnyNativeObject — opaque int64_t instance ID (RN Nitro AnyHybridObject)
   customType, // @NitroCustomType — user-codec uint8_t* type (RN Nitro CustomType<T>)
   tuple, // @NitroTuple positional record — Dart 3 (A, B, C) — same wire as @HybridRecord
+}
+
+/// Prefixes every declared C/C++ type name (structs, enums, records, variants)
+/// with the module stem using whole-identifier boundaries. Applied to every
+/// generated C/C++ artifact so Foundation/global names such as `Point`,
+/// `Size`, `Duration` and `Style` never collide across modules.
+String scopeCppTypeNames(String source, BridgeSpec spec) {
+  final stem = spec.lib.replaceAll('-', '_');
+  bool collides(String name) => foundationNamesIos.contains(name) || foundationNamesMacosOnly.contains(name);
+  final variants = [
+    for (final v in spec.variants)
+      if (collides(v.name)) v,
+  ];
+  final names =
+      <String>{
+          for (final st in spec.structs)
+            if (collides(st.name)) st.name,
+          for (final e in spec.enums)
+            if (collides(e.name)) e.name,
+          for (final r in spec.recordTypes)
+            if (collides(r.name)) r.name,
+          for (final v in variants) v.name,
+          for (final v in variants)
+            for (final c in v.cases) c.name,
+        }.toList()
+        ..sort((a, b) => b.length.compareTo(a.length));
+  if (names.isEmpty) return source;
+  final patterns = [for (final name in names) (name, RegExp('(?<![A-Za-z0-9_])${RegExp.escape(name)}(?![A-Za-z0-9_])'))];
+  String renameCode(String code) {
+    var r = code;
+    for (final (name, re) in patterns) {
+      if (name.isEmpty || name.startsWith('${stem}_')) continue;
+      r = r.replaceAll(re, '${stem}_$name');
+    }
+    return r;
+  }
+
+  final out = StringBuffer();
+  var i = 0;
+  var segmentStart = 0;
+  while (i < source.length) {
+    // Preprocessor lines are left intact: Foundation's rename workaround uses
+    // `#define Point NitroSystem_Point`, and guards/macros are not C++ types.
+    if (i == 0 || source.codeUnitAt(i - 1) == 10) {
+      final lineEnd = source.indexOf('\n', i);
+      final end = lineEnd < 0 ? source.length : lineEnd;
+      final line = source.substring(i, end);
+      if (line.trimLeft().startsWith('#')) {
+        if (segmentStart < i) out.write(renameCode(source.substring(segmentStart, i)));
+        out.write(line);
+        i = end;
+        segmentStart = i;
+        continue;
+      }
+    }
+    if (source.codeUnitAt(i) == 34 /* " */ ) {
+      if (segmentStart < i) out.write(renameCode(source.substring(segmentStart, i)));
+      final start = i++;
+      while (i < source.length) {
+        final c = source.codeUnitAt(i++);
+        if (c == 92 /* \ */ && i < source.length) {
+          i++;
+        } else if (c == 34) {
+          break;
+        }
+      }
+      out.write(source.substring(start, i));
+      segmentStart = i;
+      continue;
+    }
+    i++;
+  }
+  if (segmentStart < source.length) out.write(renameCode(source.substring(segmentStart)));
+  return out.toString();
 }
 
 /// Packed `AnyNativeObject` reference layout: `[16-bit module scope][47-bit

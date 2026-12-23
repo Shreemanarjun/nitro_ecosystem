@@ -50,6 +50,15 @@ void _emitJniSwiftPrologue(
     writer.line('static jmethodID g_ctor_${st.name} = nullptr;');
     for (final f in st.fields) {
       writer.line('static jfieldID g_fid_${st.name}_${f.name} = nullptr;');
+      if (!spec.isHeapStructField(f)) continue;
+      final base = bareTypeName(f.type.name);
+      if (spec.isRecordName(base) || spec.isVariantName(base)) {
+        writer.line('static jclass g_cls_${st.name}_${f.name} = nullptr;');
+      }
+      if (spec.isRecordName(base) || spec.isVariantName(base) || base.startsWith('Map<') || base == 'NitroAnyMap') {
+        writer.line('static jmethodID g_mid_${st.name}_${f.name}_enc = nullptr;');
+        writer.line('static jmethodID g_mid_${st.name}_${f.name}_dec = nullptr;');
+      }
     }
   }
   writer.blankLine();

@@ -17,7 +17,7 @@ class KotlinMapEmitter {
       spec.properties.any((p) => _isStringMap(p.type)) ||
       spec.streams.any((s) => _isStringMap(s.itemType)) ||
       spec.recordTypes.any((r) => r.fields.any((f) => _fieldIsStringMap(f))) ||
-      spec.structs.any((st) => st.fields.any((f) => f.type.name.startsWith('Map<String,')));
+      spec.structs.any((st) => st.fields.any((f) => f.type.name.startsWith('Map<String,') || bareTypeName(f.type.name) == 'NitroAnyMap'));
 
   static bool _fieldIsStringMap(BridgeRecordField f) =>
       (f.kind == RecordFieldKind.map && f.dartType.startsWith('Map<String,')) || (f.kind == RecordFieldKind.listMap && (f.itemTypeName ?? f.dartType).startsWith('Map<String,'));

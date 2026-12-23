@@ -1,3 +1,4 @@
+import '../apple_system_names.dart';
 import '../bridge_spec.dart';
 import 'code_writer.dart';
 
@@ -61,7 +62,9 @@ class EnumGenerator {
     final s = CodeWriter();
     s.writeln('// --- Enums ---');
     for (final e in enums) {
-      final guard = 'NITRO_ENUM_${e.name.toUpperCase()}_DEFINED';
+      final stem = spec.lib.replaceAll('-', '_');
+      final guarded = foundationNamesIos.contains(e.name) || foundationNamesMacosOnly.contains(e.name);
+      final guard = guarded ? 'NITRO_${stem.toUpperCase()}_ENUM_${e.name.toUpperCase()}_DEFINED' : 'NITRO_ENUM_${e.name.toUpperCase()}_DEFINED';
       s.writeln('#ifndef $guard');
       s.writeln('#define $guard');
       s.writeln('typedef enum {');
@@ -75,7 +78,7 @@ class EnumGenerator {
       s.writeln('#endif // $guard');
       s.writeln();
     }
-    return s.toString();
+    return scopeCppTypeNames(s.toString(), spec);
   }
 
   /// Generates Kotlin enum classes. Skips imported enums (declared in other bridge file).

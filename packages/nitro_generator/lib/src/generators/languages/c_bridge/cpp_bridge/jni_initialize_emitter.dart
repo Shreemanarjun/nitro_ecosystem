@@ -162,6 +162,22 @@ void _emitJniInitializeAndPostHelpers(
       for (final f in st.fields) {
         final sig = _isZeroCopy(st, f.name) ? 'Ljava/nio/ByteBuffer;' : _jniStructFieldSig(spec, f, enumNames, structNames);
         writer.line('            g_fid_${st.name}_${f.name} = env->GetFieldID(g_cls_${st.name}, "${f.name}", "$sig");');
+        if (!spec.isHeapStructField(f)) continue;
+        final base = bareTypeName(f.type.name);
+        if (spec.isRecordName(base) || spec.isVariantName(base)) {
+          final cls = '${spec.jniPackageOf(base)}/$base';
+          writer.line('            {');
+          writer.line('                jclass _c = env->FindClass("$cls");');
+          writer.line('                if (_c) { g_cls_${st.name}_${f.name} = (jclass)env->NewGlobalRef(_c); env->DeleteLocalRef(_c); }');
+          writer.line('            }');
+          writer.line('            if (g_cls_${st.name}_${f.name}) {');
+          writer.line('                g_mid_${st.name}_${f.name}_enc = env->GetMethodID(g_cls_${st.name}_${f.name}, "encode", "()[B");');
+          writer.line('                g_mid_${st.name}_${f.name}_dec = env->GetStaticMethodID(g_cls_${st.name}_${f.name}, "decode", "([B)L$cls;");');
+          writer.line('            }');
+        } else if (base.startsWith('Map<') || base == 'NitroAnyMap') {
+          writer.line('            g_mid_${st.name}_${f.name}_enc = env->GetStaticMethodID(g_cls_${st.name}, "__nitroEncode_${f.name}", "(Ljava/util/Map;)[B");');
+          writer.line('            g_mid_${st.name}_${f.name}_dec = env->GetStaticMethodID(g_cls_${st.name}, "__nitroDecode_${f.name}", "([B)Ljava/util/Map;");');
+        }
       }
       writer.line('        }');
       writer.line('    }');

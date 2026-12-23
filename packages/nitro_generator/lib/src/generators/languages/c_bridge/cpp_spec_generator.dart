@@ -111,7 +111,7 @@ class CppSpecGenerator {
 
     w.line('} // namespace nitro');
 
-    return w.toString();
+    return scopeCppTypeNames(w.toString(), spec);
   }
 
   // ── Variant alias ──────────────────────────────────────────────────────

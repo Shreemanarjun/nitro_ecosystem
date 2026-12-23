@@ -23,7 +23,11 @@ String _generateSwiftRecords(BridgeSpec spec, {bool emitBoilerplate = true}) {
   final needsBoilerplateForVariants = emitBoilerplate && spec.localVariants.isNotEmpty;
   // So does the map codec: a module whose only bridged containers are maps
   // still needs the reader and writer.
-  final needsBoilerplateForMaps = emitBoilerplate && (spec.functions.any((f) => f.returnType.isMap || f.params.any((p) => p.type.isMap)) || spec.properties.any((p) => p.type.isMap));
+  final needsBoilerplateForMaps =
+      emitBoilerplate &&
+      (spec.functions.any((f) => f.returnType.isMap || f.params.any((p) => p.type.isMap)) ||
+          spec.properties.any((p) => p.type.isMap) ||
+          spec.structs.any((st) => st.fields.any((f) => f.type.name.startsWith('Map<String,'))));
   // Early exit only when there is truly nothing to generate.
   if (localRecords.isEmpty && referencedStructs.isEmpty && !needsBoilerplateForVariants && !needsBoilerplateForMaps) return '';
 
@@ -40,14 +44,14 @@ String _generateSwiftRecords(BridgeSpec spec, {bool emitBoilerplate = true}) {
     // Comma as a JOINER, never a per-argument suffix: a trailing comma in an
     // argument list is Swift 6.1+ syntax (SE-0439) and fails to parse on
     // Xcode <= 16.2 toolchains (issue #22).
-    s.writeln(st.fields.map((f) => '      ${f.name}: ${_swiftStructReadExpr(f, enumNames, structNames)}').join(',\n'));
+    s.writeln(st.fields.map((f) => '      ${f.name}: ${_swiftStructReadExpr(f, enumNames, structNames, spec)}').join(',\n'));
     s.writeln('    )');
     s.writeln('  }');
     s.writeln();
 
     s.writeln('  public func writeFields(_ writer: NitroRecordWriter) {');
     for (final f in st.fields) {
-      _swiftStructWriteStmt(s, f, enumNames, structNames, st);
+      _swiftStructWriteStmt(s, f, enumNames, structNames, st, spec);
     }
     s.writeln('  }');
     s.writeln('}');
@@ -443,36 +447,110 @@ String _swiftWriterCall(String base, String expr) {
   }
 }
 
-String _swiftStructReadExpr(BridgeField f, Set<String> enumNames, Set<String> structNames) {
+String _swiftStructReadExpr(BridgeField f, Set<String> enumNames, Set<String> structNames, BridgeSpec spec) {
   final base = bareTypeName(f.type.name);
-  if (enumNames.contains(base)) return '$base(rawValue: Int(r.readInt()))!';
-  if (structNames.contains(base)) return '$base.fromReader(r)';
-  if (base == 'Uint8List' && f.zeroCopy) {
-    return 'r.readBlobAsPointer()';
+  final nullable = f.type.name.endsWith('?');
+  String inner;
+  if (enumNames.contains(base)) {
+    inner = '$base(rawValue: Int(r.readInt()))!';
+  } else if (structNames.contains(base)) {
+    inner = '$base.fromReader(r)';
+  } else if (spec.isCustomTypeName(base)) {
+    inner = 'Array(r.readBlob())';
+  } else if (spec.isRecordName(base) || spec.isVariantName(base)) {
+    inner =
+        '({ let _d = r.readBlob(); return _d.withUnsafeBytes { _p -> $base in let _q = UnsafeMutablePointer<UInt8>.allocate(capacity: _d.count); _q.initialize(from: _p.bindMemory(to: UInt8.self).baseAddress!, count: _d.count); defer { _q.deallocate() }; return $base.fromReader(NitroRecordReader(ptr: _q)) } })()';
+  } else if (base == 'NitroAnyMap') {
+    inner = '({ let _d = r.readBlob(); return _d.withUnsafeBytes { _p in _nitroDecodeAnyMapBinary(UnsafeMutablePointer(mutating: _p.bindMemory(to: UInt8.self).baseAddress!)) } })()';
+  } else if (base.startsWith('Map<')) {
+    inner = SwiftMapEmitter.mapFieldRead(base, spec, 'r.readBlob()');
+  } else if (f.type.isTypedData) {
+    if (f.zeroCopy && base == 'Uint8List') {
+      inner = 'r.readBlobAsPointer()';
+    } else {
+      inner = _swiftStructTypedDataRead(base);
+    }
+  } else {
+    inner = _swiftReadCall(base);
   }
-  return _swiftReadCall(base);
+  return nullable ? 'r.readNullTag() ? nil : $inner' : inner;
 }
 
-void _swiftStructWriteStmt(CodeWriter s, BridgeField f, Set<String> enumNames, Set<String> structNames, BridgeStruct st) {
+String _swiftStructTypedDataRead(String base) {
+  switch (base) {
+    case 'Uint8List':
+    case 'Int8List':
+      return 'r.readBlob()';
+    case 'Int16List':
+    case 'Uint16List':
+      return 'r.readArray(of: Int16.self)';
+    case 'Int32List':
+    case 'Uint32List':
+      return 'r.readArray(of: Int32.self)';
+    case 'Int64List':
+    case 'Uint64List':
+      return 'r.readArray(of: Int64.self)';
+    case 'Float32List':
+      return 'r.readArray(of: Float.self)';
+    case 'Float64List':
+      return 'r.readArray(of: Double.self)';
+    default:
+      return 'r.readBlob()';
+  }
+}
+
+void _swiftStructWriteStmt(CodeWriter s, BridgeField f, Set<String> enumNames, Set<String> structNames, BridgeStruct st, BridgeSpec spec) {
   final base = bareTypeName(f.type.name);
+  final nullable = f.type.name.endsWith('?');
+  final v = nullable ? 'val' : f.name;
+  final lines = <String>[];
+  void emit(String line) => lines.add(line);
   if (enumNames.contains(base)) {
-    s.writeln('    writer.writeInt(Int64(${f.name}.rawValue))');
+    emit('writer.writeInt(Int64($v.rawValue))');
   } else if (structNames.contains(base)) {
-    s.writeln('    ${f.name}.writeFields(writer)');
-  } else {
-    if (base == 'Uint8List' && f.zeroCopy) {
+    emit('$v.writeFields(writer)');
+  } else if (spec.isCustomTypeName(base)) {
+    emit('writer.writeBlob(Data($v))');
+  } else if (spec.isRecordName(base)) {
+    emit('let _rp = $v.toNative()!; writer.writeBlob(Data(bytes: _rp, count: 4 + Int(Int32(littleEndian: _rp.withMemoryRebound(to: Int32.self, capacity: 1) { \$0.pointee })))); free(_rp)');
+  } else if (spec.isVariantName(base)) {
+    emit('let _vp = $v.toNative()!; writer.writeBlob(Data(bytes: _vp, count: 4 + Int(Int32(littleEndian: _vp.withMemoryRebound(to: Int32.self, capacity: 1) { \$0.pointee })))); free(_vp)');
+  } else if (base == 'NitroAnyMap') {
+    emit('let _ap = _nitroEncodeAnyMapBinary($v)!; let _an = 4 + Int(Int32(littleEndian: _ap.withMemoryRebound(to: Int32.self, capacity: 1) { \$0.pointee })); writer.writeBlob(Data(bytes: _ap, count: _an)); free(_ap)');
+  } else if (base.startsWith('Map<')) {
+    emit('writer.writeBlob(${SwiftMapEmitter.mapFieldEncodeData(base, spec, v)})');
+  } else if (f.type.isTypedData) {
+    if (f.zeroCopy && base == 'Uint8List') {
       final countField = st.fields.firstWhere(
         (cf) => ['stride', 'length', 'size', 'count'].contains(cf.name),
         orElse: () => st.fields.first,
       );
       final countExpr = 'Int(${countField.name})';
-      s.writeln('    if let ptr = ${f.name} {');
-      s.writeln('        writer.writeBlob(Data(bytes: ptr, count: $countExpr))');
-      s.writeln('    } else {');
-      s.writeln('        writer.writeInt32(0)');
-      s.writeln('    }');
+      emit('if let ptr = $v { writer.writeBlob(Data(bytes: ptr, count: $countExpr)) } else { writer.writeInt32(0) }');
     } else {
-      s.writeln('    writer.${_swiftWriterCall(base, f.name)}');
+      emit(_swiftTypedDataWrite(base, v, 'writer'));
+    }
+  } else if (base == 'String') {
+    emit('writer.writeString($v)');
+  } else if (base == 'double') {
+    emit('writer.writeDouble($v)');
+  } else if (base == 'bool') {
+    emit('writer.writeBool($v)');
+  } else if (base == 'DateTime') {
+    emit('writer.writeInt(_nitroDateToMicros($v))');
+  } else {
+    emit('writer.writeInt($v)');
+  }
+  if (nullable) {
+    s.writeln('    writer.writeNullTag(${f.name} == nil)');
+    s.writeln('    if let val = ${f.name} {');
+    for (final l in lines) {
+      s.writeln('        $l');
+    }
+    s.writeln('    }');
+  } else {
+    for (final l in lines) {
+      s.writeln('    $l');
     }
   }
 }

@@ -18,7 +18,11 @@ void _emitSwiftMapHelpers(CodeWriter writer, BridgeSpec spec) {
 /// `dict[k] = nil` deletes the key in a `[String: Any]` dictionary instead of
 /// storing a null value — Kotlin's `Map<String, Any?>` has no such gotcha.
 void _emitSwiftAnyMapHelpers(CodeWriter writer, BridgeSpec spec) {
-  final hasAnyMap = spec.functions.any((f) => f.returnType.isAnyMap || f.params.any((p) => p.type.isAnyMap)) || spec.properties.any((p) => p.type.isAnyMap) || spec.streams.any((s) => s.itemType.isAnyMap);
+  final hasAnyMap =
+      spec.functions.any((f) => f.returnType.isAnyMap || f.params.any((p) => p.type.isAnyMap)) ||
+      spec.properties.any((p) => p.type.isAnyMap) ||
+      spec.streams.any((s) => s.itemType.isAnyMap) ||
+      spec.structs.any((st) => st.fields.any((f) => f.type.isAnyMap || bareTypeName(f.type.name) == 'NitroAnyMap'));
   if (!hasAnyMap) return;
   writer.line('// NitroAnyMap binary codec — [4B payload_len][4B count][entries: [4B kLen][kBytes][NitroAnyValue]]');
   writer.line('// NitroAnyValue wire: [1B tag][value]. Tags: 0=null 1=bool 2=int64 3=float64 4=string 5=list 6=object.');

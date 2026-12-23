@@ -116,7 +116,7 @@ void _emitStructFieldReleases(
   bool isOwnedString(BridgeField f) => bareTypeName(f.type.name) == 'String';
 
   final needsFieldFrees = st.fields.any(
-    (f) => isOwnedString(f) || isNestedStruct(f) || isOwnedTypedData(f),
+    (f) => isOwnedString(f) || isNestedStruct(f) || isOwnedTypedData(f) || spec.isHeapStructField(f),
   );
   if (!needsFieldFrees) return;
 

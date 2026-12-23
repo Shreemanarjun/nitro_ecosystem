@@ -52,9 +52,12 @@ part 'cpp_bridge/cpp_result_emitter.dart';
 /// | `worker_dispatch.dart`       | async completion: batch, `_dispatch`, `_fnf`       |
 /// | `cpp_background_emitter.dart`| `@NitroEntryPoint` background exports              |
 class CppBridgeGenerator {
-  static String generate(BridgeSpec spec) => runZoned(
-    () => _generate(spec),
-    zoneValues: {_jniTypeLibsZoneKey: spec.importedTypeLibs},
+  static String generate(BridgeSpec spec) => scopeCppTypeNames(
+    runZoned(
+      () => _generate(spec),
+      zoneValues: {_jniTypeLibsZoneKey: spec.importedTypeLibs},
+    ),
+    spec,
   );
 
   static String _generate(BridgeSpec spec) {
