@@ -91,6 +91,25 @@ void main() {
     expect(out, contains('writer.writeBlob('));
   });
 
+  test('Swift struct ABI shadow encodes and decodes non-flat fields', () {
+    final out = StructGenerator.generateSwift(_spec());
+    expect(out, contains('_nitroEncodeAnyMapBinary(s.anything)'));
+    expect(out, contains('_nitroDecodeAnyMapBinary(anything!)'));
+    expect(out, contains('s.config.toNative()'));
+    expect(out, contains('Config.fromReader(NitroRecordReader(ptr: config!))'));
+    expect(out, contains('Event.fromReader(NitroRecordReader(ptr: event!))'));
+    expect(out, contains('_nitroEncodeMap(s.counts'));
+  });
+
+  test('Dart struct FFI proxy decodes variants through the pure reader extension', () {
+    final out = StructGenerator.generateDartProxies(_spec());
+    expect(
+      out,
+      contains('EventVariantExt.fromReader(RecordReader.fromNative(_native.ref.event))'),
+    );
+    expect(out, isNot(contains('VariantExt.fromNative')));
+  });
+
   test('JNI pack/unpack handles heap struct fields instead of nullptr stubs', () {
     final out = CppBridgeGenerator.generate(_spec());
     // Pack: custom byte array copy, map helper call, record encode call.

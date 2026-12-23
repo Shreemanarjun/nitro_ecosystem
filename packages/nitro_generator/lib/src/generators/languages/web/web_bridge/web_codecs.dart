@@ -1,6 +1,5 @@
 part of '../web_bridge_generator.dart';
 
-
 ({String key, String value})? _webParseMap(String name) {
   final t = name.endsWith('?') ? name.substring(0, name.length - 1) : name;
   if (!t.startsWith('Map<') || !t.endsWith('>')) return null;

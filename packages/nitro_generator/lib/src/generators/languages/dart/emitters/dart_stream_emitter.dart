@@ -34,9 +34,10 @@ void _emitStreamImpls(CodeWriter writer, BridgeSpec spec) {
         final nullAction = isNullable ? 'return null' : "throw StateError('Received null event on non-nullable stream ${stream.dartName}')";
         // LazyRecordList adopts the block and frees it with its finalizer;
         // copy decoders leave ownership with the stream wrapper.
-        unpackExpr = isLazyRecordListType(stream.itemType)
-            ? '(message) { if (message == null) { $nullAction; } final rawPtr = Pointer<Uint8>.fromAddress(message as int); return $decodeExpr; }'
-            : '(message) { if (message == null) { $nullAction; } final rawPtr = Pointer<Uint8>.fromAddress(message as int); try { return $decodeExpr; } finally { _nitroFree(rawPtr); } }';
+        unpackExpr =
+            isLazyRecordListType(stream.itemType)
+                ? '(message) { if (message == null) { $nullAction; } final rawPtr = Pointer<Uint8>.fromAddress(message as int); return $decodeExpr; }'
+                : '(message) { if (message == null) { $nullAction; } final rawPtr = Pointer<Uint8>.fromAddress(message as int); try { return $decodeExpr; } finally { _nitroFree(rawPtr); } }';
         streamItemType = baseItemType; // nullable suffix added by isNullable check at stream signature
       case _ when isStruct || isStructBase:
         // Zero-copy path: ${baseItemType}Proxy extends ${baseItemType} and overrides every

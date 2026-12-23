@@ -459,7 +459,7 @@ String _inferListMapItem(String listType) {
 }
 
 String _decodeVariantField(String base, bool nullable) {
-  return 'using((a) { final b = r.readBlob(); final p = a<Uint8>(b.length); p.asTypedList(b.length).setAll(0, b); return ${base}VariantExt.fromNative(p); })';
+  return '(() { final b = r.readBlob(); return ${base}VariantExt.fromReader(RecordReaderBase.fromFramedBytes(b)); })()';
 }
 
 /// How Dart reads a `@NitroResult` value sent in a result wrapper: the
@@ -711,8 +711,8 @@ String _dartStructEncodeRecord(String v) =>
     'using((a) { final _w = RecordWriter.acquire(); try { $v.writeFields(_w); final _p = _w.toNative(a); return Uint8List.fromList(_p.asTypedList(_p.cast<Int32>().value + 4)); } finally { RecordWriter.release(_w); } })';
 
 String _dartStructDecodeFramed(String base, bool variant, String bytesExpr) {
-  final decode = variant ? '${base}VariantExt.fromNative(p)' : '${base}RecordExt.fromReader(RecordReader.fromNative(p))';
-  return 'using((a) { final b = $bytesExpr; final p = a<Uint8>(b.length); p.asTypedList(b.length).setAll(0, b); return $decode; })';
+  final ext = variant ? '${base}VariantExt' : '${base}RecordExt';
+  return '(() { final b = $bytesExpr; return $ext.fromReader(RecordReaderBase.fromFramedBytes(b)); })()';
 }
 
 /// Dart read expression for one field of a @HybridStruct embedded in a record.

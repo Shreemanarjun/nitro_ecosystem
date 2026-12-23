@@ -53,7 +53,7 @@ String _structHeapDecodeExpr(BridgeSpec spec, BridgeField f, String ptrExpr) {
   } else if (spec.isRecordName(base)) {
     dec = '${base}RecordExt.fromReader(RecordReader.fromNative($ptrExpr))';
   } else if (spec.isVariantName(base)) {
-    dec = '${base}VariantExt.fromNative($ptrExpr)';
+    dec = '${base}VariantExt.fromReader(RecordReader.fromNative($ptrExpr))';
   } else if (base == 'NitroAnyMap') {
     dec = 'nitroAnyMapFromNative($ptrExpr)';
   } else {
@@ -1017,13 +1017,25 @@ class StructGenerator {
   /// Swift expression to convert a Swift struct field value → C shadow field.
   static String _swiftFromSwiftExpr(BridgeField f, Set<String> enumNames, Set<String> structNames, BridgeSpec spec) {
     final base = bareTypeName(f.type.name);
+    final nullable = f.type.name.endsWith('?');
     if (f.type.isTypedData && !f.zeroCopy) return '_buf_${f.name}';
     if (f.type.isTypedData && f.zeroCopy) return 's.${f.name}';
     if (spec.isHeapStructField(f)) {
+      final v = nullable ? 's.${f.name}!' : 's.${f.name}';
       String dataToPtr(String dataExpr) => '({ let _d = $dataExpr; let _p = UnsafeMutablePointer<UInt8>.allocate(capacity: _d.count); _d.copyBytes(to: _p, count: _d.count); return _p })()';
-      if (spec.isCustomTypeName(base)) return dataToPtr('Data(s.${f.name})');
-      if (spec.isRecordName(base) || spec.isVariantName(base)) return 's.${f.name}.toNative()';
-      if (base.startsWith('Map<')) return dataToPtr(SwiftMapEmitter.mapFieldEncodeData(base, spec, 's.${f.name}'));
+      String body;
+      if (spec.isCustomTypeName(base)) {
+        body = dataToPtr('Data($v)');
+      } else if (spec.isRecordName(base) || spec.isVariantName(base)) {
+        body = '$v.toNative()';
+      } else if (base == 'NitroAnyMap') {
+        body = '_nitroEncodeAnyMapBinary($v)';
+      } else if (base.startsWith('Map<')) {
+        body = dataToPtr(SwiftMapEmitter.mapFieldEncodeData(base, spec, v));
+      } else {
+        body = v;
+      }
+      return nullable ? 's.${f.name} == nil ? nil : $body' : body;
     }
     if (enumNames.contains(base)) return 'Int32(s.${f.name}.rawValue)';
     if (structNames.contains(base)) return '_${base}C.fromSwiftPtr(s.${f.name})'; // pointer alloc
@@ -1042,16 +1054,24 @@ class StructGenerator {
   /// Swift expression to convert a C shadow field value → Swift struct field.
   static String _swiftToSwiftExpr(BridgeField f, Set<String> enumNames, Set<String> structNames, BridgeSpec spec) {
     final base = bareTypeName(f.type.name);
+    final nullable = f.type.name.endsWith('?');
     if (spec.isHeapStructField(f)) {
+      final ptr = f.name;
+      String body;
       if (spec.isCustomTypeName(base)) {
         final size = spec.customTypeByName(base)!.encodedSize;
-        return 'Array(UnsafeBufferPointer(start: ${f.name}, count: ${f.name} == nil ? 0 : $size))';
+        body = 'Array(UnsafeBufferPointer(start: $ptr, count: $ptr == nil ? 0 : $size))';
+      } else if (spec.isRecordName(base) || spec.isVariantName(base)) {
+        body = '$base.fromReader(NitroRecordReader(ptr: $ptr!))';
+      } else if (base == 'NitroAnyMap') {
+        body = '_nitroDecodeAnyMapBinary($ptr!)';
+      } else if (base.startsWith('Map<')) {
+        body =
+            '({ let _p = $ptr!; let _n = Int(Int32(littleEndian: _p.withMemoryRebound(to: Int32.self, capacity: 1) { \$0.pointee })) + 4; return ${SwiftMapEmitter.mapFieldRead(base, spec, 'Data(bytes: _p, count: _n)')} })()';
+      } else {
+        body = ptr;
       }
-      if (spec.isRecordName(base)) return '${f.name}.map { $base.fromReader(NitroRecordReader(ptr: \$0)) }';
-      if (spec.isVariantName(base)) return '${f.name}.map { $base.fromReader(NitroRecordReader(ptr: \$0)) }';
-      if (base.startsWith('Map<')) {
-        return '${f.name}.map { _p -> ${SwiftMapEmitter.mapFieldType(base, spec)} in let _n = Int(Int32(littleEndian: _p.withMemoryRebound(to: Int32.self, capacity: 1) { \$0.pointee })) + 4; return ${SwiftMapEmitter.mapFieldRead(base, spec, 'Data(bytes: _p, count: _n)')} }';
-      }
+      return nullable ? '$ptr == nil ? nil : $body' : body;
     }
     if (enumNames.contains(base)) {
       // Force-unwrap: the C bridge always sends a valid rawValue; crashing on

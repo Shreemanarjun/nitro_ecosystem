@@ -138,7 +138,7 @@ void _emitStructCodecs(CodeWriter w, BridgeSpec spec) {
         case _ when f.type.isMap || f.type.isAnyMap || base.startsWith('Map<') || base == 'NitroAnyMap':
           final String bytes;
           if (base == 'NitroAnyMap') {
-            bytes = '(v.${f.name}).writeTo(RecordWriter()).takeFramedBytes()';
+            bytes = '(() { final _w = RecordWriter(); (v.${f.name}).writeTo(_w); return _w.takeFramedBytes(); })()';
           } else {
             bytes = '_nitroEncodeMapBytes${_mapHelperSuffix(spec, base)}(v.${f.name})';
           }

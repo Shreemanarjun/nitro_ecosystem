@@ -163,8 +163,7 @@ String callAsyncTransportType(BridgeType returnType, BridgeSpec spec) {
   if (spec.isCustomTypeName(bareCustom)) {
     final ct = spec.customTypeByName(bareCustom)!;
     return (
-      expr:
-          '(() { final _p = $allocator<Uint8>(${ct.encodedSize}); _p.asTypedList(${ct.encodedSize}).setAll(0, const ${ct.codecClass}().encode($varName)); return _p; })()',
+      expr: '(() { final _p = $allocator<Uint8>(${ct.encodedSize}); _p.asTypedList(${ct.encodedSize}).setAll(0, const ${ct.codecClass}().encode($varName)); return _p; })()',
       needsArena: true,
     );
   }
