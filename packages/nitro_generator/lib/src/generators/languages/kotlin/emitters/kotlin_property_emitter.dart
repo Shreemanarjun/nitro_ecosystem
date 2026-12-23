@@ -1,5 +1,6 @@
 import '../../../../bridge_spec.dart';
 import '../../../code_writer.dart';
+import 'kotlin_map_emitter.dart';
 import 'kotlin_type_mapper.dart';
 
 /// Emits getter/setter `_call` bridge methods for a single [BridgeProperty].
@@ -9,12 +10,13 @@ class KotlinPropertyEmitter {
     BridgeProperty prop,
     String dartClassName,
     KotlinTypeMapper mapper,
+    BridgeSpec spec,
   ) {
-    if (!prop.getMainThread && !prop.setMainThread) return _emit(writer, prop, dartClassName, mapper);
+    if (!prop.getMainThread && !prop.setMainThread) return _emit(writer, prop, dartClassName, mapper, spec);
     // @mainThread accessors: each getter branch reads `impl.x`, each setter
     // branch is one `impl.x = …` line, so the hop wraps exactly that access.
     final raw = CodeWriter();
-    _emit(raw, prop, dartClassName, mapper);
+    _emit(raw, prop, dartClassName, mapper, spec);
     const main = 'kotlinx.coroutines.runBlocking(kotlinx.coroutines.Dispatchers.Main.immediate)';
     final access = 'impl.${prop.dartName}';
     var inGetter = false;
@@ -42,10 +44,11 @@ class KotlinPropertyEmitter {
     BridgeProperty prop,
     String dartClassName,
     KotlinTypeMapper mapper,
+    BridgeSpec spec,
   ) {
     final propTypeName = prop.type.name;
     final propBaseName = bareTypeName(propTypeName);
-    final isNullableProp = propTypeName.endsWith('?');
+    final isNullableProp = propTypeName.endsWith('?') || prop.type.isNullable;
     final isEnum = mapper.enumNames.contains(propBaseName);
     final isNullableEnum = isEnum && isNullableProp;
     final isNullableInt = propBaseName == 'int' && isNullableProp;
@@ -54,6 +57,7 @@ class KotlinPropertyEmitter {
     // DateTime? uses the same NitroOptInt64 ByteArray wire as int?.
     final isNullableDateTime = propBaseName == 'DateTime' && isNullableProp;
     final isVariant = mapper.variantNames.contains(propBaseName);
+    final isMapProp = prop.type.isMap || prop.type.isAnyMap;
 
     // _call bridge type must match the JVM descriptor expected by C++ GetStaticMethodID.
     final String bridgeKt;
@@ -67,6 +71,8 @@ class KotlinPropertyEmitter {
       bridgeKt = 'ByteArray';
     } else if (isVariant) {
       bridgeKt = 'ByteArray'; // [4B len][1B tag][fields]
+    } else if (isMapProp) {
+      bridgeKt = isNullableProp ? 'ByteArray?' : 'ByteArray';
     } else {
       bridgeKt = mapper.propertyType(propTypeName);
     }
@@ -94,6 +100,8 @@ class KotlinPropertyEmitter {
         writer.line('        _vBuf.putInt(_vPayload.size)');
         writer.line('        _vBuf.put(_vPayload)');
         writer.line('        return _vBuf.array()');
+      } else if (isMapProp) {
+        writer.line('        return ${KotlinMapEmitter.encodeExpr(prop.type, spec, 'impl.${prop.dartName}')}');
       } else {
         writer.line('        return impl.${prop.dartName}');
       }
@@ -118,6 +126,8 @@ class KotlinPropertyEmitter {
         writer.line('        valueBuf.getInt() // skip 4-byte length prefix');
         writer.line('        val valueDecoded = $propBaseName.fromReader(${KotlinTypeMapper.codec(propBaseName, 'RecordReader')}(valueBuf))');
         writer.line('        impl.${prop.dartName} = valueDecoded');
+      } else if (isMapProp) {
+        writer.line('        impl.${prop.dartName} = ${KotlinMapEmitter.decodeExpr(prop.type, spec, 'value')}');
       } else {
         writer.line('        impl.${prop.dartName} = value');
       }

@@ -264,7 +264,7 @@ class CppHeaderGenerator {
         final String getterRet;
         final String setterParam;
         if (!isEnumProp) {
-          final isRecordOrVariantProp = prop.type.isRecord || spec.isRecordName(bare) || spec.isVariantName(bare);
+          final isRecordOrVariantProp = prop.type.isRecord || prop.type.isAnyMap || spec.isRecordName(bare) || spec.isVariantName(bare);
           final isCustomTypeProp = spec.isCustomTypeName(bare);
           if (prop.type.isAnyNativeObject) {
             getterRet = 'int64_t';

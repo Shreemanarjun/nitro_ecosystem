@@ -96,7 +96,7 @@ class KotlinGenerator {
 
     // Emit NitroAnyMap binary codec helper when any function or stream uses
     // NitroAnyMap.
-    final hasAnyMap = spec.functions.any((f) => f.returnType.isAnyMap || f.params.any((p) => p.type.isAnyMap)) || spec.streams.any((s) => s.itemType.isAnyMap);
+    final hasAnyMap = spec.functions.any((f) => f.returnType.isAnyMap || f.params.any((p) => p.type.isAnyMap)) || spec.properties.any((p) => p.type.isAnyMap) || spec.streams.any((s) => s.itemType.isAnyMap);
     if (hasAnyMap) {
       _emitKotlinAnyMapHelper(writer);
     }
@@ -383,7 +383,7 @@ class KotlinGenerator {
 
     // ── Property getter/setter _call bridge methods ────────────────────────
     for (final prop in spec.properties) {
-      KotlinPropertyEmitter.emit(writer, prop, spec.dartClassName, mapper);
+      KotlinPropertyEmitter.emit(writer, prop, spec.dartClassName, mapper, spec);
     }
 
     // ── Stream registration / external emit declarations ───────────────────

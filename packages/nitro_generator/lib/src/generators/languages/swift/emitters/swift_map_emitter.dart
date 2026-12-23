@@ -135,6 +135,13 @@ private func _nitroJSONParse(_ s: String) -> Any {
     final encode = v.isNullable ? '_nitroEncodeNullableMap' : '_nitroEncodeMap';
     return '$encode($value, ${v.kind.wire.tag}) { w, v in ${v.write} }';
   }
+
+  /// Swift expression that decodes a map property's pointer into a dictionary.
+  static String decodeExpr(BridgeType mapType, BridgeSpec spec, String ptrExpr) {
+    final v = _MapValue.of(mapType.name, spec);
+    final decode = v.isNullable ? '_nitroDecodeNullableMap' : '_nitroDecodeMap';
+    return '$decode($ptrExpr) { r in ${v.read} }';
+  }
 }
 
 /// The value type of a `Map<String, V>`, as Swift sees it.

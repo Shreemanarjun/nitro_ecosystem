@@ -80,16 +80,17 @@ void _emitJniInitializeAndPostHelpers(
   for (final prop in spec.properties) {
     final isEnum = enumNames.contains(prop.type.name);
     final isVariantPropInit = spec.isVariantName(bareTypeName(prop.type.name));
+    final isMapPropInit = prop.type.isMap || prop.type.isAnyMap;
     if (prop.hasGetter) {
       final isNullablePrimPropInit = prop.type.name == 'int?' || prop.type.name == 'double?' || prop.type.name == 'bool?';
-      // Nullable primitives and variants use [B (ByteArray) encoding; 'J' prefix for instanceId.
+      // Nullable primitives, variants and maps use [B (ByteArray) encoding; 'J' prefix for instanceId.
       final isCustomTypePropGet = initCustomTypeNames.contains(bareTypeName(prop.type.name));
       final jniRetSig =
           isNullablePrimPropInit
               ? '[B'
               : isEnum
               ? 'J'
-              : isVariantPropInit
+              : isVariantPropInit || isMapPropInit
               ? '[B'
               : isCustomTypePropGet
               ? '[B'
@@ -99,14 +100,14 @@ void _emitJniInitializeAndPostHelpers(
     }
     if (prop.hasSetter) {
       final isNullablePrimPropInit2 = prop.type.name == 'int?' || prop.type.name == 'double?' || prop.type.name == 'bool?';
-      // Nullable primitives and variants use [B (ByteArray) encoding; 'J' prefix for instanceId.
+      // Nullable primitives, variants and maps use [B (ByteArray) encoding; 'J' prefix for instanceId.
       final isCustomTypePropSet = initCustomTypeNames.contains(bareTypeName(prop.type.name));
       final jniParamSig =
           isNullablePrimPropInit2
               ? '[B'
               : isEnum
               ? 'J'
-              : isVariantPropInit
+              : isVariantPropInit || isMapPropInit
               ? '[B'
               : isCustomTypePropSet
               ? '[B'

@@ -399,6 +399,10 @@ BridgeSpec _mapShapesSpec({required bool allCpp}) {
     windowsImpl: NativeImpl.cpp,
     linuxImpl: NativeImpl.cpp,
     sourceUri: 'shapes.native.dart',
+    properties: [
+      BridgeProperty(dartName: 'config', type: map('int'), getSymbol: 'shapes_get_config', setSymbol: 'shapes_set_config', hasGetter: true, hasSetter: true),
+      BridgeProperty(dartName: 'anyPayload', type: anyMap(), getSymbol: 'shapes_get_any_payload', setSymbol: 'shapes_set_any_payload', hasGetter: true, hasSetter: true),
+    ],
     functions: [
       fn('make', map('int'), {'n': int64}),
       fn('sum', int64, {'values': map('int'), 'bias': int64}),

@@ -12,7 +12,8 @@ import 'kotlin_type_mapper.dart';
 /// `[4B keyLen][key][1B tag][value]`; tag 0 is a null value.
 class KotlinMapEmitter {
   /// Whether [spec] needs the helpers (and the array codec they build on).
-  static bool usesMaps(BridgeSpec spec) => spec.functions.any((f) => _isStringMap(f.returnType) || f.params.any((p) => _isStringMap(p.type))) || spec.streams.any((s) => _isStringMap(s.itemType));
+  static bool usesMaps(BridgeSpec spec) =>
+      spec.functions.any((f) => _isStringMap(f.returnType) || f.params.any((p) => _isStringMap(p.type))) || spec.properties.any((p) => _isStringMap(p.type)) || spec.streams.any((s) => _isStringMap(s.itemType));
 
   static bool _isStringMap(BridgeType t) => t.isMap && !t.isAnyMap;
 
@@ -25,7 +26,7 @@ class KotlinMapEmitter {
       return declared != null && bareTypeName(declared.trim()) == 'dynamic';
     }
 
-    return spec.functions.any((f) => isDynamic(f.returnType) || f.params.any((p) => isDynamic(p.type))) || spec.streams.any((s) => isDynamic(s.itemType));
+    return spec.functions.any((f) => isDynamic(f.returnType) || f.params.any((p) => isDynamic(p.type))) || spec.properties.any((p) => isDynamic(p.type)) || spec.streams.any((s) => isDynamic(s.itemType));
   }
 
   /// The generic helpers, over `NitroRecordIn` / `NitroRecordOut`: values are
@@ -224,6 +225,14 @@ private fun nitroJsonDecode(s: String): Any? = try { NitroJsonParser(s).parse() 
     final v = _MapValue.of(mapType.name, spec);
     final encode = mapType.isAnyMap ? 'NitroAnyMapCodec.encode(%s)' : 'nitroEncodeMap(%s, ${v.kind.wire.tag}) { o, v -> ${v.write} }';
     return _isNullable(mapType) ? '$value?.let { ${encode.replaceFirst('%s', 'it')} }' : encode.replaceFirst('%s', value);
+  }
+
+  /// Kotlin expression that decodes a ByteArray property value into a map or
+  /// NitroAnyMap. Nullable maps stay nullable.
+  static String decodeExpr(BridgeType mapType, BridgeSpec spec, String value) {
+    final v = _MapValue.of(mapType.name, spec);
+    final decode = mapType.isAnyMap ? 'NitroAnyMapCodec.decode(%s)' : 'nitroDecodeMap(%s) { r -> ${v.read} }';
+    return _isNullable(mapType) ? '$value?.let { ${decode.replaceFirst('%s', 'it')} }' : decode.replaceFirst('%s', value);
   }
 }
 

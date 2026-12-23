@@ -87,8 +87,7 @@ backend.
   `int` / `double` / `bool` / `String` fields
 - A map in any position: a return with no map parameter, any parameter (several per method),
   nullable (`Map<String, V>?`, `NitroAnyMap?`); typed in Kotlin (`Map<String, Long>`) and Swift
-  (`[String: Int64]`). Not as a property on a Kotlin or Swift implementation
-  (`INVALID_PROPERTY_TYPE`): use a method
+  (`[String: Int64]`), as a method position or a property
 
 ### TypedData (zero-copy)
 - `Uint8List`, `Int8List`, `Int16List`, `Int32List`, `Uint16List`, `Uint32List`
@@ -120,7 +119,7 @@ backend.
 - Callback returns: `void`, `int`, `double`, `bool`, `String`, `@HybridEnum`, `@HybridRecord`, `@NitroVariant`, `AnyNativeObject` (encoded as `.instanceId`; `-1` for null)
 
 ### Properties
-- Getters and setters for all primitive types, enums, records, structs, variants
+- Getters and setters for all primitive types, enums, records, structs, variants, `Map<String, V>` and `NitroAnyMap` (including nullable maps)
 
 ### Error Handling
 - `@NitroResult<T>` — discriminated `[1B tag: 0=ok|1=err][payload]` result type

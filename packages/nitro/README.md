@@ -559,7 +559,6 @@ Buffers marked `@zeroCopy` point to pinned Dart managed memory. The native imple
 | L6 | A non-flat `@HybridStruct` cannot be returned from a callback (flat `int`/`double`/`bool`/`String` structs work, as do `@HybridRecord`/`@NitroVariant`/`DateTime`/`uint64`). | Use a `@HybridRecord` or return `void` and call back via a method. |
 | L7 | A naked `TypedData` property is refused (`INVALID_PROPERTY_TYPE`); nullable typed-data params and returns work. | Use a method or wrap it in a `@HybridStruct` with a length field. |
 | L10 | `Map<String, @HybridStruct>` values must be flat; int-keyed map values cannot be nullable (E018). | Use `Map<String, @HybridRecord>` or `NitroAnyMap`. |
-| L12 | `Map`/`NitroAnyMap` properties are refused on Kotlin/Swift implementations. | Use getter/setter methods. |
 | L13 | Callback nullable primitive returns use sentinels (`Int64.min`, NaN, `-1`). | Wrap full-range values in a `@HybridRecord` callback result. |
 | L17 | Foundation type names (`Point`, `Size`, …) can clash when a file imports Foundation before the generated C header. | Rename the type or mirror the bridge's `#define`/`#undef` guard. |
 | L18 | Web `@nitroAsync` runs inline (W008), `@zeroCopy` is a copy (W009), and dart2js `int` is 53-bit. | Use `@nitroNativeAsync`/`dart2wasm` where needed. |
