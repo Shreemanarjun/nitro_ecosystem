@@ -329,6 +329,50 @@ void main() {
       expect(plan.changedSpecs, isEmpty);
     });
 
+    test('a partial target write leaves the other outputs stale until regenerated', () {
+      final spec = _writePluginFixture(tempDir);
+      final dartOut =
+          File(p.join(tempDir.path, 'lib', 'src', 'camera.g.dart'))
+            ..parent.createSync(recursive: true)
+            ..writeAsStringSync('// dart');
+      final nativeOut = File(p.join(tempDir.path, 'lib', 'src', 'camera.ffi.g.dart'))..writeAsStringSync('// native');
+
+      final cache = IncrementalGenerationCache(tempDir.path);
+      cache.write(specs: [spec], outputPathsForSpec: (_) => [dartOut.path, nativeOut.path]);
+      expect(cache.plan(specs: [spec], outputPathsForSpec: (_) => [dartOut.path, nativeOut.path]).changedSpecs, isEmpty);
+
+      // Edit the spec, then run only the Dart target.
+      spec.writeAsStringSync('${spec.readAsStringSync()}\n// edited\n');
+      dartOut.writeAsStringSync('// dart updated');
+      cache.write(specs: [spec], outputPathsForSpec: (_) => [dartOut.path]);
+
+      expect(
+        cache.plan(specs: [spec], outputPathsForSpec: (_) => [dartOut.path]).changedSpecs,
+        isEmpty,
+        reason: 'the selected Dart output is current',
+      );
+      expect(
+        cache.plan(specs: [spec], outputPathsForSpec: (_) => [dartOut.path, nativeOut.path]).changedSpecs,
+        equals([spec]),
+        reason: 'the unselected native output still carries the old hash; a later full run must regenerate it',
+      );
+    });
+
+    test('legacy manifest entries without per-output tracking are regenerated', () {
+      final spec = _writePluginFixture(tempDir);
+      final output =
+          File(p.join(tempDir.path, 'lib', 'src', 'camera.g.dart'))
+            ..parent.createSync(recursive: true)
+            ..writeAsStringSync('// generated');
+      final cache = IncrementalGenerationCache(tempDir.path);
+      cache.manifestFile.parent.createSync(recursive: true);
+      cache.manifestFile.writeAsStringSync('{"lib/src/camera.native.dart":{"hash":"x","generator":"y","outputFiles":[]}}');
+      expect(
+        cache.plan(specs: [spec], outputPathsForSpec: (_) => [output.path]).changedSpecs,
+        equals([spec]),
+      );
+    });
+
     test('marks only edited specs as changed', () {
       final camera = _writePluginFixture(tempDir);
       final audio = _writeSpec(tempDir, 'audio');

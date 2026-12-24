@@ -930,12 +930,24 @@ class IncrementalGenerationCache {
     final changed = <File>[];
     for (final spec in specs) {
       final rel = p.relative(spec.path, from: projectRoot);
-      final upToDate = outputPathsForSpec(spec).every((path) => File(path).existsSync());
-      // An entry that does not destructure — absent, or written by a CLI old
-      // enough to omit 'generator' — falls through to a regenerate.
-      if (manifest[rel] case {'hash': final String cached, 'generator': final String stamp} when cached == contentHash(spec) && stamp == generator && upToDate) {
-        continue;
-      }
+      final hash = contentHash(spec);
+      final requested = outputPathsForSpec(spec);
+      final outputs = switch (manifest[rel]) {
+        {'outputs': final Map<String, dynamic> cached} => cached,
+        _ => null,
+      };
+      // A partial `--targets` run updates only the selected outputs. Check
+      // every requested output's own stamp so a later full run regenerates
+      // the unselected native bridge instead of trusting the spec-level hash.
+      final upToDate =
+          outputs != null &&
+          requested.isNotEmpty &&
+          requested.every((path) {
+            final outputRel = p.relative(path, from: projectRoot);
+            final record = outputs[outputRel];
+            return File(path).existsSync() && record is Map<String, dynamic> && record['hash'] == hash && record['generator'] == generator;
+          });
+      if (upToDate) continue;
       changed.add(spec);
     }
     return IncrementalGenerationPlan(List.unmodifiable(changed));
@@ -945,13 +957,30 @@ class IncrementalGenerationCache {
     required List<File> specs,
     required List<String> Function(File spec) outputPathsForSpec,
   }) {
+    final previous = _readManifest();
     final manifest = <String, Object>{};
+    final generator = _generatorStamp();
     for (final spec in specs) {
       final rel = p.relative(spec.path, from: projectRoot);
+      final hash = contentHash(spec);
+      final outputs = <String, Object>{};
+      switch (previous[rel]) {
+        case {'outputs': final Map<String, dynamic> previousOutputs}:
+          for (final entry in previousOutputs.entries) {
+            if (entry.value is Map<String, dynamic>) {
+              outputs[entry.key] = Map<String, dynamic>.from(entry.value as Map);
+            }
+          }
+        default:
+      }
+      for (final path in outputPathsForSpec(spec)) {
+        outputs[p.relative(path, from: projectRoot)] = {'hash': hash, 'generator': generator};
+      }
       manifest[rel] = {
-        'hash': contentHash(spec),
-        'generator': _generatorStamp(),
-        'outputFiles': outputPathsForSpec(spec).map((path) => p.relative(path, from: projectRoot)).toList(),
+        'hash': hash,
+        'generator': generator,
+        'outputFiles': outputs.keys.toList(),
+        'outputs': outputs,
       };
     }
     manifestFile.parent.createSync(recursive: true);

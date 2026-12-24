@@ -1,10 +1,19 @@
-## Unreleased
+## 1.0.0
 
-- **Fix (`Stream<Map<String, V>>`, `Stream<NitroAnyMap>`):** accepted by validation instead of E011; map/NitroAnyMap stream helpers (Dart FFI, web, Swift, Kotlin/JNI) are emitted, framed blobs cross as owned buffers, and nullable maps post/receive `kNull` cleanly on every backend. `Map`/`NitroAnyMap` stream items no longer trigger JNI record-class caches. Nested maps and unsupported map shapes remain rejected (E003/E008/E018).
-- **Fix (`Stream<AnyNativeObject>`):** Swift protocols use `Int64`/`Int64?` instead of `Any`; Swift shim, Kotlin/JNI and C++ now post the int64 instance id (or `kNull` for nullable), matching the existing Dart decoders.
-- **Fix (`Stream<@HybridStruct>`):** nullable struct streams compile and deliver `kNull` correctly on Kotlin/JNI and Swift, JNI packs the bare struct name, and desktop/web struct emit deep-clones heap fields per subscriber and releases them through the generated struct release symbol. Web struct reads apply the release symbol.
-- **Fix (Dart):** `Map`/`NitroAnyMap` params still allocate the `Arena` their encoders use.
-- **Hardening:** stream validation rejects unsupported `List<T>`, tuple, and `@NitroCustomType` stream items with E011 instead of emitting broken bridges; `BridgeType.isPlainRecord` centralizes the record-vs-map distinction.
+Coordinated 1.0.0 release. Regenerate and re-run `nitrogen link`. This release contains breaking wire/identifier changes and the accumulated transport/codec fixes below.
+
+- **Breaking (`DateTime` wire):** `DateTime` now crosses as `int64_t` microseconds since epoch in every transport and struct slot; Swift conversion range is documented.
+- **Breaking (generated C/C++ identifiers):** Foundation-colliding types (`Point`, `Size`, `Rect`, `Style`, `Duration`, …), enum constants, include guards and helper names are module-scoped (`geo_Point`, `NITRO_GEO_STYLE_A`, …). Update hand-written C++ spellings and regenerate.
+- **Breaking (custom codecs):** `NitroByteCodec<T>` is the unified contract; `NitroWireCodec<T>` implements it, and `NitroFfiCodec<T>` is the native alias. One codec works on native and web.
+- **New:** `@NitroResult` carries every supported value shape (maps, custom types, structs, records, variants, typed data, nullable), including `@nitroNativeAsync` result encoding/unpack and late-completion drop cleanup.
+- **New:** non-flat `@HybridStruct` fields — nested struct, `Map<String, V>`, `NitroAnyMap`, `@HybridRecord`, `@NitroVariant` and `@NitroCustomType` — are supported by Dart FFI, web wasm32, Kotlin/Swift codecs, C++ clone/release/inline codecs, and JNI pack/unpack (no nullptr stubs). `TcPayloadBag` integration coverage spans macOS, iOS, Android and both web compilers.
+- **New:** `Map`/`NitroAnyMap` properties and stream items, nullable map values for every codec kind, dynamic map JSON parity on native/web, and `Stream<AnyNativeObject>`/nullable/compound struct streams on every backend.
+- **New:** open generator target/language registry with per-bundle metadata; CLI discovers targets and output paths from it.
+- **Fix (streams):** `Stream<Map<String, V>>` and `Stream<NitroAnyMap>` validate instead of E011, except nested maps (`V` is a `Map`) and non-String-key maps, which remain rejected (E003/E008/E018); framed blobs cross as owned buffers, nullable maps post/receive `kNull` on every backend, map params keep their `Arena`, and JNI skips record-class caches for stream containers. `Stream<AnyNativeObject>` posts the int64 id (Swift protocols use `Int64`/`Int64?`), and nullable/compound struct streams deep-clone per subscriber and release failed posts through the generated release symbol.
+- **Fix (ownership/lifetime):** consuming record decoders and `LazyRecordList` own their block without double-free; stream cancel uses an in-flight post barrier; completion drop hooks run on late completions.
+- **Fix (validation):** unsupported list/tuple/custom stream items reject with E011; value-returning callbacks on async worker bridges are rejected with E016 while void callback listeners remain allowed.
+- **Fix (scoping):** generated headers compile safely after Foundation/UIKit in user `.mm` and CocoaPods files; `verify_record_wire` exercises 26 record families across C++, Swift and Kotlin.
+- **Performance:** native dispatch for `@NitroResult`, `@zeroCopy`, `Map`, `NativeHandle`, `AnyNativeObject`, custom types, `timeout` and `@mainThread`; direct Swift async stubs; inline native-async capture; worker-pool spin and web JS-backed buffers.
 
 ## 0.9.3
 

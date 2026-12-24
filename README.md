@@ -40,10 +40,10 @@ No method channels. No manual FFI. No boilerplate.
 ```yaml
 # pubspec.yaml
 dependencies:
-  nitro: ^0.9.3
+  nitro: ^1.0.0
 
 dev_dependencies:
-  nitro_generator: ^0.9.3
+  nitro_generator: ^1.0.0
   build_runner: ^2.4.0
 ```
 
@@ -592,7 +592,7 @@ The native method returns the value itself and signals failure by throwing:
 | `NitroResultValue<Point>` (struct) | `fun f(): Point` | `func f() throws -> Point` | `Point f()` |
 | `NitroResultValue<Config>` (record) | `fun f(): Config` | `func f() throws -> Config` | `NitroCppBuffer f()` (`config.toNativeBuffer()`) |
 | `NitroResultValue<Map<String, int>>` | `fun f(): Map<String, Long>` | `func f() throws -> [String: Int64]` | `NitroCppBuffer f()` (the encoded map) |
-| `NitroResultValue<DateTime?>` | `fun f(): Long?` (ms) | `func f() throws -> Date?` | `std::optional<int64_t> f()` (ms) |
+| `NitroResultValue<DateTime?>` | `fun f(): Long?` (µs since epoch) | `func f() throws -> Date?` | `std::optional<int64_t> f()` (µs since epoch) |
 
 ### `@zeroCopy` — zero-copy buffer parameter
 
@@ -661,7 +661,7 @@ class Color {
 | `bool` | `int8_t` | `Boolean` | `Bool` |
 | `String` | `const char*` / `std::string` | `String` | `String` |
 | `void` | `void` | `Unit` | `Void` |
-| `DateTime` | `int64_t` (ms since epoch) | `Long` | `Date` |
+| `DateTime` | `int64_t` (µs since epoch) | `Long` (µs since epoch) | `Date` |
 
 **Sized numerics** — use these when the native side needs an exact width:
 

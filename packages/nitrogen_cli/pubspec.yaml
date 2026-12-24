@@ -1,6 +1,6 @@
 name: nitrogen_cli
 description: "CLI for Nitrogen Modules. Scaffold new Flutter FFI plugins and generate native bridge code."
-version: 0.9.3
+version: 1.0.0
 homepage: https://nitro.shreeman.dev
 repository: https://github.com/Shreemanarjun/nitro_ecosystem
 issue_tracker: https://github.com/Shreemanarjun/nitro_ecosystem/issues
@@ -21,7 +21,7 @@ resolution: workspace
 dependencies:
   args: ^2.5.0
   crypto: ^3.0.7
-  nitro_generator: ^0.9.3
+  nitro_generator: ^1.0.0
   nocterm: ^0.5.1
   nocterm_unrouter: ^0.1.0
   path: ^1.9.0

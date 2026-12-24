@@ -1,3 +1,17 @@
+## 1.0.0
+
+Coordinated 1.0.0 release. Regenerate with `nitro_generator` 1.0.0 and re-run `nitrogen link`; see the generator changelog for wire and generated-C++ migration notes.
+
+- **Breaking (wire):** `DateTime` crosses the bridge as `int64_t` **microseconds since epoch** everywhere (sync, `@nitroAsync`, `@nitroNativeAsync`, callbacks, streams, struct fields, native and web). Swift `Date` conversion uses documented ±2^32 s exact range with deterministic rounding/clamping outside it. Update hand-written native implementations that read or write raw `int64_t` dates.
+- **Breaking (C++ / Swift / web generated symbols):** Foundation-colliding C/C++ type names (`Point`, `Size`, `Rect`, `Style`, `Duration`, …) are module-prefixed (`geo_Point`, `geo_Style`, …) with module-scoped include guards, enum constants and helper names. Generated headers can follow Foundation/UIKit imports.
+- **New (`@NitroCustomType`):** one `NitroByteCodec<T>` contract (`encode`/`decode`) is implemented by `NitroWireCodec<T>`; `NitroFfiCodec<T>` remains the native alias extending `NitroWireCodec`, so one codec works across native FFI and web.
+- **New (`@NitroResult`, maps, containers):** `@NitroResult` carries maps, custom types, structs, records, variants, typed data and nullable values; `Map<String, V>` and `NitroAnyMap` work as properties and stream items on all backends, including nullable/dynamic values and native-async completion.
+- **New (`AnyNativeObject`):** instance ids are packed as `[16-bit module scope][47-bit local id]` with `-1` preserved for null, reducing cross-module registry collisions (the 16-bit scope is a truncated module hash, so distinct modules can still share a scope).
+- **New (streams / structs):** `Stream<Map<String, V>>`, `Stream<NitroAnyMap>`, `Stream<AnyNativeObject>` and nullable/compound `Stream<@HybridStruct>` round-trip on Dart FFI, web, Swift and Kotlin/JNI; non-flat `@HybridStruct` fields (nested struct, map, `NitroAnyMap`, record, variant, custom type) are cloned/released correctly and packed/unpacked by JNI.
+- **Fix (ownership):** `LazyRecordList` and other consuming decoders own their record buffers without double-freeing; late completion results invoke the drop hook and free owned resources; Swift struct shadows free owned fields on failed stream posts.
+- **Fix (concurrent release):** stream `uncoalesce` waits for an in-flight synchronous post before releasing, so an owned item is never delivered after the release sentinel.
+- **Performance:** worker-pool async dispatch, native `@nitroResult`/`@zeroCopy`/map/NativeHandle/AnyNativeObject/custom-type dispatch, direct Swift async stubs, inline same-thread `@nitroNativeAsync` capture, Kotlin executor/batching reductions, and web JS-backed zero-copy buffers cut async/FFI latency across platforms; benchmark harness now includes pure-Dart reference tiers and verified cross-tier hashes.
+
 ## 0.9.3
 
 - **Perf (native async):** synchronous completions posted during the native call are captured inline through the completion slot (`takeInline`), even when `nativeAsyncSpinUs` is `0`. Same-thread `@nitroNativeAsync` calls now skip the port message and isolate wake entirely (macOS ~11 → ~0.7 µs, Android emulator ~137 → ~0.8 µs); a busy-spin window is still opt-in for genuinely asynchronous completions. No busy-loop is added.
