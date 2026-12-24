@@ -44,7 +44,7 @@ extension _FunctionRules on _Rules {
         }
       }
 
-      final retNullableMap = _nullableMapValueIssue(func.returnType, '${spec.dartClassName}.${func.dartName}() return type');
+      final retNullableMap = _nullableMapValueIssue(spec, func.returnType, '${spec.dartClassName}.${func.dartName}() return type');
       if (retNullableMap != null) issues.add(retNullableMap);
 
       // E003: Nested Map (Map<String, Map<…>>) is not supported — the binary
@@ -163,6 +163,7 @@ extension _FunctionRules on _Rules {
         );
       } else if (retName != 'void' &&
           !func.returnType.isRecord && // @HybridRecord types bridge as String
+          !retName.startsWith('Map<') && // Map<K, V> binary bridge
           !func.returnType.isAnyMap && // NitroAnyMap — isAnyMap is a separate flag from isRecord
           !func.returnType.isPointer && // raw FFI pointers
           !func.returnType.isNativeHandle && // NativeHandle<T> is always void*
@@ -297,7 +298,7 @@ extension _FunctionRules on _Rules {
         // E008: Map<String, @HybridStruct> parameter — not supported.
         // @HybridEnum is now supported (Gap 2): decoded from tag 1 + int64 rawValue.
         if (param.type.isMap) {
-          final paramNullableMap = _nullableMapValueIssue(param.type, '${spec.dartClassName}.${func.dartName}() parameter "${param.name}"');
+          final paramNullableMap = _nullableMapValueIssue(spec, param.type, '${spec.dartClassName}.${func.dartName}() parameter "${param.name}"');
           if (paramNullableMap != null) issues.add(paramNullableMap);
           final e008 = _structMapValueIssue(spec, param.type, '${spec.dartClassName}.${func.dartName}() — parameter "${param.name}"');
           if (e008 != null) issues.add(e008);
@@ -305,6 +306,7 @@ extension _FunctionRules on _Rules {
 
         final pName = bareTypeName(param.type.name);
         if (!param.type.isRecord && // @HybridRecord params bridge as String
+            !pName.startsWith('Map<') && // Map<K, V> binary bridge
             !param.type.isAnyMap && // NitroAnyMap — isAnyMap is a separate flag from isRecord
             !param.type.isPointer && // raw FFI pointers
             !param.type.isNativeHandle && // NativeHandle<T> → void*

@@ -244,25 +244,53 @@ void main() {
     });
   });
 
-  // The one shape that stays refused where it cannot build: a property.
-  test('a map property on a Kotlin or Swift module is an error that names the method to use', () {
-    BridgeSpec withProperty({required bool allCpp, BridgeType? type}) => BridgeSpec(
+  test('map and NitroAnyMap properties are supported on all backends', () {
+    BridgeSpec withProperties({required bool allCpp}) => BridgeSpec(
       dartClassName: 'Shapes',
       lib: 'shapes',
       namespace: 'shapes',
       iosImpl: allCpp ? NativeImpl.cpp : NativeImpl.swift,
       androidImpl: allCpp ? NativeImpl.cpp : NativeImpl.kotlin,
+      macosImpl: allCpp ? NativeImpl.cpp : NativeImpl.swift,
+      webImpl: NativeImpl.wasm,
       sourceUri: 'shapes.native.dart',
-      properties: [BridgeProperty(dartName: 'config', type: type ?? _map('int'), getSymbol: 'shapes_get_config', setSymbol: 'shapes_set_config', hasGetter: true, hasSetter: true)],
+      properties: [
+        BridgeProperty(dartName: 'config', type: _map('int'), getSymbol: 'shapes_get_config', setSymbol: 'shapes_set_config', hasGetter: true, hasSetter: true),
+        BridgeProperty(dartName: 'labels', type: _map('String', nullable: true), getSymbol: 'shapes_get_labels', setSymbol: 'shapes_set_labels', hasGetter: true, hasSetter: true),
+        BridgeProperty(dartName: 'payload', type: _anyMap(), getSymbol: 'shapes_get_payload', setSymbol: 'shapes_set_payload', hasGetter: true, hasSetter: true),
+      ],
     );
-    Iterable<ValidationIssue> found(BridgeSpec s) => SpecValidator.validate(s).where((i) => i.code == 'INVALID_PROPERTY_TYPE');
-    final issue = found(withProperty(allCpp: false)).single;
-    expect(issue.isError, isTrue);
-    expect(issue.message, contains('a "Map<String, int>" property is not supported on a Kotlin or Swift implementation'));
-    expect(issue.hint, 'Use methods instead: `Map<String, int> config();` and `void setConfig(Map<String, int> value);`.');
-    expect(found(withProperty(allCpp: false, type: _anyMap())), hasLength(1));
-    // A C++ module encodes the map itself: nothing to refuse.
-    expect(found(withProperty(allCpp: true)), isEmpty);
+    expect(SpecValidator.validate(withProperties(allCpp: false)).where((i) => i.isError), isEmpty);
+
+    final kt = KotlinGenerator.generate(withProperties(allCpp: false));
+    expect(kt, contains('fun shapes_get_config_call(instanceId: Long): ByteArray'));
+    expect(kt, contains('return nitroEncodeMap(impl.config, 1) { o, v -> o.putInt64(v) }'));
+    expect(kt, contains('impl.config = nitroDecodeMap(value) { r -> r.p++; r.int64() }'));
+    expect(kt, contains('return NitroAnyMapCodec.encode(impl.payload)'));
+
+    final swift = SwiftGenerator.generate(withProperties(allCpp: false));
+    expect(swift, contains('public func _shapes_call_get_config() -> UnsafeMutablePointer<UInt8>?'));
+    expect(swift, contains('return _nitroEncodeMap(_vImpl.config, 1) { w, v in w.writeInt(v) }'));
+    expect(swift, contains('ShapesRegistry.impl?.config = _nitroDecodeMap(UnsafeMutableRawPointer(mutating: v)) { r in r.readInt() }'));
+    expect(swift, contains('return _nitroEncodeAnyMapBinary(_vImpl.payload)'));
+
+    final header = CppHeaderGenerator.generate(withProperties(allCpp: true));
+    expect(header, contains('NITRO_EXPORT uint8_t* shapes_get_config(int64_t instanceId, NitroError* _nitro_err);'));
+    expect(header, contains('NITRO_EXPORT void shapes_set_config(int64_t instanceId, const uint8_t* value, NitroError* _nitro_err);'));
+    expect(header, contains('NITRO_EXPORT void shapes_set_payload(int64_t instanceId, const uint8_t* value, NitroError* _nitro_err);'));
+
+    final cpp = CppBridgeGenerator.generate(withProperties(allCpp: false));
+    expect(cpp, contains('GetStaticMethodID(g_bridgeClass, "shapes_get_config_call", "(J)[B")'));
+    expect(cpp, contains('GetStaticMethodID(g_bridgeClass, "shapes_set_config_call", "(J[B)V")'));
+    expect(cpp, contains('uint8_t* m_result = (uint8_t*)malloc((size_t)jmarr_len);'));
+
+    final direct = CppBridgeGenerator.generate(withProperties(allCpp: true));
+    expect(direct, contains('NitroCppBuffer _res = _impl->get_config();'));
+    expect(direct, contains('NitroCppBuffer _buf = { (const uint8_t*)value + 4, (size_t)*(int32_t*)value };'));
+
+    final web = WebBridgeGenerator.generate(withProperties(allCpp: false));
+    expect(web, contains('_nitroEncodeMapBytesStringInt(value)'));
+    expect(web, contains('_nitroDecodeMapBytesStringInt(_framed)'));
   });
 
   group('C bridge', () {
@@ -280,11 +308,12 @@ void main() {
       expect(header, isNot(contains('void* shapes_any')));
     });
 
-    test('C++: an any-map return is cast from the interface\'s void*', () {
+    test('C++: an any-map return unwraps the interface\'s NitroCppBuffer', () {
       final out = CppBridgeGenerator.generate(_spec(allCpp: true));
-      expect(out, contains('return (uint8_t*)_impl->anyOf(n);'));
-      expect(out, contains('return (uint8_t*)_impl->anyOrNull(m);'));
-      expect(out, isNot(contains('return _impl->anyOf(n);')));
+      expect(out, contains('NitroCppBuffer _res = _impl->anyOf(n);'));
+      expect(out, contains('NitroCppBuffer _res = _impl->anyOrNull(m);'));
+      expect(out, contains('return (uint8_t*)_res.data;'));
+      expect(out, isNot(contains('return (uint8_t*)_impl->anyOf(n);')));
     });
   });
 }

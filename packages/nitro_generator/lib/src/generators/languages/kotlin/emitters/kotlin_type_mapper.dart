@@ -75,10 +75,21 @@ class KotlinTypeMapper implements TypeMapper {
     final name = t.endsWith('?') ? t.substring(0, t.length - 1) : t;
 
     if (bridgeType != null && bridgeType.isFunction) {
-      final returnType = bridgeType.functionReturnType ?? 'Unit';
+      final returnType = bridgeType.functionReturnType ?? 'void';
       final params = bridgeType.functionParams;
-      final paramList = params.asMap().entries.map((e) => 'p${e.key}: ${type(e.value.name)}').join(', ');
-      return '($paramList) -> ${type(returnType)}';
+      final paramList = params
+          .asMap()
+          .entries
+          .map((e) {
+            final cb = e.value;
+            final base = bareTypeName(cb.name);
+            final nullable = cb.name.endsWith('?');
+            if (nullable && base == 'DateTime') return 'p${e.key}: Long?';
+            return 'p${e.key}: ${type(cb.name)}';
+          })
+          .join(', ');
+      final nullableDateTimeRet = returnType.endsWith('?') && bareTypeName(returnType) == 'DateTime';
+      return '($paramList) -> ${type(returnType)}${nullableDateTimeRet ? '?' : ''}';
     }
 
     switch (name) {
@@ -287,11 +298,12 @@ class KotlinTypeMapper implements TypeMapper {
     final cbParams = p.type.functionParams;
     final nativeMethodName = '_invoke_${p.name}';
 
-    // For nullable int/double/bool, use nullable Kotlin types (Long?, Double?, Boolean?).
+    // For nullable int/double/bool/DateTime, use nullable Kotlin types
+    // (Long?, Double?, Boolean?); DateTime? still crosses JNI as Long.
     String lambdaParamType(BridgeType cbP) {
       final base = bareTypeName(cbP.name);
       final isNullable = cbP.name.endsWith('?');
-      if (isNullable && (base == 'int' || base == 'double' || base == 'bool')) {
+      if (isNullable && (base == 'int' || base == 'double' || base == 'bool' || base == 'DateTime')) {
         return '${type(base)}?';
       }
       return type(cbP.name);
@@ -327,6 +339,10 @@ class KotlinTypeMapper implements TypeMapper {
         case _ when isNullable && base == 'bool':
           nativeArgs.add('if (p$i == null) 1L else 0L');
           nativeArgs.add('if (p$i == true) 1L else 0L');
+        case _ when isNullable && base == 'DateTime':
+          // DateTime? uses the same two-arg (isNull, ms) JNI shape as int?.
+          nativeArgs.add('if (p$i == null) 1L else 0L');
+          nativeArgs.add('p$i ?: 0L');
         case 'bool':
           nativeArgs.add('if (p$i) 1L else 0L');
         case 'double':
@@ -343,12 +359,15 @@ class KotlinTypeMapper implements TypeMapper {
     }
 
     final invocation = '$nativeMethodName(${nativeArgs.join(', ')})';
-    final returnType = bareTypeName((p.type.functionReturnType ?? 'void'));
+    final rawReturnType = p.type.functionReturnType ?? 'void';
+    final returnType = bareTypeName(rawReturnType);
+    final nullableReturn = rawReturnType.endsWith('?');
     final body = switch (returnType) {
       'void' => invocation,
-      'bool' => '$invocation != 0L',
-      'double' => 'java.lang.Double.longBitsToDouble($invocation)',
+      'bool' => nullableReturn ? 'run { val _r = $invocation; if (_r == -1L) null else _r != 0L }' : '$invocation != 0L',
+      'double' => nullableReturn ? 'run { val _r = $invocation; if (_r == 0x7FF8000000000000L) null else java.lang.Double.longBitsToDouble(_r) }' : 'java.lang.Double.longBitsToDouble($invocation)',
       'String' => invocation,
+      'DateTime' => nullableReturn ? 'run { val _r = $invocation; if (_r == Long.MIN_VALUE) null else _r }' : invocation,
       final t when enumNames.contains(t) => '$t.fromNative($invocation)',
       // @HybridRecord / flat @HybridStruct return: C JNI returns ByteArray with
       // [4B len][payload]; skip prefix and decode.

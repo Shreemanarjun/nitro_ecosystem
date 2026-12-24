@@ -4,6 +4,8 @@ import 'package:nitro_generator/src/generators/languages/c_bridge/cpp_bridge_gen
 import 'package:nitro_generator/src/generators/languages/c_bridge/cpp_header_generator.dart';
 import 'package:nitro_generator/src/generators/languages/cpp_native/cpp_interface_generator.dart';
 import 'package:nitro_generator/src/generators/languages/dart/dart_ffi_generator.dart';
+import 'package:nitro_generator/src/generators/languages/kotlin/kotlin_generator.dart';
+import 'package:nitro_generator/src/generators/languages/swift/swift_generator.dart';
 import 'package:nitro_generator/src/spec_validator.dart';
 import 'package:test/test.dart';
 
@@ -116,6 +118,92 @@ void main() {
       final spec = _callbackParamSpec();
 
       expect(SpecValidator.validate(spec).where((i) => i.isError), isEmpty);
+    });
+
+    test('DateTime and uint64 callback params and returns validate and generate', () {
+      final spec = BridgeSpec(
+        dartClassName: 'Camera',
+        lib: 'camera',
+        namespace: 'camera',
+        androidImpl: NativeImpl.kotlin,
+        sourceUri: 'camera.native.dart',
+        functions: [
+          BridgeFunction(
+            dartName: 'register',
+            cSymbol: 'camera_register',
+            isAsync: false,
+            returnType: BridgeType(name: 'void'),
+            params: [
+              BridgeParam(
+                name: 'clock',
+                type: BridgeType(
+                  name: 'DateTime Function(uint64, DateTime)',
+                  isFunction: true,
+                  functionReturnType: 'DateTime',
+                  functionParams: [BridgeType(name: 'uint64'), BridgeType(name: 'DateTime')],
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+      expect(SpecValidator.validate(spec).where((i) => i.isError), isEmpty);
+      final out = DartFfiGenerator.generate(spec);
+      expect(out, contains('NativeCallable<Int64 Function(Int64, Int64)>'));
+      expect(out, contains('return callback(arg0, DateTime.fromMicrosecondsSinceEpoch(arg1)).microsecondsSinceEpoch;'));
+    });
+
+    test('nullable DateTime callback args and returns convert across Kotlin, JNI and Swift', () {
+      BridgeSpec specFor({bool web = false}) => BridgeSpec(
+        dartClassName: 'Clock',
+        lib: 'clock',
+        namespace: 'clock',
+        iosImpl: NativeImpl.swift,
+        androidImpl: NativeImpl.kotlin,
+        webImpl: web ? NativeImpl.wasm : null,
+        sourceUri: 'clock.native.dart',
+        functions: [
+          BridgeFunction(
+            dartName: 'subscribe',
+            cSymbol: 'clock_subscribe',
+            isAsync: false,
+            returnType: BridgeType(name: 'void'),
+            params: [
+              BridgeParam(
+                name: 'clock',
+                type: BridgeType(
+                  name: 'DateTime? Function(DateTime?)',
+                  isFunction: true,
+                  functionReturnType: 'DateTime?',
+                  functionParams: [BridgeType(name: 'DateTime?')],
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+      final spec = specFor();
+      expect(SpecValidator.validate(spec).where((i) => i.isError), isEmpty);
+
+      final kt = KotlinGenerator.generate(spec);
+      expect(kt, contains('fun subscribe(clock: (p0: Long?) -> Long?): Unit'));
+      expect(kt, contains('impl.subscribe({ p0: Long? -> run { val _r = _invoke_clock(clock, if (p0 == null) 1L else 0L, p0 ?: 0L); if (_r == Long.MIN_VALUE) null else _r } })'));
+      expect(kt, contains('external fun _invoke_clock(callbackPtr: Long, arg0Null: Long, arg0Val: Long): Long'));
+
+      final cpp = CppBridgeGenerator.generate(spec);
+      expect(cpp, contains('JNIEXPORT jlong JNICALL Java_nitro_clock_1module_ClockJniBridge__1invoke_1clock(JNIEnv* env, jobject thiz, jlong callbackPtr, jlong arg0Null, jlong arg0Val)'));
+      expect(cpp, contains('typedef int64_t (*CB)(int64_t, int64_t);'));
+      expect(cpp, contains('int64_t _ret = ((CB)callbackPtr)((int64_t)arg0Null, (int64_t)arg0Val);'));
+
+      final swift = SwiftGenerator.generate(spec);
+      expect(swift, contains('func subscribe(clock: @escaping (Date?) -> Date?) -> Void'));
+      expect(swift, contains('_ clock: @convention(c) (Int64, Int64) -> Int64'));
+      expect(swift, contains('(arg0Null != 0) ? nil : _nitroDateFromMicros(arg0Val)'));
+      expect(swift, contains('return _v == Int64.min ? nil : _nitroDateFromMicros(_v)'));
+
+      final webIssues = SpecValidator.validate(specFor(web: true)).where((i) => i.code == 'UNSUPPORTED_FUNCTION_TYPE').toList();
+      expect(webIssues, hasLength(2));
+      expect(webIssues.every((i) => i.message.contains('not supported on web')), isTrue);
     });
 
     test('DartFfiGenerator emits typed NativeCallable cache and pointer argument', () {
@@ -270,15 +358,43 @@ void main() {
   });
 
   group('SpecValidator — E016 (callback param on @NitroAsync)', () {
-    test('E016 error when a callback param is on a plain @NitroAsync method', () {
+    test('void listener callback is allowed on @NitroAsync (safe across isolates)', () {
       final issues = SpecValidator.validate(_asyncCallbackParamSpec(isAsync: true, isNativeAsync: false));
-      expect(issues.any((i) => i.code == 'E016'), isTrue, reason: 'callback param + @NitroAsync should be rejected');
+      expect(issues.where((i) => i.code == 'E016'), isEmpty);
     });
 
-    test('E016 hint mentions @NitroNativeAsync as the alternative', () {
-      final issues = SpecValidator.validate(_asyncCallbackParamSpec(isAsync: true, isNativeAsync: false));
-      final e016 = issues.firstWhere((i) => i.code == 'E016');
-      expect(e016.hint, contains('NitroNativeAsync'));
+    test('E016 rejects a value-returning callback on @NitroAsync', () {
+      final spec = _asyncCallbackParamSpec(isAsync: true, isNativeAsync: false);
+      final cb = spec.functions.single.params.single.type;
+      final valueSpec = BridgeSpec(
+        dartClassName: spec.dartClassName,
+        lib: spec.lib,
+        namespace: spec.namespace,
+        androidImpl: spec.androidImpl,
+        sourceUri: spec.sourceUri,
+        functions: [
+          BridgeFunction(
+            dartName: spec.functions.single.dartName,
+            cSymbol: spec.functions.single.cSymbol,
+            isAsync: true,
+            returnType: BridgeType(name: 'int', isFuture: true),
+            params: [
+              BridgeParam(
+                name: 'callback',
+                type: BridgeType(
+                  name: cb.name,
+                  isFunction: true,
+                  functionReturnType: 'int',
+                  functionParams: cb.functionParams,
+                ),
+              ),
+            ],
+          ),
+        ],
+      );
+      final issues = SpecValidator.validate(valueSpec);
+      expect(issues.any((i) => i.code == 'E016'), isTrue);
+      expect(issues.firstWhere((i) => i.code == 'E016').hint, contains('void'));
     });
 
     test('no E016 when the same callback param is on a @NitroNativeAsync method', () {

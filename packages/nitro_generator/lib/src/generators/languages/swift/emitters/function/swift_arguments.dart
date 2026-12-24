@@ -22,9 +22,9 @@ String _buildCallArgs(BridgeFunction func, BridgeSpec spec, SwiftTypeMapper mapp
           return '${p.name}: { guard let _p = ${p.name}, _p[0] != 0 else { return nil }; var _rv: Double = 0; Swift.withUnsafeMutableBytes(of: &_rv) { \$0.baseAddress!.copyMemory(from: UnsafeRawPointer(_p + 1), byteCount: 8) }; return _rv }()';
         }
         if (p.type.name == 'bool?') return '${p.name}: { guard let _p = ${p.name}, _p[0] != 0 else { return nil }; return _p[1] != 0 }()';
-        if (p.type.name == 'DateTime') return '${p.name}: Date(timeIntervalSince1970: Double(${p.name})/1000.0)';
+        if (p.type.name == 'DateTime') return '${p.name}: _nitroDateFromMicros(${p.name})';
         if (p.type.name == 'DateTime?') {
-          return '${p.name}: { guard let _p = ${p.name}, _p[0] != 0 else { return nil }; var _rv: Int64 = 0; Swift.withUnsafeMutableBytes(of: &_rv) { \$0.baseAddress!.copyMemory(from: UnsafeRawPointer(_p + 1), byteCount: 8) }; return Date(timeIntervalSince1970: Double(_rv)/1000.0) }()';
+          return '${p.name}: { guard let _p = ${p.name}, _p[0] != 0 else { return nil }; var _rv: Int64 = 0; Swift.withUnsafeMutableBytes(of: &_rv) { \$0.baseAddress!.copyMemory(from: UnsafeRawPointer(_p + 1), byteCount: 8) }; return _nitroDateFromMicros(_rv) }()';
         }
         if (isBool) return '${p.name}: ${p.name} != 0';
         if (p.type.isTypedData) return '${p.name}: ${p.name}Arr';
@@ -58,9 +58,7 @@ String _buildCallArgs(BridgeFunction func, BridgeSpec spec, SwiftTypeMapper mapp
           // when the call returns).
           final ct = spec.customTypeByName(customBase)!;
           final opt = p.type.isNullable || p.type.name.endsWith('?');
-          final copy = opt
-              ? '${p.name}.map { Array(UnsafeBufferPointer(start: \$0, count: ${ct.encodedSize})) }'
-              : 'Array(UnsafeBufferPointer(start: ${p.name}!, count: ${ct.encodedSize}))';
+          final copy = opt ? '${p.name}.map { Array(UnsafeBufferPointer(start: \$0, count: ${ct.encodedSize})) }' : 'Array(UnsafeBufferPointer(start: ${p.name}!, count: ${ct.encodedSize}))';
           return '${p.name}: $copy';
         }
         final isEnum = spec.isEnumName(bareTypeName(p.type.name));

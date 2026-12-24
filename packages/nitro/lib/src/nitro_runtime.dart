@@ -690,6 +690,7 @@ class NitroRuntime {
     required void Function(int dartPort) call,
     required T Function(dynamic raw) unpack,
     void Function()? cleanup,
+    void Function(dynamic raw)? onDrop,
     String methodName = '',
     NitroCompletionBatch? batch,
     bool spin = true,
@@ -711,7 +712,7 @@ class NitroRuntime {
     // land while this isolate is busy arrive together as one message.
     if (batch != null) {
       final spinUs = spin ? cfg.nativeAsyncSpinUs ?? _defaultSpinUs : 0;
-      return _openBatched<T>(batch, call, unpack, cleanup, tag, sw, effective, traceTimeline, timeoutMs, spinUs, spin);
+      return _openBatched<T>(batch, call, unpack, cleanup, onDrop, tag, sw, effective, traceTimeline, timeoutMs, spinUs, spin);
     }
 
     final port = ReceivePort();
@@ -781,6 +782,7 @@ class NitroRuntime {
     void Function(int id) call,
     T Function(dynamic raw) unpack,
     void Function()? cleanup,
+    void Function(dynamic raw)? onDrop,
     String Function() tag,
     Stopwatch? sw,
     NitroLogLevel effective,
@@ -806,12 +808,15 @@ class NitroRuntime {
     // to the port path. `inlineCapture` is false for callback methods where
     // completion must wait for the event loop.
     final canArm = inlineCapture && batch.pendingCount == 0;
-    final id = batch.register((dynamic raw) {
-      if (completer.isCompleted) return;
-      if (sw != null) _logCallTiming(sw, tag());
-      _completeUnpacked(completer, unpack, raw, tag, effective);
-      terminate();
-    });
+    final id = batch.register(
+      (dynamic raw) {
+        if (completer.isCompleted) return;
+        if (sw != null) _logCallTiming(sw, tag());
+        _completeUnpacked(completer, unpack, raw, tag, effective);
+        terminate();
+      },
+      onDrop: onDrop,
+    );
     final armed = canArm && batch.armSpin(id);
     try {
       call(id);

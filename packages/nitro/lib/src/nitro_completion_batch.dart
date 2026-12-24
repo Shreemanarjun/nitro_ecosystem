@@ -43,7 +43,12 @@ class NitroCompletionBatch implements Finalizable {
   final int Function(int id, Pointer<Uint8> out, int giveUp) poll;
 
   late final RawReceivePort _port;
-  final Map<int, void Function(dynamic raw)> _pending = {};
+  final Map<int, _Completion> _pending = {};
+
+  /// Drop hooks for calls the caller abandoned (timeout/cancel) whose native
+  /// completion may still arrive. The late payload is handed to the hook so
+  /// owned native blocks are freed instead of leaking.
+  final Map<int, void Function(dynamic raw)> _abandoned = {};
 
   // 24-byte read buffer for the spin slot: int32 tag @0, int64 @8, double @16.
   // One buffer suffices because spinning is single-in-flight by contract.
@@ -63,14 +68,23 @@ class NitroCompletionBatch implements Finalizable {
 
   /// Reserves an id for one call; the native side posts its result to it.
   /// [onComplete] must not throw.
-  int register(void Function(dynamic raw) onComplete) {
+  int register(void Function(dynamic raw) onComplete, {void Function(dynamic raw)? onDrop}) {
     final id = bind(nativePort);
-    _pending[id] = onComplete;
+    _pending[id] = _Completion(onComplete, onDrop);
     return id;
   }
 
-  /// Drops a call (timeout); a late completion is ignored on arrival.
-  void forget(int id) => _pending.remove(id);
+  /// Drops a call (timeout/cancel). A late completion is passed to [onDrop]
+  /// when supplied (or the hook registered with [register]), so an owned
+  /// native pointer is freed instead of silently leaked.
+  void forget(int id, {void Function(dynamic raw)? onDrop}) {
+    final entry = _pending.remove(id);
+    final drop = onDrop ?? entry?.onDrop;
+    if (drop != null) _abandoned[id] = drop;
+  }
+
+  /// Number of abandoned calls still waiting for a possible late completion.
+  int get abandonedCount => _abandoned.length;
 
   int get pendingCount => _pending.length;
 
@@ -125,11 +139,12 @@ class NitroCompletionBatch implements Finalizable {
   /// spinning: one poll, then park the slot for the port path if still
   /// pending. Used even when the spin window is disabled.
   List<dynamic>? takeInline(int id) {
-    final out = _spinOut ??= () {
-      final buf = calloc<Uint8>(24);
-      _spinOutFinalizer.attach(this, buf.cast(), detach: this, externalSize: 24);
-      return buf;
-    }();
+    final out =
+        _spinOut ??= () {
+          final buf = calloc<Uint8>(24);
+          _spinOutFinalizer.attach(this, buf.cast(), detach: this, externalSize: 24);
+          return buf;
+        }();
     // giveUp = 1: if it is not done yet, flip pending → parked immediately so
     // the worker's later post delivers through the batch port.
     if (poll(id, out, 1) != 1) return null;
@@ -152,11 +167,12 @@ class NitroCompletionBatch implements Finalizable {
   /// whether the cap is set usefully.
   List<dynamic>? spinPoll(int id, int capUs) {
     final window = _effectiveWindow(capUs);
-    final out = _spinOut ??= () {
-      final buf = calloc<Uint8>(24);
-      _spinOutFinalizer.attach(this, buf.cast(), detach: this, externalSize: 24);
-      return buf;
-    }();
+    final out =
+        _spinOut ??= () {
+          final buf = calloc<Uint8>(24);
+          _spinOutFinalizer.attach(this, buf.cast(), detach: this, externalSize: 24);
+          return buf;
+        }();
     var state = 0; // 0 pending, 1 done, 2 parked
     final sw = Stopwatch()..start();
     if (window > 0) {
@@ -226,11 +242,11 @@ class NitroCompletionBatch implements Finalizable {
 
   // Decode the native slot payload: int32 tag @0, then int64 @8 / double @16.
   static Object? _decodeSlot(Pointer<Uint8> out) => switch (out.cast<Int32>().value) {
-        0 => null, // kTagNull
-        2 => (out + 16).cast<Double>().value, // kTagDouble
-        3 => (out + 8).cast<Int64>().value != 0, // kTagBool
-        _ => (out + 8).cast<Int64>().value, // kTagInt / int64 heap address
-      };
+    0 => null, // kTagNull
+    2 => (out + 16).cast<Double>().value, // kTagDouble
+    3 => (out + 8).cast<Int64>().value != 0, // kTagBool
+    _ => (out + 8).cast<Int64>().value, // kTagInt / int64 heap address
+  };
 
   void _onBatch(dynamic msg) {
     // The one deferred parked-spin latency (single-in-flight → one sample).
@@ -240,8 +256,21 @@ class NitroCompletionBatch implements Finalizable {
     }
     final batch = msg as List<dynamic>;
     for (var i = 0; i + 1 < batch.length; i += 2) {
-      _pending.remove(batch[i] as int)?.call(batch[i + 1]);
+      final id = batch[i] as int;
+      final raw = batch[i + 1];
+      final pending = _pending.remove(id);
+      if (pending != null) {
+        pending.onComplete(raw);
+      } else {
+        _abandoned.remove(id)?.call(raw);
+      }
     }
     ack(nativePort);
   }
+}
+
+final class _Completion {
+  const _Completion(this.onComplete, this.onDrop);
+  final void Function(dynamic raw) onComplete;
+  final void Function(dynamic raw)? onDrop;
 }

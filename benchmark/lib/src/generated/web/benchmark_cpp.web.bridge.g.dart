@@ -812,7 +812,7 @@ final class _BenchmarkCppWebImpl extends BenchmarkCpp {
         }
         final _ptr = (message as num).toInt();
         final _v = _nitroReadStructBenchmarkPoint(_m, _ptr);
-        _m.nitroFree(_ptr);
+        _m.call('benchmark_cpp_release_BenchmarkPoint', [_ptr.toJS]);
         return _v;
       },
       release: (port) => _m.call(
@@ -840,7 +840,7 @@ final class _BenchmarkCppWebImpl extends BenchmarkCpp {
         }
         final _ptr = (message as num).toInt();
         final _v = _nitroReadStructBenchmarkPoint(_m, _ptr);
-        _m.nitroFree(_ptr);
+        _m.call('benchmark_cpp_release_BenchmarkPoint', [_ptr.toJS]);
         return _v;
       },
       release: (port) => _m.call(
@@ -904,7 +904,7 @@ final class _BenchmarkCppWebImpl extends BenchmarkCpp {
         }
         final _ptr = (message as num).toInt();
         final _v = _nitroReadStructBenchmarkPoint(_m, _ptr);
-        _m.nitroFree(_ptr);
+        _m.call('benchmark_cpp_release_BenchmarkPoint', [_ptr.toJS]);
         return _v;
       },
       release: (port) =>
@@ -930,7 +930,7 @@ final class _BenchmarkCppWebImpl extends BenchmarkCpp {
         }
         final _ptr = (message as num).toInt();
         final _v = _nitroReadStructBenchmarkBox(_m, _ptr);
-        _m.nitroFree(_ptr);
+        _m.call('benchmark_cpp_release_BenchmarkBox', [_ptr.toJS]);
         return _v;
       },
       release: (port) =>

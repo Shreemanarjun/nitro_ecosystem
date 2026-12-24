@@ -2,6 +2,23 @@ import 'dart:typed_data';
 
 import 'nitro_bytes.dart';
 
+/// One cross-platform codec contract for `@NitroCustomType` values. Native and
+/// web generated bridges both call [encode] / [decode] on the byte layout; the
+/// native bridge copies the bytes once into its arena/pointer at the edge.
+abstract class NitroByteCodec<T extends Object> {
+  const NitroByteCodec();
+
+  /// Number of bytes one encoded value occupies, including the leading
+  /// hasValue flag byte.
+  int get encodedSize;
+
+  /// Encodes [value] (possibly null) into a fresh [encodedSize]-byte buffer.
+  Uint8List encode(T? value);
+
+  /// Decodes [bytes] produced by [encode] (or the bridge).
+  T? decode(Uint8List bytes);
+}
+
 /// Platform-neutral codec for a `@NitroCustomType` [T] transported across the
 /// bridge as an optional fixed-size value: `[1B hasValue][encodedSize-1 bytes]`.
 ///
@@ -29,11 +46,12 @@ import 'nitro_bytes.dart';
 ///   }
 /// }
 /// ```
-abstract class NitroWireCodec<T extends Object> {
+abstract class NitroWireCodec<T extends Object> implements NitroByteCodec<T> {
   const NitroWireCodec();
 
   /// Number of bytes this optional type occupies on the wire, including the
   /// leading hasValue flag byte.
+  @override
   int get encodedSize;
 
   /// Encodes [value] (possibly null) at [byteOffset]. Must write exactly
@@ -43,6 +61,14 @@ abstract class NitroWireCodec<T extends Object> {
 
   /// Decodes from [byteOffset]. First byte is the hasValue flag.
   T? read(ByteData bytes, int byteOffset);
+
+  /// [NitroByteCodec] entry point — same as [encodeBytes].
+  @override
+  Uint8List encode(T? value) => encodeBytes(value);
+
+  /// [NitroByteCodec] entry point — same as [decodeBytes].
+  @override
+  T? decode(Uint8List bytes) => decodeBytes(bytes);
 
   /// Convenience: encodes into a fresh buffer of exactly [encodedSize] bytes.
   Uint8List encodeBytes(T? value) {

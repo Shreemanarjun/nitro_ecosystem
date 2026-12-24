@@ -238,7 +238,7 @@ void main() {
           ],
         ),
       );
-      expect(out, contains('virtual Point* getPtr() = 0;'));
+      expect(out, contains('virtual ptr_module_Point* getPtr() = 0;'));
     });
 
     test('Pointer<RecordName> return → NitroCppBuffer*', () {

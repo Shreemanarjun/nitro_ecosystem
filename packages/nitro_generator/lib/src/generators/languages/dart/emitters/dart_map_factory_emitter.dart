@@ -15,6 +15,9 @@ void _emitMapAndFactory(CodeWriter writer, BridgeSpec spec) {
   for (final prop in spec.properties) {
     _collectMapValueTypes(prop.type, mapValueTypes);
   }
+  for (final stream in spec.streams) {
+    _collectMapValueTypes(stream.itemType, mapValueTypes);
+  }
 
   // Also collect int-key map types (Gap #3: Map<int,V> / Map<Enum,V>).
   final intKeyMapTypes = <({String keyType, String valueType})>{};
@@ -26,6 +29,28 @@ void _emitMapAndFactory(CodeWriter writer, BridgeSpec spec) {
   }
   for (final prop in spec.properties) {
     _collectIntKeyMapTypes(prop.type, intKeyMapTypes, spec);
+  }
+  for (final stream in spec.streams) {
+    _collectIntKeyMapTypes(stream.itemType, intKeyMapTypes, spec);
+  }
+  // Record and struct fields can carry maps (framed as blobs).
+  void collectFieldMap(String name) {
+    if (!name.contains('Map<')) return;
+    final t = BridgeType(name: name, isMap: name.startsWith('Map<'), isRecord: true);
+    _collectMapValueTypes(t, mapValueTypes);
+    _collectIntKeyMapTypes(t, intKeyMapTypes, spec);
+  }
+
+  for (final rt in spec.recordTypes) {
+    for (final f in rt.fields) {
+      if (f.kind == RecordFieldKind.map) collectFieldMap(f.dartType);
+      if (f.kind == RecordFieldKind.listMap) collectFieldMap(f.itemTypeName ?? f.dartType);
+    }
+  }
+  for (final st in spec.structs) {
+    for (final f in st.fields) {
+      collectFieldMap(f.type.name);
+    }
   }
 
   if (mapValueTypes.isNotEmpty || intKeyMapTypes.isNotEmpty) {

@@ -538,7 +538,7 @@ void main() {
       expect(SpecValidator.validate(spec).where((i) => i.code == 'E017'), isEmpty);
     });
 
-    test('struct with a field kind that has no wasm32 layout is still E017', () {
+    test('struct with an encoded blob field is supported on web (no E017)', () {
       final spec = BridgeSpec(
         dartClassName: 'WebStruct',
         lib: 'web_struct',
@@ -557,10 +557,7 @@ void main() {
         ],
       );
       final e017 = SpecValidator.validate(spec).where((i) => i.code == 'E017').toList();
-      expect(e017, hasLength(1));
-      expect(e017.single.isError, isTrue);
-      expect(e017.single.message, contains('blob'));
-      expect(e017.single.hint, contains('@HybridRecord'));
+      expect(e017, isEmpty);
     });
 
     test('prim-only struct on web passes (no E017)', () {

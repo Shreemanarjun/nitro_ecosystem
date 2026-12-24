@@ -3,6 +3,43 @@ part of '../dart_ffi_generator.dart';
 /// [owned]: [ptrVar] is the buffer's own address and the caller releases it
 /// with `_nitroFree` right after this expression. Only then may the reader
 /// keep the buffer alive behind a byte field (see `RecordReader.keptAlive`).
+/// True when [_decodeRecordExpr] returns a [LazyRecordList] that adopts the
+/// native block. Callers must NOT free the block after decoding in that case.
+bool isLazyRecordListType(BridgeType type) => type.recordListItemType != null && !type.recordListItemIsPrimitive && !type.isEnumList && !type.isVariantList;
+
+String _dartMapParseParts(String mapName) {
+  final t = mapName.endsWith('?') ? mapName.substring(0, mapName.length - 1) : mapName;
+  final lt = t.indexOf('<');
+  final gt = t.lastIndexOf('>');
+  if (lt < 0 || gt < 0) return 'Map|dynamic';
+  final inner = t.substring(lt + 1, gt);
+  var depth = 0;
+  for (var i = 0; i < inner.length; i++) {
+    if (inner[i] == '<') depth++;
+    if (inner[i] == '>') depth--;
+    if (inner[i] == ',' && depth == 0) return '${inner.substring(0, i).trim()}|${inner.substring(i + 1).trim()}';
+  }
+  return 'Map|$inner';
+}
+
+String _dartMapDecodeHelperCall(String mapName, String ptrExpr) {
+  final parts = _dartMapParseParts(mapName).split('|');
+  if (parts.length != 2) return ptrExpr;
+  final key = parts[0];
+  final value = parts[1];
+  if (key == 'String') return '_nitroDecodeMapBinary${_mapTypeSuffix(value)}($ptrExpr)';
+  return '_nitroDecodeIntKeyMapBinary${_intKeySuffix(key)}${_mapTypeSuffix(value)}($ptrExpr)';
+}
+
+String _dartMapEncodeHelperCall(String mapName, String valueExpr, String allocExpr) {
+  final parts = _dartMapParseParts(mapName).split('|');
+  if (parts.length != 2) return valueExpr;
+  final key = parts[0];
+  final value = parts[1];
+  if (key == 'String') return '_nitroEncodeMapBinary${_mapTypeSuffix(value)}($valueExpr, $allocExpr)';
+  return '_nitroEncodeIntKeyMapBinary${_intKeySuffix(key)}${_mapTypeSuffix(value)}($valueExpr, $allocExpr)';
+}
+
 String _decodeRecordExpr(BridgeType type, String ptrVar, BridgeSpec spec, {bool owned = false}) {
   // A nullable LIST return arrives as nullptr when absent. Decode it through a
   // guard so the list decoders below always see a real buffer; without this a
@@ -31,10 +68,10 @@ String _decodeRecordExpr(BridgeType type, String ptrVar, BridgeSpec spec, {bool 
     }
     return '_nitroDecode_$rt($ptrVar)';
   }
-  if (type.isAnyMap || type.isMap) {
+  if (type.isAnyMap || type.isMap || type.name.startsWith('Map<')) {
     // Binary map decoding — resolves NaN/Infinity, int64 precision, perf issues.
     // ptrVar is Pointer<Uint8> (4-byte length prefix + binary payload).
-    final decode = type.isAnyMap ? 'nitroAnyMapFromNative($ptrVar)' : '_nitroDecodeMapBinary${_mapTypeSuffix(stringMapValueType(type.name) ?? 'dynamic')}($ptrVar)';
+    final decode = type.isAnyMap || type.baseName == 'NitroAnyMap' ? 'nitroAnyMapFromNative($ptrVar)' : _dartMapDecodeHelperCall(type.name, ptrVar);
     // A null map arrives as nullptr.
     return type.isNullable || type.name.endsWith('?') ? '$ptrVar == nullptr ? null : $decode' : decode;
   }
@@ -227,9 +264,9 @@ String _encodeRecordParam(BridgeType type, String varName, String allocator) {
     }
     return '_nitroEncode_$rt($varName, $allocator)';
   }
-  if (type.isAnyMap || type.isMap) {
+  if (type.isAnyMap || type.isMap || type.name.startsWith('Map<')) {
     // Maps use binary encoding — resolves NaN/Infinity, int64 precision, and perf issues.
-    final encode = type.isAnyMap ? '$varName.toNative($allocator)' : '_nitroEncodeMapBinary${_mapTypeSuffix(stringMapValueType(type.name) ?? 'dynamic')}($varName, $allocator)';
+    final encode = type.isAnyMap || type.name == 'NitroAnyMap' ? '$varName.toNative($allocator)' : _dartMapEncodeHelperCall(type.name, varName, allocator);
     // A null map is sent as nullptr.
     return type.isNullable || type.name.endsWith('?') ? '$varName == null ? nullptr : $encode' : encode;
   }
@@ -313,7 +350,7 @@ void _emitResultDecode(
   writer.line('${i2}final _tag = $resVar[0];');
   // Tag 2: ok, and the value is null. Before the error branch, which takes
   // every other non-zero tag.
-  if (carrier case BlockCarrier(isNullable: true)) {
+  if (carrier case BlockCarrier(isNullable: true) || CustomCarrier(isNullable: true)) {
     writer.line('${i2}if (_tag == 2) return $nitroOk(null);');
   }
   // Error branch — common to all inner types
@@ -326,7 +363,11 @@ void _emitResultDecode(
   final base = bareTypeName(returnType.name);
   final (String? reader, String value) = switch (carrier) {
     // A one-field record, whose wire form is the field's own.
-    WrappedCarrier() => ('r', dartWrappedResultRead(carrier)),
+    WrappedCarrier() => ('r', dartWrappedResultRead(carrier, spec)),
+    CustomCarrier(:final isNullable) => (
+      'r',
+      'const ${spec.customTypeByName(base)!.codecClass}().decode(_r.readBlob())${isNullable ? '' : '!'}',
+    ),
     // A self-describing block: the decoder its plain return uses.
     BlockCarrier() || RecordCarrier() => (null, _resultBlockDecode(returnType, '$resVar + 1', spec)),
     ScalarCarrier(:final kind) => (

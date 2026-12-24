@@ -11,11 +11,43 @@ import '../../../code_writer.dart';
 /// `[4B keyLen][key][1B tag][value]`; tag 0 is a null value.
 class SwiftMapEmitter {
   /// Whether [spec] needs the helpers (and the reader/writer they build on).
-  static bool usesMaps(BridgeSpec spec) => spec.functions.any((f) => f.returnType.isMap || f.params.any((p) => p.type.isMap)) || spec.properties.any((p) => p.type.isMap);
+  static bool usesMaps(BridgeSpec spec) =>
+      spec.functions.any((f) => f.returnType.isMap || f.params.any((p) => p.type.isMap)) ||
+      spec.properties.any((p) => p.type.isMap) ||
+      spec.streams.any((s) => s.itemType.isMap) ||
+      spec.recordTypes.any((r) => r.fields.any((f) => _fieldIsStringMap(f))) ||
+      spec.structs.any((st) => st.fields.any((f) => f.type.name.startsWith('Map<String,') || bareTypeName(f.type.name) == 'NitroAnyMap'));
+
+  static bool _fieldIsStringMap(BridgeRecordField f) =>
+      (f.kind == RecordFieldKind.map && f.dartType.startsWith('Map<String,')) || (f.kind == RecordFieldKind.listMap && (f.itemTypeName ?? f.dartType).startsWith('Map<String,'));
+
+  static String mapFieldType(String mapTypeName, BridgeSpec spec) => swiftType(mapTypeName, spec);
+
+  static String mapFieldRead(String mapTypeName, BridgeSpec spec, String dataExpr) {
+    final v = _MapValue.of(mapTypeName, spec);
+    final decode = v.isNullable ? '_nitroDecodeNullableMap' : '_nitroDecodeMap';
+    return '({ let _d = $dataExpr; return _d.withUnsafeBytes { _p in $decode(UnsafeMutableRawPointer(mutating: _p.baseAddress!)) { r in ${v.read} } } })()';
+  }
+
+  static String mapFieldEncodeData(String mapTypeName, BridgeSpec spec, String value) {
+    final v = _MapValue.of(mapTypeName, spec);
+    final encode = v.isNullable ? '_nitroEncodeNullableMap' : '_nitroEncodeMap';
+    return '({ let _mp = $encode($value, ${v.kind.wire.tag}) { w, v in ${v.write} }!; let _n = Int(Int32(littleEndian: _mp.withMemoryRebound(to: Int32.self, capacity: 1) { \$0.pointee })) + 4; let _d = Data(bytes: _mp, count: _n); free(_mp); return _d })()';
+  }
+
+  static bool _usesDynamicValues(BridgeSpec spec) {
+    bool isDynamic(BridgeType t) {
+      if (t.isAnyMap) return false;
+      final declared = stringMapValueType(t.name);
+      return declared != null && bareTypeName(declared.trim()) == 'dynamic';
+    }
+
+    return spec.functions.any((f) => isDynamic(f.returnType) || f.params.any((p) => isDynamic(p.type))) || spec.properties.any((p) => isDynamic(p.type)) || spec.streams.any((s) => isDynamic(s.itemType));
+  }
 
   /// The four generic helpers. One reader and one writer pass each, with no
   /// `[String: Any]` boxing in between.
-  static void emitHelpers(CodeWriter writer) {
+  static void emitHelpers(CodeWriter writer, BridgeSpec spec) {
     const helpers = r'''
 // Map<String, V> codec — [4B payloadLen][4B count], then per entry
 // [4B keyLen][key][1B tag][value]. Tag 0 is a null value.
@@ -68,6 +100,22 @@ private func _nitroEncodeNullableMap<V>(_ map: [String: V?], _ tag: UInt8, _ wri
 ''';
     helpers.trim().split('\n').forEach(writer.line);
     writer.blankLine();
+    if (_usesDynamicValues(spec)) {
+      const jsonHelper = r'''
+private func _nitroJSONString(_ v: Any) -> String {
+    let data = (try? JSONSerialization.data(withJSONObject: v, options: [.fragmentsAllowed]))
+        ?? (try? JSONSerialization.data(withJSONObject: "\(v)", options: [.fragmentsAllowed]))
+    return data.flatMap { String(data: $0, encoding: .utf8) } ?? "null"
+}
+private func _nitroJSONParse(_ s: String) -> Any {
+    guard let data = s.data(using: .utf8) else { return s }
+    if let v = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) { return v }
+    return s
+}
+''';
+      jsonHelper.trim().split('\n').forEach(writer.line);
+      writer.blankLine();
+    }
   }
 
   /// The Swift type of [mapTypeName]: `[String: Int64]`, `[String: Config?]`,
@@ -108,6 +156,13 @@ private func _nitroEncodeNullableMap<V>(_ map: [String: V?], _ tag: UInt8, _ wri
     final v = _MapValue.of(mapType.name, spec);
     final encode = v.isNullable ? '_nitroEncodeNullableMap' : '_nitroEncodeMap';
     return '$encode($value, ${v.kind.wire.tag}) { w, v in ${v.write} }';
+  }
+
+  /// Swift expression that decodes a map property's pointer into a dictionary.
+  static String decodeExpr(BridgeType mapType, BridgeSpec spec, String ptrExpr) {
+    final v = _MapValue.of(mapType.name, spec);
+    final decode = v.isNullable ? '_nitroDecodeNullableMap' : '_nitroDecodeMap';
+    return '$decode($ptrExpr) { r in ${v.read} }';
   }
 }
 
@@ -153,7 +208,7 @@ final class _MapValue {
     MapValueKind.enumValue => '$base(rawValue: r.readInt())!',
     // `[4B blobLen][4B len]` precede the value's own fields.
     MapValueKind.record || MapValueKind.variant || MapValueKind.struct => 'r.pos += 8; return $base.fromReader(r)',
-    MapValueKind.dynamic => 'r.readString() as Any',
+    MapValueKind.dynamic => '_nitroJSONParse(r.readString())',
   };
 
   /// Body of a `{ w, v in … }` closure that writes one value.
@@ -166,7 +221,7 @@ final class _MapValue {
     MapValueKind.enumValue => 'w.writeInt(v.rawValue)',
     MapValueKind.record || MapValueKind.struct => r'w.writeFramed { v.writeFields($0) }',
     MapValueKind.variant => r'w.writeFramed { v.writeFields(to: $0) }',
-    // A value type with no wire of its own goes out as its string form.
-    MapValueKind.dynamic => r'w.writeString("\(v)")',
+    // Dynamic values cross as JSON text, matching Dart's jsonDecode.
+    MapValueKind.dynamic => r'w.writeString(_nitroJSONString(v))',
   };
 }

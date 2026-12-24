@@ -21,7 +21,16 @@ void _emitJniPropertyBridges(
     // C return type for the getter (and const-qualified param type for the setter).
     // Nullable primitives and variants are transported as uint8_t* (ByteArray / NitroOpt*).
     final cType = switch (propKind) {
-      BridgeItemKind.intNullable || BridgeItemKind.doubleNullable || BridgeItemKind.boolNullable || BridgeItemKind.dateTimeNullable || BridgeItemKind.nitroVariant || BridgeItemKind.nitroVariantNullable => 'uint8_t*',
+      BridgeItemKind.intNullable ||
+      BridgeItemKind.doubleNullable ||
+      BridgeItemKind.boolNullable ||
+      BridgeItemKind.dateTimeNullable ||
+      BridgeItemKind.nitroVariant ||
+      BridgeItemKind.nitroVariantNullable ||
+      BridgeItemKind.map ||
+      BridgeItemKind.mapNullable ||
+      BridgeItemKind.anyMap ||
+      BridgeItemKind.anyMapNullable => 'uint8_t*',
       BridgeItemKind.hybridEnum => 'int64_t',
       _ => _typeToC(prop.type.name),
     };
@@ -31,7 +40,11 @@ void _emitJniPropertyBridges(
       BridgeItemKind.boolNullable ||
       BridgeItemKind.dateTimeNullable ||
       BridgeItemKind.nitroVariant ||
-      BridgeItemKind.nitroVariantNullable => 'const uint8_t*',
+      BridgeItemKind.nitroVariantNullable ||
+      BridgeItemKind.map ||
+      BridgeItemKind.mapNullable ||
+      BridgeItemKind.anyMap ||
+      BridgeItemKind.anyMapNullable => 'const uint8_t*',
       BridgeItemKind.hybridEnum => 'int64_t',
       _ => _typeToC(prop.type.name),
     };
@@ -47,7 +60,16 @@ void _emitJniPropertyBridges(
       // Nullable prims + variants return ByteArray ([B). Enum returns long (J).
       final jniGetSig = switch (propKind) {
         BridgeItemKind.hybridEnum => '(J)J',
-        BridgeItemKind.intNullable || BridgeItemKind.doubleNullable || BridgeItemKind.boolNullable || BridgeItemKind.dateTimeNullable || BridgeItemKind.nitroVariant || BridgeItemKind.nitroVariantNullable => '(J)[B',
+        BridgeItemKind.intNullable ||
+        BridgeItemKind.doubleNullable ||
+        BridgeItemKind.boolNullable ||
+        BridgeItemKind.dateTimeNullable ||
+        BridgeItemKind.nitroVariant ||
+        BridgeItemKind.nitroVariantNullable ||
+        BridgeItemKind.map ||
+        BridgeItemKind.mapNullable ||
+        BridgeItemKind.anyMap ||
+        BridgeItemKind.anyMapNullable => '(J)[B',
         _ => '(J)${_jniSigType(prop.type.name)}',
       };
       writer.line(
@@ -117,6 +139,16 @@ void _emitJniPropertyBridges(
           writer.line('    env->PopLocalFrame(nullptr);');
           writer.line('    return v_result;');
 
+        case BridgeItemKind.map || BridgeItemKind.mapNullable || BridgeItemKind.anyMap || BridgeItemKind.anyMapNullable:
+          // Map/NitroAnyMap: Kotlin returns [4B len][payload]; copy to malloc'd buf.
+          writer.line('    jbyteArray jmarr_m = (jbyteArray)env->CallStaticObjectMethod(g_bridgeClass, methodId, (jlong)instanceId);');
+          writer.line('    if (jmarr_m == nullptr) { env->PopLocalFrame(nullptr); return nullptr; }');
+          writer.line('    jsize jmarr_len = env->GetArrayLength(jmarr_m);');
+          writer.line('    uint8_t* m_result = (uint8_t*)malloc((size_t)jmarr_len);');
+          writer.line('    env->GetByteArrayRegion(jmarr_m, 0, jmarr_len, (jbyte*)m_result);');
+          writer.line('    env->PopLocalFrame(nullptr);');
+          writer.line('    return m_result;');
+
         default:
           // hybridStruct, hybridRecord, typedData, void, other.
           // Struct getter is covered by the C bridge's pack_*_from_jni path (not reached here).
@@ -136,7 +168,16 @@ void _emitJniPropertyBridges(
       writer.line('    jmethodID methodId = g_mid_${prop.setSymbol}_call;');
       // JNI setter signature: (J<value>)V. DateTime? was previously missing [B here.
       final jniSetSig = switch (propKind) {
-        BridgeItemKind.intNullable || BridgeItemKind.doubleNullable || BridgeItemKind.boolNullable || BridgeItemKind.dateTimeNullable || BridgeItemKind.nitroVariant || BridgeItemKind.nitroVariantNullable => '(J[B)V',
+        BridgeItemKind.intNullable ||
+        BridgeItemKind.doubleNullable ||
+        BridgeItemKind.boolNullable ||
+        BridgeItemKind.dateTimeNullable ||
+        BridgeItemKind.nitroVariant ||
+        BridgeItemKind.nitroVariantNullable ||
+        BridgeItemKind.map ||
+        BridgeItemKind.mapNullable ||
+        BridgeItemKind.anyMap ||
+        BridgeItemKind.anyMapNullable => '(J[B)V',
         BridgeItemKind.hybridEnum => '(JJ)V',
         _ => '(J${_jniSigType(prop.type.name)})V',
       };
@@ -181,6 +222,16 @@ void _emitJniPropertyBridges(
           writer.line('    jbyteArray j_v_prop = env->NewByteArray(_vsp_len);');
           writer.line('    env->SetByteArrayRegion(j_v_prop, 0, _vsp_len, (const jbyte*)value);');
           writer.line('    env->CallStaticVoidMethod(g_bridgeClass, methodId, (jlong)instanceId, j_v_prop);');
+
+        case BridgeItemKind.map || BridgeItemKind.mapNullable || BridgeItemKind.anyMap || BridgeItemKind.anyMapNullable:
+          // Map/NitroAnyMap: framed blob [4B payload_len][payload], null allowed for nullable maps.
+          writer.line('    jbyteArray j_m_prop = nullptr;');
+          writer.line('    if (value != nullptr) {');
+          writer.line('        jsize j_m_len = (jsize)((*(int32_t*)value) + 4);');
+          writer.line('        j_m_prop = env->NewByteArray(j_m_len);');
+          writer.line('        env->SetByteArrayRegion(j_m_prop, 0, j_m_len, (const jbyte*)value);');
+          writer.line('    }');
+          writer.line('    env->CallStaticVoidMethod(g_bridgeClass, methodId, (jlong)instanceId, j_m_prop);');
 
         default:
           // int_, double_, dateTime, hybridEnum, hybridRecord, and remaining types:

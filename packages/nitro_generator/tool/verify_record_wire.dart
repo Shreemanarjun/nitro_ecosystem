@@ -185,7 +185,7 @@ Map<String, Uint8List> _cases() {
 
 // ── Native drivers: decode every `<Record>.<case>.bin`, write it back out ───
 
-String _cppDriver() {
+String _cppDriver(BridgeSpec spec) {
   final b = StringBuffer('''
 #include "wire.native.g.h"
 #include <cstdio>
@@ -202,7 +202,8 @@ int main(int argc, char** argv) {
     NitroCppBuffer payload = { in.data() + 4, in.size() - 4 };
 ''');
   for (final r in _records) {
-    b.writeln('    if (type == "${r.name}") { spit(dir + "/" + name + ".out", ${r.name}::fromNative(payload).toNativeBuffer()); continue; }');
+    final cppName = scopeCppTypeNames(r.name, spec);
+    b.writeln('    if (type == "${r.name}") { spit(dir + "/" + name + ".out", $cppName::fromNative(payload).toNativeBuffer()); continue; }');
   }
   b.writeln('    std::fprintf(stderr, "unknown record %s\\n", type.c_str()); return 2;\n  }\n  return 0;\n}');
   return b.toString();
@@ -308,7 +309,7 @@ Future<void> main(List<String> args) async {
     // C++
     File('${tmp.path}/wire.bridge.g.h').writeAsStringSync(CppHeaderGenerator.generate(spec));
     File('${tmp.path}/wire.native.g.h').writeAsStringSync(CppInterfaceGenerator.generate(spec));
-    File('${tmp.path}/driver.cpp').writeAsStringSync(_cppDriver());
+    File('${tmp.path}/driver.cpp').writeAsStringSync(_cppDriver(spec));
     final cxx = Platform.environment['CXX'] ?? 'c++';
     leg(
       'cpp',

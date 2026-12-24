@@ -135,10 +135,13 @@ static std::mutex& _g_instances_mtx() {
     static std::mutex m;
     return m;
 }
-static std::atomic<int64_t>& _g_next_instance_id() {
-    static std::atomic<int64_t> id{1};
+static std::atomic<uint64_t>& _g_next_instance_id() {
+    static std::atomic<uint64_t> id{1};
     return id;
 }
+// AnyNativeObject reference: [16-bit module scope][47-bit local id].
+static constexpr uint64_t _kNitroInstanceScope = 42556ULL;
+static constexpr uint64_t _kNitroInstanceLocalMask = (1ULL << 47) - 1;
 static HybridBenchmarkCppFactory& _g_factory() {
     static HybridBenchmarkCppFactory f;
     return f;
@@ -193,7 +196,9 @@ NITRO_EXPORT int64_t benchmark_cpp_create_instance(const char* key) {
         auto inst = _g_factory()(key ? key : "");
         if (!inst) return -1;
         std::lock_guard<std::mutex> _lk(_g_instances_mtx());
-        int64_t id = ++_g_next_instance_id();
+        uint64_t local = _g_next_instance_id().fetch_add(1);
+        if (local > _kNitroInstanceLocalMask) { return -1; }
+        int64_t id = (int64_t)((_kNitroInstanceScope << 47) | local);
         _g_instances()[id] = std::move(inst);
         return id;
     }
@@ -277,11 +282,11 @@ void HybridBenchmarkCpp::emit_pointBurstPerItem(BenchmarkPoint item) {
     for (int64_t _port : _ports) {
         BenchmarkPoint* st_ptr = (BenchmarkPoint*)malloc(sizeof(BenchmarkPoint));
         if (!st_ptr) { break; }
-        *st_ptr = item;
+        *st_ptr = _nitro_clone_BenchmarkPoint(item);
         obj.type = Dart_CObject_kInt64;
         obj.value.as_int64 = (intptr_t)st_ptr;
         if (!Dart_PostCObject_DL(_port, &obj)) {
-            free(st_ptr);
+            benchmark_cpp_release_BenchmarkPoint(st_ptr);
             g_ports_pointBurstPerItem.remove(_port);
         }
     }
@@ -294,11 +299,11 @@ void HybridBenchmarkCpp::emit_pointBurstBatched(BenchmarkPoint item) {
     for (int64_t _port : _ports) {
         BenchmarkPoint* st_ptr = (BenchmarkPoint*)malloc(sizeof(BenchmarkPoint));
         if (!st_ptr) { break; }
-        *st_ptr = item;
+        *st_ptr = _nitro_clone_BenchmarkPoint(item);
         obj.type = Dart_CObject_kInt64;
         obj.value.as_int64 = (intptr_t)st_ptr;
         if (!Dart_PostCObject_DL(_port, &obj)) {
-            free(st_ptr);
+            benchmark_cpp_release_BenchmarkPoint(st_ptr);
             g_ports_pointBurstBatched.remove(_port);
         }
     }
@@ -333,11 +338,11 @@ void HybridBenchmarkCpp::emit_dataStream(BenchmarkPoint item) {
     for (int64_t _port : _ports) {
         BenchmarkPoint* st_ptr = (BenchmarkPoint*)malloc(sizeof(BenchmarkPoint));
         if (!st_ptr) { break; }
-        *st_ptr = item;
+        *st_ptr = _nitro_clone_BenchmarkPoint(item);
         obj.type = Dart_CObject_kInt64;
         obj.value.as_int64 = (intptr_t)st_ptr;
         if (!Dart_PostCObject_DL(_port, &obj)) {
-            free(st_ptr);
+            benchmark_cpp_release_BenchmarkPoint(st_ptr);
             g_ports_dataStream.remove(_port);
         }
     }
@@ -350,11 +355,11 @@ void HybridBenchmarkCpp::emit_boxStream(BenchmarkBox item) {
     for (int64_t _port : _ports) {
         BenchmarkBox* st_ptr = (BenchmarkBox*)malloc(sizeof(BenchmarkBox));
         if (!st_ptr) { break; }
-        *st_ptr = item;
+        *st_ptr = _nitro_clone_BenchmarkBox(item);
         obj.type = Dart_CObject_kInt64;
         obj.value.as_int64 = (intptr_t)st_ptr;
         if (!Dart_PostCObject_DL(_port, &obj)) {
-            free(st_ptr);
+            benchmark_cpp_release_BenchmarkBox(st_ptr);
             g_ports_boxStream.remove(_port);
         }
     }

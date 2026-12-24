@@ -111,7 +111,7 @@ class CppSpecGenerator {
 
     w.line('} // namespace nitro');
 
-    return w.toString();
+    return scopeCppTypeNames(w.toString(), spec);
   }
 
   // ── Variant alias ──────────────────────────────────────────────────────
@@ -155,6 +155,10 @@ class CppSpecGenerator {
       case RecordFieldKind.listEnumValue:
       case RecordFieldKind.listRecordObject:
       case RecordFieldKind.typedData:
+      case RecordFieldKind.map:
+      case RecordFieldKind.listMap:
+      case RecordFieldKind.customType:
+      case RecordFieldKind.variant:
         return 'std::vector<uint8_t>';
     }
   }

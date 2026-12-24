@@ -80,16 +80,17 @@ void _emitJniInitializeAndPostHelpers(
   for (final prop in spec.properties) {
     final isEnum = enumNames.contains(prop.type.name);
     final isVariantPropInit = spec.isVariantName(bareTypeName(prop.type.name));
+    final isMapPropInit = prop.type.isMap || prop.type.isAnyMap;
     if (prop.hasGetter) {
       final isNullablePrimPropInit = prop.type.name == 'int?' || prop.type.name == 'double?' || prop.type.name == 'bool?';
-      // Nullable primitives and variants use [B (ByteArray) encoding; 'J' prefix for instanceId.
+      // Nullable primitives, variants and maps use [B (ByteArray) encoding; 'J' prefix for instanceId.
       final isCustomTypePropGet = initCustomTypeNames.contains(bareTypeName(prop.type.name));
       final jniRetSig =
           isNullablePrimPropInit
               ? '[B'
               : isEnum
               ? 'J'
-              : isVariantPropInit
+              : isVariantPropInit || isMapPropInit
               ? '[B'
               : isCustomTypePropGet
               ? '[B'
@@ -99,14 +100,14 @@ void _emitJniInitializeAndPostHelpers(
     }
     if (prop.hasSetter) {
       final isNullablePrimPropInit2 = prop.type.name == 'int?' || prop.type.name == 'double?' || prop.type.name == 'bool?';
-      // Nullable primitives and variants use [B (ByteArray) encoding; 'J' prefix for instanceId.
+      // Nullable primitives, variants and maps use [B (ByteArray) encoding; 'J' prefix for instanceId.
       final isCustomTypePropSet = initCustomTypeNames.contains(bareTypeName(prop.type.name));
       final jniParamSig =
           isNullablePrimPropInit2
               ? '[B'
               : isEnum
               ? 'J'
-              : isVariantPropInit
+              : isVariantPropInit || isMapPropInit
               ? '[B'
               : isCustomTypePropSet
               ? '[B'
@@ -128,7 +129,7 @@ void _emitJniInitializeAndPostHelpers(
   // Cache record class + encode() method IDs for record-typed stream items
   final cachedRecordClasses = <String>{};
   for (final stream in spec.streams) {
-    if (stream.itemType.isRecord) {
+    if (stream.itemType.isPlainRecord) {
       final recName = bareTypeName(stream.itemType.name);
       if (cachedRecordClasses.add(recName)) {
         final jniRecClass = '${spec.jniPackageOf(recName)}/$recName';
@@ -151,16 +152,7 @@ void _emitJniInitializeAndPostHelpers(
     for (final st in spec.structs) {
       final jniClass = '${spec.jniPackageOf(st.name)}/${st.name}';
 
-      final ctorSig =
-          '(${st.fields.map((f) {
-            final isEnum = enumNames.contains(bareTypeName(f.type.name));
-            final isNestedStruct = structNames.contains(bareTypeName(f.type.name));
-            if (StructGenerator.needsHasValue(f, structNames)) return _structFieldJniSig(f, structNames, _jniSigType);
-            if (isEnum) return 'J';
-            if (_isZeroCopy(st, f.name)) return 'Ljava/nio/ByteBuffer;';
-            if (isNestedStruct) return 'L${spec.jniPackageOf(bareTypeName(f.type.name))}/${bareTypeName(f.type.name)};';
-            return _jniSigType(f.type.name);
-          }).join('')})V';
+      final ctorSig = '(${st.fields.map((f) => _isZeroCopy(st, f.name) ? 'Ljava/nio/ByteBuffer;' : _jniStructFieldSig(spec, f, enumNames, structNames)).join('')})V';
       writer.line('    {');
       writer.line('        jclass local_cls_${st.name} = env->FindClass("$jniClass");');
       writer.line('        if (local_cls_${st.name} != nullptr) {');
@@ -168,14 +160,24 @@ void _emitJniInitializeAndPostHelpers(
       writer.line('            env->DeleteLocalRef(local_cls_${st.name});');
       writer.line('            g_ctor_${st.name} = env->GetMethodID(g_cls_${st.name}, "<init>", "$ctorSig");');
       for (final f in st.fields) {
-        final isEnum = enumNames.contains(bareTypeName(f.type.name));
-        final isZeroCopy = _isZeroCopy(st, f.name);
-        final isNestedStruct = structNames.contains(bareTypeName(f.type.name));
-        final sig =
-            StructGenerator.needsHasValue(f, structNames)
-                ? _structFieldJniSig(f, structNames, _jniSigType)
-                : (isEnum ? 'J' : (isZeroCopy ? 'Ljava/nio/ByteBuffer;' : (isNestedStruct ? 'L${spec.jniPackageOf(bareTypeName(f.type.name))}/${bareTypeName(f.type.name)};' : _jniSigType(f.type.name))));
+        final sig = _isZeroCopy(st, f.name) ? 'Ljava/nio/ByteBuffer;' : _jniStructFieldSig(spec, f, enumNames, structNames);
         writer.line('            g_fid_${st.name}_${f.name} = env->GetFieldID(g_cls_${st.name}, "${f.name}", "$sig");');
+        if (!spec.isHeapStructField(f)) continue;
+        final base = bareTypeName(f.type.name);
+        if (spec.isRecordName(base) || spec.isVariantName(base)) {
+          final cls = '${spec.jniPackageOf(base)}/$base';
+          writer.line('            {');
+          writer.line('                jclass _c = env->FindClass("$cls");');
+          writer.line('                if (_c) { g_cls_${st.name}_${f.name} = (jclass)env->NewGlobalRef(_c); env->DeleteLocalRef(_c); }');
+          writer.line('            }');
+          writer.line('            if (g_cls_${st.name}_${f.name}) {');
+          writer.line('                g_mid_${st.name}_${f.name}_enc = env->GetMethodID(g_cls_${st.name}_${f.name}, "encode", "()[B");');
+          writer.line('                g_mid_${st.name}_${f.name}_dec = env->GetStaticMethodID(g_cls_${st.name}_${f.name}, "decode", "([B)L$cls;");');
+          writer.line('            }');
+        } else if (base.startsWith('Map<') || base == 'NitroAnyMap') {
+          writer.line('            g_mid_${st.name}_${f.name}_enc = env->GetStaticMethodID(g_cls_${st.name}, "__nitroEncode_${f.name}", "(Ljava/util/Map;)[B");');
+          writer.line('            g_mid_${st.name}_${f.name}_dec = env->GetStaticMethodID(g_cls_${st.name}, "__nitroDecode_${f.name}", "([B)Ljava/util/Map;");');
+        }
       }
       writer.line('        }');
       writer.line('    }');

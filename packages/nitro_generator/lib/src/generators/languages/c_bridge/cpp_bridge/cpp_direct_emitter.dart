@@ -158,7 +158,7 @@ String _generateCppDirect(BridgeSpec spec) {
   writer.line('}');
   writer.blankLine();
 
-  _emitInstanceRegistry(writer, libStem, className);
+  _emitInstanceRegistry(writer, libStem, className, scope: spec.anyNativeObjectScope);
   // Universal free for native-owned memory handed to Dart. Dart must not use
   // package:ffi's malloc.free on these pointers (CoTaskMemFree on Windows).
   writer.line('NITRO_EXPORT void ${libStem}_nitro_free(void* ptr) { if (ptr) { free(ptr); } }');
@@ -585,8 +585,8 @@ String _generateCppDirect(BridgeSpec spec) {
       case _ when func.returnType.isTypedData:
         _emitCppTypedDataCopy(writer, func, callArgStr);
       case _ when func.returnType.isAnyMap:
-        // The interface hands the block back as void*.
-        writer.line('        return (uint8_t*)_impl->${func.dartName}($callArgStr);');
+        writer.line('        NitroCppBuffer _res = _impl->${func.dartName}($callArgStr);');
+        writer.line('        return (uint8_t*)_res.data;');
       default:
         writer.line('        return _impl->${func.dartName}($callArgStr);');
     }
@@ -637,7 +637,7 @@ String _generateCppDirect(BridgeSpec spec) {
     writer.line('void ${libStem}_release_${st.name}(void* ptr) {');
     writer.line('    if (!ptr) { return; }');
 
-    _emitStructFieldReleases(writer, st, structNames);
+    _emitStructFieldReleases(writer, st, structNames, libStem, spec);
     // No JNI cleanup here: g_zero_copy_refs holds global refs to JVM
     // DirectByteBuffers and exists only on the JNI bridge. A cpp NativeImpl has
     // no JVM object backing a @zeroCopy field, so there is nothing to release —
@@ -675,8 +675,14 @@ void _emitCppDirectProperties(
     final isEnum = enumNames.contains(bareTypeName(prop.type.name));
     final propPrimBase = bareTypeName(prop.type.name);
     final isNullablePrimProp = (prop.type.isNullable || prop.type.name.endsWith('?')) && (propPrimBase == 'int' || propPrimBase == 'double' || propPrimBase == 'bool');
-    // Nullable primitives use NitroNullable binary → uint8_t* getter, void* setter.
-    final cType = isNullablePrimProp ? 'uint8_t*' : (isEnum ? 'int64_t' : _typeToC(prop.type.name));
+    final isMapProp = prop.type.isMap || prop.type.isAnyMap;
+    // Nullable primitives and maps use framed binary → uint8_t* getter.
+    final cType =
+        isNullablePrimProp
+            ? 'uint8_t*'
+            : isMapProp
+            ? 'uint8_t*'
+            : (isEnum ? 'int64_t' : _typeToC(prop.type.name));
 
     if (prop.hasGetter) {
       writer.line('$cType ${prop.getSymbol}(int64_t instanceId, NitroError* _nitro_err) {');
@@ -708,9 +714,9 @@ void _emitCppDirectProperties(
           writer.line('        _out->value    = _opt.value_or(0);');
         }
         writer.line('        return (uint8_t*)_out;');
-      } else if (recordNames.contains(bareTypeName(prop.type.name))) {
+      } else if (prop.type.isMap || prop.type.isAnyMap || recordNames.contains(bareTypeName(prop.type.name))) {
         writer.line('        NitroCppBuffer _res = _impl->get_${prop.dartName}();');
-        writer.line('        return (void*)_res.data;');
+        writer.line('        return (uint8_t*)_res.data;');
       } else if (structNames.contains(bareTypeName(prop.type.name))) {
         final stName = bareTypeName(prop.type.name);
         writer.line('        $stName _res = _impl->get_${prop.dartName}();');
@@ -731,10 +737,12 @@ void _emitCppDirectProperties(
 
     if (prop.hasSetter) {
       final isStructParam = structNames.contains(bareTypeName(prop.type.name));
-      final isRecordParam = recordNames.contains(bareTypeName(prop.type.name));
+      final isRecordParam = prop.type.isMap || prop.type.isAnyMap || recordNames.contains(bareTypeName(prop.type.name));
       final paramCType =
           isNullablePrimProp
               ? 'void*'
+              : isMapProp
+              ? 'const uint8_t*'
               : (isEnum || isStructParam || isRecordParam)
               ? (isEnum ? 'int64_t' : 'void*')
               : _typeToC(prop.type.name);

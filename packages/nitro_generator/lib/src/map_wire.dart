@@ -103,8 +103,8 @@ MapValueWire mapValueWireOf(
   bool Function(String)? isStruct,
 }) => mapValueKindOf(valueType, isEnum: isEnum, isRecord: isRecord, isVariant: isVariant, isStruct: isStruct).wire;
 
-/// Value types that may be nullable on the tagged String-key wire.
+/// Value types whose map representation has no per-value type tag.
 ///
-/// The others cannot: Swift decodes enum/record/variant maps through
-/// `compactMapValues`, which DROPS a nil entry rather than keeping the key.
-const nullableMapValueTypes = {'int', 'double', 'bool', 'String'};
+/// Int-keyed maps are homogeneous, so a nullable value type there has nowhere
+/// to record a null (E018). String-keyed maps tag every value, so any value
+/// kind with a codec supports null (tag 0).

@@ -32,6 +32,19 @@ private func _nitroStringToCString(_ s: String) -> UnsafeMutablePointer<CChar> {
     return ptr
 }
 
+@inline(__always)
+private func _nitroDateToMicros(_ d: Date) -> Int64 {
+    let us = (d.timeIntervalSince1970 * 1_000_000).rounded()
+    if us >= 9223372036854775807.0 { return 9223372036854775807 }
+    if us <= -9223372036854775807.0 { return -9223372036854775807 }
+    return Int64(us)
+}
+
+@inline(__always)
+private func _nitroDateFromMicros(_ us: Int64) -> Date {
+    Date(timeIntervalSince1970: Double(us) / 1_000_000.0)
+}
+
 // --- Structs ---
 public struct Vector3 {
   public var x: Double
@@ -57,6 +70,9 @@ struct _Vector3C {
     let p = UnsafeMutablePointer<_Vector3C>.allocate(capacity: 1)
     p.initialize(to: fromSwift(s))
     return p
+  }
+
+  static func freeOwnedFields(_ ptr: UnsafeMutablePointer<_Vector3C>) {
   }
 
   func toSwift() -> Vector3 {
@@ -97,6 +113,9 @@ struct _QuaternionC {
     return p
   }
 
+  static func freeOwnedFields(_ ptr: UnsafeMutablePointer<_QuaternionC>) {
+  }
+
   func toSwift() -> Quaternion {
     return Quaternion(
       x: x,
@@ -134,6 +153,9 @@ struct _BoundingBoxC {
     let p = UnsafeMutablePointer<_BoundingBoxC>.allocate(capacity: 1)
     p.initialize(to: fromSwift(s))
     return p
+  }
+
+  static func freeOwnedFields(_ ptr: UnsafeMutablePointer<_BoundingBoxC>) {
   }
 
   func toSwift() -> BoundingBox {
@@ -181,6 +203,21 @@ struct _PackageDimensionsC {
     return p
   }
 
+  static func freeOwnedFields(_ ptr: UnsafeMutablePointer<_PackageDimensionsC>) {
+    if let v = ptr.pointee.vector3 {
+      _Vector3C.freeOwnedFields(v)
+      v.deinitialize(count: 1)
+      v.deallocate()
+      ptr.pointee.vector3 = nil
+    }
+    if let v = ptr.pointee.quaternion {
+      _QuaternionC.freeOwnedFields(v)
+      v.deinitialize(count: 1)
+      v.deallocate()
+      ptr.pointee.quaternion = nil
+    }
+  }
+
   func toSwift() -> PackageDimensions {
     return PackageDimensions(
       length: length,
@@ -220,6 +257,9 @@ struct _RawDepthMapC {
     let p = UnsafeMutablePointer<_RawDepthMapC>.allocate(capacity: 1)
     p.initialize(to: fromSwift(s))
     return p
+  }
+
+  static func freeOwnedFields(_ ptr: UnsafeMutablePointer<_RawDepthMapC>) {
   }
 
   func toSwift() -> RawDepthMap {

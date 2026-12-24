@@ -1117,16 +1117,68 @@ void main() {
       expect(SpecValidator.validate(mapSpec('Map<String, int>')).where((i) => i.code == 'E018'), isEmpty);
     });
 
-    // Swift decodes these through compactMapValues, which DROPS a nil entry
-    // rather than keeping the key — so the null could not survive the trip.
-    test('a nullable record value is still E018', () {
-      final issues = SpecValidator.validate(mapSpec('Map<String, TcConfig?>'));
+    test('a nullable value with no codec is still E018', () {
+      final issues = SpecValidator.validate(mapSpec('Map<String, List<int>?>'));
       final e018 = issues.where((i) => i.code == 'E018').toList();
       expect(e018, hasLength(2), reason: 'return type + parameter');
       expect(e018.every((i) => i.isError), isTrue);
-      expect(e018.first.message, contains('TcConfig?'));
+      expect(e018.first.message, contains('List<int>?'));
       expect(e018.first.hint, contains('NitroAnyMap'));
-      expect(e018.first.hint, contains('Map<..., TcConfig>'));
+      expect(e018.first.hint, contains('Map<..., List<int>>'));
+    });
+
+    test('nullable codec-backed values are accepted for every map value kind', () {
+      final spec = BridgeSpec(
+        dartClassName: 'M',
+        lib: 'm',
+        namespace: 'm',
+        iosImpl: NativeImpl.swift,
+        androidImpl: NativeImpl.kotlin,
+        sourceUri: 'm.native.dart',
+        enums: [
+          BridgeEnum(name: 'Mode', startValue: 0, values: ['a', 'b']),
+        ],
+        recordTypes: [
+          BridgeRecordType(
+            name: 'Cfg',
+            fields: [BridgeRecordField(name: 'x', dartType: 'int', kind: RecordFieldKind.primitive)],
+          ),
+        ],
+        variants: [
+          BridgeVariant(
+            name: 'Ev',
+            cases: [
+              BridgeVariantCase(
+                name: 'A',
+                label: 'a',
+                fields: [BridgeRecordField(name: 'x', dartType: 'int', kind: RecordFieldKind.primitive)],
+              ),
+            ],
+          ),
+        ],
+        structs: [
+          BridgeStruct(
+            name: 'Point',
+            packed: false,
+            fields: [BridgeField(name: 'x', type: BridgeType(name: 'double'))],
+          ),
+        ],
+        functions: [
+          BridgeFunction(
+            dartName: 'echo',
+            cSymbol: 'm_echo',
+            isAsync: false,
+            returnType: BridgeType(name: 'Map<String, Mode?>', isRecord: true, isMap: true),
+            params: [
+              BridgeParam(name: 'a', type: BridgeType(name: 'Map<String, Cfg?>', isRecord: true, isMap: true)),
+              BridgeParam(name: 'b', type: BridgeType(name: 'Map<String, Ev?>', isRecord: true, isMap: true)),
+              BridgeParam(name: 'c', type: BridgeType(name: 'Map<String, Point?>', isRecord: true, isMap: true)),
+              BridgeParam(name: 'd', type: BridgeType(name: 'Map<String, dynamic?>', isRecord: true, isMap: true)),
+            ],
+          ),
+        ],
+      );
+      expect(SpecValidator.validate(spec).where((i) => i.isError), isEmpty);
     });
 
     // An int-keyed map's values carry no type tag (they are homogeneous), so

@@ -251,18 +251,24 @@ void _emitSwiftBridgeSection(
   }
 
   for (final stream in spec.streams) {
-    final isNullable = stream.itemType.isNullable;
+    final isNullable = stream.itemType.isNullable || stream.itemType.name.endsWith('?');
     final itemName = bareTypeName(stream.itemType.name);
     final isStruct = structNames.contains(itemName);
     final isRecord = stream.itemType.isRecord;
+    final isAnyMap = stream.itemType.isAnyMap;
+    final isAnyNativeObject = stream.itemType.isAnyNativeObject;
     final isEnum = enumNames.contains(itemName);
     final isVariant = spec.isVariantName(itemName);
+    final isPointerItem = isStruct || isRecord || isVariant || isAnyMap;
 
-    // For nullable scalar types (int?, double?, bool?, enum?), use pointer types so
-    // Swift can pass nil for null items. The C emit function checks nullptr → kNull.
-    // String? already uses const char* (nullable by design).
+    // For nullable scalar types (int?, double?, bool?, enum?, AnyNativeObject?),
+    // use pointer types so Swift can pass nil for null items. The C emit
+    // function checks nullptr → kNull. Pointer-backed items also signalled
+    // through nullptr; String? already uses const char*.
     final String itemCType;
-    if (isNullable && (itemName == 'int' || itemName == 'DateTime')) {
+    if (isNullable && isAnyNativeObject) {
+      itemCType = 'const int64_t*';
+    } else if (isNullable && (itemName == 'int' || itemName == 'DateTime')) {
       itemCType = 'const int64_t*';
     } else if (isNullable && itemName == 'uint64') {
       itemCType = 'const uint64_t*';
@@ -272,7 +278,7 @@ void _emitSwiftBridgeSection(
       itemCType = 'const int8_t*';
     } else if (isNullable && isEnum) {
       itemCType = 'const int64_t*';
-    } else if (isStruct || isRecord || isVariant) {
+    } else if (isPointerItem) {
       itemCType = 'void*';
     } else {
       itemCType = _typeToC(stream.itemType.name);
@@ -335,10 +341,25 @@ void _emitSwiftBridgeSection(
       case _ when isEnum:
         writer.line('    obj.type = Dart_CObject_kInt64;');
         writer.line('    obj.value.as_int64 = (int64_t)item;');
-      case _ when isStruct || isRecord || isVariant:
-        // Pointer (struct/record/variant bytes) — post address as kInt64; Dart frees after decode.
-        writer.line('    obj.type = Dart_CObject_kInt64;');
-        writer.line('    obj.value.as_int64 = (intptr_t)item;');
+      case _ when isAnyNativeObject:
+        // Opaque id: nil (nullable only) -> kNull; otherwise kInt64 id.
+        if (isNullable) {
+          writer.line('    if (item == nullptr) { obj.type = Dart_CObject_kNull; }');
+          writer.line('    else { obj.type = Dart_CObject_kInt64; obj.value.as_int64 = (int64_t)*item; }');
+        } else {
+          writer.line('    obj.type = Dart_CObject_kInt64;');
+          writer.line('    obj.value.as_int64 = (int64_t)item;');
+        }
+      case _ when isPointerItem:
+        // Pointer (struct/record/variant/map/anyMap bytes) — post address as
+        // kInt64; Dart owns and frees after decode. Nullable nullptr posts kNull.
+        if (isNullable) {
+          writer.line('    if (item == nullptr) { obj.type = Dart_CObject_kNull; }');
+          writer.line('    else { obj.type = Dart_CObject_kInt64; obj.value.as_int64 = (intptr_t)item; }');
+        } else {
+          writer.line('    obj.type = Dart_CObject_kInt64;');
+          writer.line('    obj.value.as_int64 = (intptr_t)item;');
+        }
       case 'String' || 'String?':
         // String items: post kString when non-null, kNull for nullptr.
         // Dart_PostCObject_DL copies the string, so item (const char*) need not outlive the call.
@@ -370,8 +391,13 @@ void _emitSwiftBridgeSection(
   // Swift/iOS single-instance path: create_instance returns a monotonic id (instanceId
   // is unused by Swift, but must be consistent with what Dart stored). destroy_instance
   // is a no-op — Swift manages its own lifetime via ARC.
-  writer.line('static int64_t ${libStem}_g_next_instance_id = 0;');
-  writer.line('NITRO_EXPORT int64_t ${libStem}_create_instance(const char* key) { (void)key; return ${libStem}_g_next_instance_id++; }');
+  writer.line('static int64_t ${libStem}_g_next_instance_id = 1;');
+  writer.line('NITRO_EXPORT int64_t ${libStem}_create_instance(const char* key) {');
+  writer.line('    (void)key;');
+  writer.line('    int64_t _local = ${libStem}_g_next_instance_id++;');
+  writer.line('    if (_local > 140737488355327LL) { return -1; }');
+  writer.line('    return (int64_t)(((uint64_t)${spec.anyNativeObjectScope}ULL << 47) | (uint64_t)_local);');
+  writer.line('}');
   writer.line('NITRO_EXPORT void ${libStem}_destroy_instance(int64_t instanceId) { (void)instanceId; }');
   // Universal free for native-owned memory handed to Dart. Dart must not use
   // package:ffi's malloc.free on these pointers (CoTaskMemFree on Windows).

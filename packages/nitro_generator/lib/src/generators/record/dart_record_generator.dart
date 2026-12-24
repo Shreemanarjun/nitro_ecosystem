@@ -63,10 +63,10 @@ String _generateDartRecordExtensions(BridgeSpec spec, DartCodecSlice slice) {
     s.writeln('  static ${st.name} fromReader($readerT r) =>');
     s.writeln('      ${st.name}(');
     for (final f in st.fields.where((f) => !f.isNamed)) {
-      s.writeln('        ${_structFieldReadExpr(f, enumNames, structNames)},');
+      s.writeln('        ${_structFieldReadExpr(f, enumNames, structNames, spec)},');
     }
     for (final f in st.fields.where((f) => f.isNamed)) {
-      s.writeln('        ${f.name}: ${_structFieldReadExpr(f, enumNames, structNames)},');
+      s.writeln('        ${f.name}: ${_structFieldReadExpr(f, enumNames, structNames, spec)},');
     }
     s.writeln('      );');
     s.writeln();
@@ -74,7 +74,7 @@ String _generateDartRecordExtensions(BridgeSpec spec, DartCodecSlice slice) {
     // writeFields
     s.writeln('  void writeFields($writerT writer) {');
     for (final f in st.fields) {
-      _writeStructFieldStmt(s, f, enumNames, structNames);
+      _writeStructFieldStmt(s, f, enumNames, structNames, spec);
     }
     s.writeln('  }');
     // NOTE: toNative(Allocator) is intentionally omitted for @HybridStruct types.
@@ -121,7 +121,7 @@ String _generateDartRecordExtensions(BridgeSpec spec, DartCodecSlice slice) {
     );
     s.writeln('      ${rt.name}(');
     for (final f in rt.fields) {
-      s.writeln('        ${f.name}: ${_readExpr(f)},');
+      s.writeln('        ${f.name}: ${_readExpr(f, spec)},');
     }
     s.writeln('      );');
     s.writeln();
@@ -129,7 +129,7 @@ String _generateDartRecordExtensions(BridgeSpec spec, DartCodecSlice slice) {
     // ── writeFields (inner, for use inside lists) ─────────────────────
     s.writeln('  void writeFields($writerT writer) {');
     for (final f in rt.fields) {
-      _writeFieldStmt(s, f);
+      _writeFieldStmt(s, f, spec);
     }
     s.writeln('  }');
     s.writeln();
@@ -169,7 +169,7 @@ String _generateDartRecordExtensions(BridgeSpec spec, DartCodecSlice slice) {
     // ── _nitroDecode_<Name> ──
     s.writeln('$tupleType _nitroDecode_${rt.name}(Pointer<Uint8> ptr) {');
     s.writeln('  final r = RecordReader.fromNative(ptr);');
-    final fieldExprs = rt.fields.map((f) => _readExpr(f)).join(', ');
+    final fieldExprs = rt.fields.map((f) => _readExpr(f, spec)).join(', ');
     s.writeln('  return ($fieldExprs);');
     s.writeln('}');
     s.writeln();
@@ -185,7 +185,7 @@ String _generateDartRecordExtensions(BridgeSpec spec, DartCodecSlice slice) {
     s.writeln('Pointer<Uint8> _nitroEncode_${rt.name}($tupleType v, Allocator alloc) {');
     s.writeln('  final writer = RecordWriter.acquire();');
     for (var i = 0; i < rt.fields.length; i++) {
-      _writeTupleFieldStmt(s, rt.fields[i], i + 1);
+      _writeTupleFieldStmt(s, rt.fields[i], i + 1, spec);
     }
     s.writeln('  final ptr = writer.toNative(alloc);');
 
@@ -226,7 +226,7 @@ void _writeListField(
 // ── @NitroTuple write statement helpers ────────────────────────────────────
 // Like _writeFieldStmt but accesses tuple fields via v.$N positional accessors.
 
-void _writeTupleFieldStmt(CodeWriter s, BridgeRecordField f, int index) {
+void _writeTupleFieldStmt(CodeWriter s, BridgeRecordField f, int index, BridgeSpec spec) {
   final accessor = 'v.\$$index';
   switch (f.kind) {
     case RecordFieldKind.primitive:
@@ -298,12 +298,89 @@ void _writeTupleFieldStmt(CodeWriter s, BridgeRecordField f, int index) {
         s.writeln('  $accessor.writeFields(writer);');
       }
       break;
+    case RecordFieldKind.map:
+      final mt = f.dartType.endsWith('?') ? f.dartType.substring(0, f.dartType.length - 1) : f.dartType;
+      s.writeln('  writer.writeBlob(${_dartMapEncodeToBytes(mt, f.isNullable ? '$accessor!' : accessor)});');
+      break;
+    case RecordFieldKind.listMap:
+      final itemType = _inferListMapItem(f.dartType);
+      s.writeln('  writer.writeInt32($accessor.length);');
+      s.writeln('  for (final e in $accessor) { writer.writeBlob(${_dartMapEncodeToBytes(itemType, 'e')}); }');
+      break;
+    case RecordFieldKind.customType:
+      final ct = spec.customTypeByName(bareTypeName(f.dartType));
+      final enc = ct == null ? accessor : 'const ${ct.codecClass}().encode($accessor)';
+      if (f.isNullable) {
+        s.writeln('  writer.writeNullTag($accessor == null);');
+        s.writeln('  if ($accessor != null) { writer.writeBlob(${ct == null ? accessor : 'const ${ct.codecClass}().encode($accessor!)'}); }');
+      } else {
+        s.writeln('  writer.writeBlob($enc);');
+      }
+      break;
+    case RecordFieldKind.variant:
+      s.writeln('  writer.writeBlob(using((a) { final p = $accessor.toNative(a); return Uint8List.fromList(p.asTypedList(p.cast<Int32>().value + 4)); }));');
+      break;
   }
+}
+
+// ── Map / custom / variant record-field codecs ─────────────────────────────
+
+String _mapSuffixForType(String valueType) {
+  final nullable = valueType.endsWith('?');
+  final base = nullable ? valueType.substring(0, valueType.length - 1) : valueType;
+  return base[0].toUpperCase() + base.substring(1) + (nullable ? 'Nullable' : '');
+}
+
+({String key, String value})? _parseMapType(String name) {
+  final t = name.endsWith('?') ? name.substring(0, name.length - 1) : name;
+  if (!t.startsWith('Map<') || !t.endsWith('>')) return null;
+  final inner = t.substring(4, t.length - 1);
+  var depth = 0;
+  var comma = -1;
+  for (var i = 0; i < inner.length; i++) {
+    final c = inner[i];
+    if (c == '<') depth++;
+    if (c == '>') depth--;
+    if (c == ',' && depth == 0) {
+      comma = i;
+      break;
+    }
+  }
+  if (comma < 0) return null;
+  return (key: inner.substring(0, comma).trim(), value: inner.substring(comma + 1).trim());
+}
+
+String _encodeMapExpr(String mapType, String expr, String alloc) {
+  final m = _parseMapType(mapType);
+  if (m == null) return expr;
+  if (m.key == 'String') {
+    return '_nitroEncodeMapBinary${_mapSuffixForType(m.value)}($expr, $alloc)';
+  }
+  final keySuffix = m.key[0].toUpperCase() + m.key.substring(1);
+  return '_nitroEncodeIntKeyMapBinary$keySuffix${_mapSuffixForType(m.value)}($expr, $alloc)';
+}
+
+String _decodeMapExpr(String mapType, String ptrExpr) {
+  final m = _parseMapType(mapType);
+  if (m == null) return ptrExpr;
+  if (m.key == 'String') {
+    return '_nitroDecodeMapBinary${_mapSuffixForType(m.value)}($ptrExpr)';
+  }
+  final keySuffix = m.key[0].toUpperCase() + m.key.substring(1);
+  return '_nitroDecodeIntKeyMapBinary$keySuffix${_mapSuffixForType(m.value)}($ptrExpr)';
+}
+
+String _dartMapDecodeFromBytes(String mapType, String bytesExpr) {
+  return 'using((a) { final b = $bytesExpr; final p = a<Uint8>(b.length); p.asTypedList(b.length).setAll(0, b); return ${_decodeMapExpr(mapType, 'p')}; })';
+}
+
+String _dartMapEncodeToBytes(String mapType, String valueExpr) {
+  return 'using((a) { final p = ${_encodeMapExpr(mapType, valueExpr, 'a')}; return Uint8List.fromList(p.asTypedList(p.cast<Int32>().value + 4)); })';
 }
 
 // ── Read expression helpers ─────────────────────────────────────────────
 
-String _readExpr(BridgeRecordField f) {
+String _readExpr(BridgeRecordField f, BridgeSpec spec) {
   switch (f.kind) {
     case RecordFieldKind.primitive:
       return _primitiveReadExpr(f.dartType);
@@ -352,17 +429,47 @@ String _readExpr(BridgeRecordField f) {
         return 'r.readNullTag() ? null : ${base}RecordExt.fromReader(r)';
       }
       return '${base}RecordExt.fromReader(r)';
+
+    case RecordFieldKind.map:
+      final decode = _dartMapDecodeFromBytes(f.dartType.endsWith('?') ? f.dartType.substring(0, f.dartType.length - 1) : f.dartType, 'r.readBlob()');
+      return f.isNullable ? 'r.readNullTag() ? null : $decode' : decode;
+
+    case RecordFieldKind.listMap:
+      final itemType = (f.itemTypeName ?? '').endsWith('Map<') ? f.itemTypeName! : (f.itemTypeName ?? '');
+      final mapType = _parseMapType(itemType) != null ? itemType : _inferListMapItem(f.dartType);
+      return _readListField(f, 'List.generate(r.readInt32(), (_) => ${_dartMapDecodeFromBytes(mapType, 'r.readBlob()')})');
+
+    case RecordFieldKind.customType:
+      final base = bareTypeName(f.dartType);
+      final ct = spec.customTypeByName(base);
+      final decode = ct == null ? 'r.readBlob()' : 'const ${ct.codecClass}().decode(r.readBlob())!';
+      return f.isNullable ? 'r.readNullTag() ? null : $decode' : decode;
+
+    case RecordFieldKind.variant:
+      final base = bareTypeName(f.dartType);
+      final decode = _decodeVariantField(base, f.isNullable);
+      return f.isNullable ? 'r.readNullTag() ? null : $decode' : decode;
   }
+}
+
+String _inferListMapItem(String listType) {
+  final t = listType.endsWith('?') ? listType.substring(0, listType.length - 1) : listType;
+  if (!t.startsWith('List<') || !t.endsWith('>')) return t;
+  return t.substring(5, t.length - 1).trim();
+}
+
+String _decodeVariantField(String base, bool nullable) {
+  return '(() { final b = r.readBlob(); return ${base}VariantExt.fromReader(RecordReaderBase.fromFramedBytes(b)); })()';
 }
 
 /// How Dart reads a `@NitroResult` value sent in a result wrapper: the
 /// wrapper's one field, off a reader named `r`.
-String dartWrappedResultRead(WrappedCarrier carrier) {
+String dartWrappedResultRead(WrappedCarrier carrier, BridgeSpec spec) {
   final field = carrier.wrapper.fields.single;
-  final read = _readExpr(field);
+  final read = _readExpr(field, spec);
   return switch (carrier.wire) {
-    WrappedWire.dateTime when field.isNullable => 'r.readNullTag() ? null : DateTime.fromMillisecondsSinceEpoch(r.readInt())',
-    WrappedWire.dateTime => 'DateTime.fromMillisecondsSinceEpoch($read)',
+    WrappedWire.dateTime when field.isNullable => 'r.readNullTag() ? null : DateTime.fromMicrosecondsSinceEpoch(r.readInt())',
+    WrappedWire.dateTime => 'DateTime.fromMicrosecondsSinceEpoch($read)',
     WrappedWire.asIs || WrappedWire.uint64 => read,
   };
 }
@@ -433,7 +540,7 @@ String _primitiveReadCall(String base) {
 
 // ── Write statement helpers ─────────────────────────────────────────────
 
-void _writeFieldStmt(CodeWriter s, BridgeRecordField f) {
+void _writeFieldStmt(CodeWriter s, BridgeRecordField f, BridgeSpec spec) {
   switch (f.kind) {
     case RecordFieldKind.primitive:
       _writePrimitiveStmt(s, f.dartType, f.name);
@@ -518,6 +625,47 @@ void _writeFieldStmt(CodeWriter s, BridgeRecordField f) {
         s.writeln('    ${f.name}.writeFields(writer);');
       }
       break;
+
+    case RecordFieldKind.map:
+      final mapType = f.dartType.endsWith('?') ? f.dartType.substring(0, f.dartType.length - 1) : f.dartType;
+      if (f.isNullable) {
+        s.writeln('    writer.writeNullTag(${f.name} == null);');
+        s.writeln('    if (${f.name} != null) {');
+        s.writeln('      writer.writeBlob(${_dartMapEncodeToBytes(mapType, '${f.name}!')});');
+        s.writeln('    }');
+      } else {
+        s.writeln('    writer.writeBlob(${_dartMapEncodeToBytes(mapType, f.name)});');
+      }
+      break;
+
+    case RecordFieldKind.listMap:
+      final itemType = (f.itemTypeName ?? '').endsWith('Map<') ? f.itemTypeName! : _inferListMapItem(f.dartType);
+      _writeListField(s, f, f.name, indent: '    ', (a) {
+        s.writeln('    writer.writeInt32($a.length);');
+        s.writeln('    for (final e in $a) { writer.writeBlob(${_dartMapEncodeToBytes(itemType, 'e')}); }');
+      });
+      break;
+
+    case RecordFieldKind.customType:
+      final ct = spec.customTypeByName(bareTypeName(f.dartType));
+      String enc(String v) => 'writer.writeBlob(${ct == null ? v : 'const ${ct.codecClass}().encode($v)'});';
+      if (f.isNullable) {
+        s.writeln('    writer.writeNullTag(${f.name} == null);');
+        s.writeln('    if (${f.name} != null) { ${enc('${f.name}!')} }');
+      } else {
+        s.writeln('    ${enc(f.name)}');
+      }
+      break;
+
+    case RecordFieldKind.variant:
+      String enc(String v) => 'using((a) { final p = $v.toNative(a); return Uint8List.fromList(p.asTypedList(p.cast<Int32>().value + 4)); })';
+      if (f.isNullable) {
+        s.writeln('    writer.writeNullTag(${f.name} == null);');
+        s.writeln('    if (${f.name} != null) { writer.writeBlob(${enc('${f.name}!')}); }');
+      } else {
+        s.writeln('    writer.writeBlob(${enc(f.name)});');
+      }
+      break;
   }
 }
 
@@ -557,12 +705,45 @@ String _primitiveWriteCall(String base, String expr) {
 
 // ── Struct field read/write helpers (for RecordExt generated above) ───────────
 
+String _dartStructEncodeAnyMap(String v) => 'using((a) { final p = $v.toNative(a); return Uint8List.fromList(p.asTypedList(p.cast<Int32>().value + 4)); })';
+
+String _dartStructEncodeRecord(String v) =>
+    'using((a) { final _w = RecordWriter.acquire(); try { $v.writeFields(_w); final _p = _w.toNative(a); return Uint8List.fromList(_p.asTypedList(_p.cast<Int32>().value + 4)); } finally { RecordWriter.release(_w); } })';
+
+String _dartStructDecodeFramed(String base, bool variant, String bytesExpr) {
+  final ext = variant ? '${base}VariantExt' : '${base}RecordExt';
+  return '(() { final b = $bytesExpr; return $ext.fromReader(RecordReaderBase.fromFramedBytes(b)); })()';
+}
+
 /// Dart read expression for one field of a @HybridStruct embedded in a record.
-String _structFieldReadExpr(BridgeField f, Set<String> enumNames, Set<String> structNames) {
+String _structFieldReadExpr(
+  BridgeField f,
+  Set<String> enumNames,
+  Set<String> structNames,
+  BridgeSpec spec,
+) {
   final base = bareTypeName(f.type.name);
-  if (enumNames.contains(base)) return _primitiveReadCall('int');
-  if (structNames.contains(base)) return '${base}RecordExt.fromReader(r)';
-  return _primitiveReadCall(base);
+  final nullable = f.type.name.endsWith('?');
+  String inner;
+  if (enumNames.contains(base)) {
+    inner = _primitiveReadCall('int');
+  } else if (structNames.contains(base)) {
+    inner = '${base}RecordExt.fromReader(r)';
+  } else if (spec.isCustomTypeName(base)) {
+    final ct = spec.customTypeByName(base);
+    inner = ct == null ? 'r.readBlob()' : 'const ${ct.codecClass}().decode(r.readBlob())!';
+  } else if (base == 'NitroAnyMap') {
+    inner = 'using((a) { final b = r.readBlob(); final p = a<Uint8>(b.length); p.asTypedList(b.length).setAll(0, b); return nitroAnyMapFromNative(p); })';
+  } else if (base.startsWith('Map<')) {
+    inner = _dartMapDecodeFromBytes(base, 'r.readBlob()');
+  } else if (spec.isRecordName(base)) {
+    inner = _dartStructDecodeFramed(base, false, 'r.readBlob()');
+  } else if (spec.isVariantName(base)) {
+    inner = _dartStructDecodeFramed(base, true, 'r.readBlob()');
+  } else {
+    inner = _primitiveReadCall(base);
+  }
+  return nullable ? 'r.readNullTag() ? null : $inner' : inner;
 }
 
 /// Emits a Dart write statement for one field of a @HybridStruct embedded in a record.
@@ -571,13 +752,40 @@ void _writeStructFieldStmt(
   BridgeField f,
   Set<String> enumNames,
   Set<String> structNames,
+  BridgeSpec spec,
 ) {
   final base = bareTypeName(f.type.name);
-  if (enumNames.contains(base)) {
-    s.writeln('    writer.${_primitiveWriteCall('int', '${f.name}.nativeValue')};');
-  } else if (structNames.contains(base)) {
-    s.writeln('    ${f.name}.writeFields(writer);');
-  } else {
+  final nullable = f.type.name.endsWith('?');
+  final v = nullable ? '${f.name}!' : f.name;
+  if (!spec.isCustomTypeName(base) && !base.startsWith('Map<') && base != 'NitroAnyMap' && !spec.isRecordName(base) && !spec.isVariantName(base) && !enumNames.contains(base) && !structNames.contains(base)) {
     _writePrimitiveStmt(s, f.type.name, f.name);
+    return;
+  }
+  String body;
+  if (enumNames.contains(base)) {
+    body = 'writer.writeInt($v.nativeValue);';
+  } else if (structNames.contains(base)) {
+    body = '$v.writeFields(writer);';
+  } else if (spec.isCustomTypeName(base)) {
+    final ct = spec.customTypeByName(base);
+    body = ct == null ? 'writer.writeBlob($v);' : 'writer.writeBlob(const ${ct.codecClass}().encode($v));';
+  } else if (base == 'NitroAnyMap') {
+    body = 'writer.writeBlob(${_dartStructEncodeAnyMap(v)});';
+  } else if (base.startsWith('Map<')) {
+    body = 'writer.writeBlob(${_dartMapEncodeToBytes(base, v)});';
+  } else if (spec.isRecordName(base)) {
+    body = 'writer.writeBlob(${_dartStructEncodeRecord(v)});';
+  } else if (spec.isVariantName(base)) {
+    body = 'writer.writeBlob(using((a) { final p = $v.toNative(a); return Uint8List.fromList(p.asTypedList(p.cast<Int32>().value + 4)); }));';
+  } else {
+    body = 'writer.writeBlob($v);';
+  }
+  if (nullable) {
+    s.writeln('    writer.writeNullTag(${f.name} == null);');
+    s.writeln('    if (${f.name} != null) {');
+    s.writeln('      $body');
+    s.writeln('    }');
+  } else {
+    s.writeln('    $body');
   }
 }

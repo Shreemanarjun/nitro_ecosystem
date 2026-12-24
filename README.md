@@ -540,6 +540,8 @@ Stream<double> get audioSamples;
 
 Since 0.7.7 every stream is delivered through the library's completion batcher: items native emits while Dart is still handling the previous message travel together in the next one, in order, none dropped. The mode shapes only the Kotlin/Swift side, where the producer's `Flow`/Combine buffer applies it before the item reaches the bridge; C++ producers deliver every item.
 
+**Supported `Stream<T>` item types** (non-null and nullable where the type allows): primitives, `String`, `DateTime`, `uint64`, TypedData (`Uint8List`, `Float32List`, …), `@HybridEnum`, `@HybridStruct`, `@HybridRecord`, `@NitroVariant`, `Map<String, V>`, `NitroAnyMap`, and `AnyNativeObject`. Container-only or user-codec shapes — `List<T>`, tuples, `@NitroCustomType`, nested maps and non-String-key maps — are rejected at validation time rather than generating a broken bridge.
+
 #### Zero-copy proxy streaming for `@HybridStruct` items
 
 When a `@NitroStream` item type is a `@HybridStruct`, the generator emits a **proxy class** that extends the value type and reads every field lazily from native heap memory — no fields are copied until accessed, and a `NativeFinalizer` frees the native struct automatically on GC:
@@ -739,8 +741,8 @@ implementation already owns.
 A map can be a return value, any parameter (several on one method), or both, and `Map<String, V>?`
 and `NitroAnyMap?` are null when absent. Native code gets a typed map: Kotlin `Map<String, Long>`,
 Swift `[String: Int64]` (`[String: Any]` for `NitroAnyMap`), C++ the encoded `NitroCppBuffer`.
-A map **property** is refused on a Kotlin or Swift implementation (`INVALID_PROPERTY_TYPE`); use a
-method.
+Map and `NitroAnyMap` **properties** are supported on every backend, using the same framed binary
+codec as method positions.
 
 ### Custom types
 
@@ -1052,7 +1054,6 @@ The generator validates your spec before emitting any code:
 | **W002** | Warning | Non-nullable `@HybridEnum` named param with no default |
 | **W003** | Warning | Non-nullable `@HybridStruct` named param with no default |
 | **W004** | Warning | `Stream<T>` getter without `@NitroStream` annotation |
-| **W005** | Warning | `Map<String, @HybridRecord>` stream item type is not type-safe |
 | **W008** | Warning | Web + `@nitroAsync` — runs inline on the main thread |
 | **W009** | Warning | Web + `@zeroCopy` — one bulk copy, not a true zero-copy view |
 
@@ -1069,7 +1070,7 @@ Named codes (same severities, reported by `nitrogen generate` and `SpecValidator
 | **FAST_NOT_SYNC** | Error | `@nitroFast` / `Fast` suffix on a `@nitroAsync`, plain `Future` or `Stream` method (it composes with `@nitroNativeAsync`) |
 | **UNSUPPORTED_FUNCTION_TYPE** | Error | Function-typed return, property, or callback parameter/return type not in the ABI |
 | **INVALID_ZERO_COPY** / **INVALID_ZERO_COPY_RETURN** | Error | `@zeroCopy` on a non-TypedData field/return, or with `@NitroNativeAsync` |
-| **INVALID_RETURN_TYPE** / **INVALID_PROPERTY_TYPE** / **INVALID_STRUCT_FIELD_TYPE** | Error | TypedData property, `Map` property on a Kotlin or Swift implementation, `void` property, or unsupported struct field type |
+| **INVALID_RETURN_TYPE** / **INVALID_PROPERTY_TYPE** / **INVALID_STRUCT_FIELD_TYPE** | Error | TypedData property, `void` property, or unsupported struct field type |
 | **SYNC_STRUCT_RETURN** / **SYNC_RECORD_RETURN** | Warning | Struct or `@HybridRecord` returned synchronously (async avoids a copy on the caller's thread) |
 | **STRUCT_STRING_FIELD** | Warning | `@HybridStruct` with `String` fields (use `@HybridRecord`) |
 | **CYCLIC_STRUCT** | Error | `@HybridStruct` types reference each other in a cycle |
@@ -1146,11 +1147,12 @@ Works on web; the C++ twin is the generated `*.mock.g.h`.
 
 | ID | Limitation | Workaround |
 |---|---|---|
-| L6 | `@HybridStruct` cannot be **returned** from a callback (function parameter); `@HybridRecord` and `@NitroVariant` returns are supported. Callbacks that need to return complex data should return `void` and call back via a method. | Use a method channel or reverse callback pattern |
-| L7 | `TypedData?` (nullable `Uint8List`, etc.) is not supported as a return type (nullable typed-data *parameters* work since 0.7.7). The two-param C ABI (pointer + length) makes optional transport ambiguous. | Use a `@HybridRecord` wrapper: `@HybridRecord() class MaybeBuffer { final Uint8List? data; }` |
-| ~~L8~~ | Resolved in 0.7.0: web is fully supported — the C++ impl compiles to WASM (Emscripten) and the generated `dart:js_interop` bridge speaks the same binary wire format, including streams and `@nitroNativeAsync`. | See [migration/0.7.0.md](migration/0.7.0.md) to add web to a plugin |
-| L10 | `Map<String, @HybridStruct>` is not supported. | Use `Map<String, @HybridRecord>` instead |
-| L13 | A nullable map value only works for `int`/`double`/`bool`/`String` on a String-keyed map. An int-keyed map's values carry no type tag, and enum/record/variant values are dropped rather than kept as null (E018). | Use `NitroAnyMap`, which tags every value and carries nulls |
+| L6 | A `@HybridStruct` returned from a callback must be flat (non-null `int`/`double`/`bool`/`String` fields). `@HybridRecord`, `@NitroVariant`, `DateTime`, `uint64` and flat-struct returns are supported. | Use a `@HybridRecord` for non-flat data, or return `void` and call back via a method |
+| L7 | A naked `TypedData` **property** is not supported (`INVALID_PROPERTY_TYPE`); nullable typed-data params/returns work. | Use a method instead, or wrap it in a `@HybridStruct` with a sibling length field |
+| L10 | `Map<String, @HybridStruct>` values must be flat (non-null `int`/`double`/`bool`/`String` fields). Nullable enum/record/variant/struct map values work on String-keyed maps; int-keyed maps still have no value type tag (E018). | Use `Map<String, @HybridRecord>` for non-flat structs, or `NitroAnyMap` for int/nullable heterogeneous values |
+| L13 | Nullable primitives returned from callbacks use sentinel values (`Int64.min` for `int?`/`uint64?`, NaN for `double?`, `-1` for `bool?`). | Wrap full-range nullable values in a `@HybridRecord` callback result, or return a non-nullable value |
+| L17 | Foundation type names (`Point`, `Size`, …) clash in a file that imports Foundation/UIKit before a generated C header. | Rename the type, or wrap framework imports in the generated bridge's `#define`/`#undef` sequence |
+| L18 | Web runs `@nitroAsync` inline on the main thread (W008); `@zeroCopy` on web is one bulk copy (W009); dart2js `int` is 53-bit. | Use `@nitroNativeAsync` / bound work on web, and `dart2wasm` where 64-bit ints are required |
 
 ---
 

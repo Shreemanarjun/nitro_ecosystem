@@ -1,5 +1,6 @@
 import 'package:nitro_annotations/nitro_annotations.dart';
 
+import 'apple_system_names.dart';
 import 'map_wire.dart';
 
 /// Discriminated kind for a [BridgeType], derived from its boolean flags.
@@ -30,6 +31,90 @@ enum BridgeTypeKind {
   tuple, // @NitroTuple positional record — Dart 3 (A, B, C) — same wire as @HybridRecord
 }
 
+/// Prefixes every declared C/C++ type name (structs, enums, records, variants)
+/// with the module stem using whole-identifier boundaries. Applied to every
+/// generated C/C++ artifact so Foundation/global names such as `Point`,
+/// `Size`, `Duration` and `Style` never collide across modules.
+String scopeCppTypeNames(String source, BridgeSpec spec) {
+  final stem = spec.lib.replaceAll('-', '_');
+  bool collides(String name) => foundationNamesIos.contains(name) || foundationNamesMacosOnly.contains(name);
+  final variants = [
+    for (final v in spec.variants)
+      if (collides(v.name)) v,
+  ];
+  final names =
+      <String>{
+          for (final st in spec.structs)
+            if (collides(st.name)) st.name,
+          for (final e in spec.enums)
+            if (collides(e.name)) e.name,
+          for (final r in spec.recordTypes)
+            if (collides(r.name)) r.name,
+          for (final v in variants) v.name,
+          for (final v in variants)
+            for (final c in v.cases) c.name,
+        }.toList()
+        ..sort((a, b) => b.length.compareTo(a.length));
+  if (names.isEmpty) return source;
+  final patterns = [for (final name in names) (name, RegExp('(?<![A-Za-z0-9_])${RegExp.escape(name)}(?![A-Za-z0-9_])'))];
+  String renameCode(String code) {
+    var r = code;
+    for (final (name, re) in patterns) {
+      if (name.isEmpty || name.startsWith('${stem}_')) continue;
+      r = r.replaceAll(re, '${stem}_$name');
+    }
+    return r;
+  }
+
+  final out = StringBuffer();
+  var i = 0;
+  var segmentStart = 0;
+  while (i < source.length) {
+    // Preprocessor lines are left intact: Foundation's rename workaround uses
+    // `#define Point NitroSystem_Point`, and guards/macros are not C++ types.
+    if (i == 0 || source.codeUnitAt(i - 1) == 10) {
+      final lineEnd = source.indexOf('\n', i);
+      final end = lineEnd < 0 ? source.length : lineEnd;
+      final line = source.substring(i, end);
+      if (line.trimLeft().startsWith('#')) {
+        if (segmentStart < i) out.write(renameCode(source.substring(segmentStart, i)));
+        out.write(line);
+        i = end;
+        segmentStart = i;
+        continue;
+      }
+    }
+    if (source.codeUnitAt(i) == 34 /* " */ ) {
+      if (segmentStart < i) out.write(renameCode(source.substring(segmentStart, i)));
+      final start = i++;
+      while (i < source.length) {
+        final c = source.codeUnitAt(i++);
+        if (c == 92 /* \ */ && i < source.length) {
+          i++;
+        } else if (c == 34) {
+          break;
+        }
+      }
+      out.write(source.substring(start, i));
+      segmentStart = i;
+      continue;
+    }
+    i++;
+  }
+  if (segmentStart < source.length) out.write(renameCode(source.substring(segmentStart)));
+  return out.toString();
+}
+
+/// Packed `AnyNativeObject` reference layout: `[16-bit module scope][47-bit
+/// local instance id]`, with 0 reserved for legacy slot and -1 for null.
+/// Keeping the scope in the same int64 wire avoids adding a new ABI carrier
+/// while ensuring references from independently generated modules never
+/// collide in the Dart-side registry.
+const int kNitroScopeBits = 16;
+const int kNitroLocalBits = 47;
+const int kNitroScopeShift = kNitroLocalBits;
+const int kNitroLocalMask = (1 << kNitroLocalBits) - 1;
+
 class BridgeSpec {
   final String dartClassName;
   final String lib;
@@ -41,6 +126,23 @@ class BridgeSpec {
   final NativeImpl? linuxImpl;
   final NativeImpl? webImpl;
   final String sourceUri;
+
+  /// Deterministic 16-bit module scope packed into every native instance id
+  /// (and therefore into `AnyNativeObject`). Non-zero so `0` stays the legacy
+  /// single-instance slot. `nitrogen link` may override this in future; the
+  /// derivation already separates independently generated modules.
+  int get anyNativeObjectScope {
+    var h = 0x811c9dc5;
+    for (final c in '$namespace/$lib'.codeUnits) {
+      h ^= c;
+      h = (h * 0x01000193) & 0xFFFFFFFF;
+    }
+    final scope = h & 0xFFFF;
+    return scope == 0 ? 1 : scope;
+  }
+
+  /// Pack a module-local instance id into the global reference space.
+  int packInstanceId(int local) => (anyNativeObjectScope << kNitroScopeShift) | (local & kNitroLocalMask);
 
   /// The pub package the spec lives in (set by the builder, null in tests).
   /// The web bridge bakes it into the default WASM asset URL
@@ -267,8 +369,9 @@ class BridgeSpec {
     final wrapped = _wrappedCarrier(f, base);
     return switch (base) {
       _ when wrapped != null => wrapped,
-      _ when t.isAnyMap => BlockCarrier(BlockKind.anyMap, isNullable: isNullable),
-      _ when t.isMap && base.startsWith('Map<String,') => BlockCarrier(BlockKind.map, isNullable: isNullable),
+      _ when isCustomTypeName(base) => CustomCarrier(isNullable: isNullable),
+      _ when t.isAnyMap || base == 'NitroAnyMap' => BlockCarrier(BlockKind.anyMap, isNullable: isNullable),
+      _ when t.isMap || base.startsWith('Map<') => BlockCarrier(BlockKind.map, isNullable: isNullable),
       _ when t.isVariantList => BlockCarrier(BlockKind.variantList, isNullable: isNullable),
       _ when isVariantName(base) => isNullable ? const BlockCarrier(BlockKind.variant, isNullable: true) : const RecordCarrier(),
       _ when isNullable => const NoCarrier(),
@@ -311,6 +414,7 @@ class BridgeSpec {
       RecordFieldKind.enumValue || RecordFieldKind.recordObject => field.isNullable,
       RecordFieldKind.listPrimitive => scalars.contains(field.itemTypeName),
       RecordFieldKind.listEnumValue || RecordFieldKind.listRecordObject || RecordFieldKind.typedData || RecordFieldKind.struct => true,
+      RecordFieldKind.map || RecordFieldKind.listMap || RecordFieldKind.customType || RecordFieldKind.variant => false,
     };
     if (!wraps) return null;
     final method = f.dartName[0].toUpperCase() + f.dartName.substring(1);
@@ -384,6 +488,18 @@ class BridgeSpec {
   /// buffer to the Dart list that views it.
   late final bool exportsAdopt = lendsRecordBuffers || hasCopiedTypedDataReturn;
 
+  /// Struct fields that are carried as a heap-allocated encoded block pointer:
+  /// maps, records, variants and custom types.
+  bool isHeapStructField(BridgeField f) {
+    final base = bareTypeName(f.type.name);
+    return f.type.isRecord || f.type.isMap || f.type.isAnyMap || f.type.name.startsWith('Map<') || base == 'NitroAnyMap' || isRecordName(base) || isVariantName(base) || isCustomTypeName(base);
+  }
+
+  bool isCustomStructField(BridgeField f) => isCustomTypeName(bareTypeName(f.type.name));
+
+  /// A framed `[4B len][payload]` blob pointer (map/record/variant/any-map).
+  bool isFramedStructField(BridgeField f) => isHeapStructField(f) && !isCustomStructField(f);
+
   /// True when [name] is a `@HybridStruct` every backend can carry as bytes:
   /// each field is a non-null `int`, `double`, `bool` or `String`. Such a
   /// struct can be a map value or a callback's return value; the C++ inline
@@ -396,6 +512,7 @@ class BridgeSpec {
     for (final t in [
       for (final f in functions) ...[f.returnType, for (final p in f.params) p.type],
       for (final p in properties) p.type,
+      for (final s in streams) s.itemType,
     ])
       if (t.isMap)
         if (stringMapValueType(t.name) case final value? when isStructName(bareTypeName(value))) bareTypeName(value),
@@ -618,6 +735,11 @@ class BridgeType {
     if (spec.isCustomTypeName(bare)) return BridgeTypeKind.customType;
     return BridgeTypeKind.primitive;
   }
+
+  /// True for a named @HybridRecord type — excludes `Map<String, V>` and
+  /// NitroAnyMap, which also carry `isRecord` for their framed wire but have
+  /// their own codecs and must not use record-class JNI caches.
+  bool get isPlainRecord => isRecord && !isMap && !isAnyMap;
 
   /// True when the type is a Dart TypedData (Uint8List, Float32List, etc.)
   bool get isTypedData =>
@@ -966,6 +1088,14 @@ enum WrappedWire {
   uint64,
 }
 
+/// A `@NitroCustomType` value. The payload is a framed blob
+/// `[4B len][codec bytes]`; Dart reads the blob with the byte codec. Tag 2
+/// marks a null nullable custom value.
+final class CustomCarrier extends ResultCarrier {
+  const CustomCarrier({required this.isNullable});
+  final bool isNullable;
+}
+
 /// A value whose ordinary return is already a self-describing
 /// `[4B len][payload]` block; it goes out behind the tag as it is.
 final class BlockCarrier extends ResultCarrier {
@@ -1112,6 +1242,10 @@ enum RecordFieldKind {
   typedData, // Uint8List, Int8List, Int16List, Int32List, Int64List, Float32List, Float64List
   // Wire: [4B element_count][element_bytes] — same as writeBlob/readBlob
   struct, // @HybridStruct embedded inline — each field written as primitives
+  map, // Map<K,V>, encoded as a framed blob (`whitelist` keys and value codec)
+  listMap, // List<Map<K,V>>, each map framed as a blob
+  customType, // @NitroCustomType, encoded through its byte codec as a blob
+  variant, // @NitroVariant, encoded through its generated variant codec as a blob
 }
 
 class BridgeRecordField {

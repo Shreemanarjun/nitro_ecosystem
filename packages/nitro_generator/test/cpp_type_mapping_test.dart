@@ -251,12 +251,12 @@ void main() {
 
     test('struct param → const StructName& src', () {
       final out = CppInterfaceGenerator.generate(structSpec('Point'));
-      expect(out, contains('const Point& src'));
+      expect(out, contains('const mod_Point& src'));
     });
 
     test('struct return → virtual StructName fn()', () {
       final out = CppInterfaceGenerator.generate(structSpec('Point'));
-      expect(out, contains('virtual Point fn(const Point& src)'));
+      expect(out, contains('virtual mod_Point fn(const mod_Point& src)'));
     });
 
     test('nullable struct? param → const std::optional<StructName>& src (RN Nitro parity)', () {
@@ -277,7 +277,7 @@ void main() {
         ],
       );
       final out = CppInterfaceGenerator.generate(spec);
-      expect(out, contains('const std::optional<Point>& src'));
+      expect(out, contains('const std::optional<mod_Point>& src'));
     });
   });
 

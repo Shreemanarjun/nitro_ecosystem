@@ -386,8 +386,9 @@ void main() {
       final bridge = CppBridgeGenerator.generate(spec(allCpp: true));
       expect(bridge, contains('if (!_res.data) { NitroRecordWriter _w; return _nitro_desktop_result_blob(2, _w); }'));
       expect(bridge, contains('if (!_res.data) { return _nitro_desktop_result_err("table returned no value"); }'));
-      // An any-map impl returns the block's address, not a NitroCppBuffer.
-      expect(bridge, contains('const uint8_t* _blk = static_cast<const uint8_t*>(_impl->any());'));
+      // An any-map impl returns a NitroCppBuffer like a map.
+      expect(bridge, contains('NitroCppBuffer _res = _impl->any();'));
+      expect(bridge, isNot(contains('static_cast<const uint8_t*>(_impl->any())')));
     });
   });
 
@@ -401,15 +402,15 @@ void main() {
 
     test('Dart rebuilds the DateTime; a uint64 is the int', () {
       final dart = DartFfiGenerator.generate(_spec(functions: functions));
-      expect(dart, contains('return NitroOk(DateTime.fromMillisecondsSinceEpoch(r.readInt()));'));
-      expect(dart, contains('return NitroOk(r.readNullTag() ? null : DateTime.fromMillisecondsSinceEpoch(r.readInt()));'));
+      expect(dart, contains('return NitroOk(DateTime.fromMicrosecondsSinceEpoch(r.readInt()));'));
+      expect(dart, contains('return NitroOk(r.readNullTag() ? null : DateTime.fromMicrosecondsSinceEpoch(r.readInt()));'));
       expect(dart, contains('return NitroOk(r.readNullTag() ? null : r.readInt());'));
     });
 
     test('Swift converts Date (rounded to the millisecond) and UInt64 (same bits)', () {
       final swift = SwiftGenerator.generate(_spec(functions: functions));
-      expect(swift, contains('ResAtOk(value: Int64((result.timeIntervalSince1970 * 1000).rounded()))'));
-      expect(swift, contains(r'ResOptAtOk(value: result.map { Int64(($0.timeIntervalSince1970 * 1000).rounded()) })'));
+      expect(swift, contains('ResAtOk(value: _nitroDateToMicros(result))'));
+      expect(swift, contains(r'ResOptAtOk(value: result.map { _nitroDateToMicros($0) })'));
       expect(swift, contains('ResBigOk(value: Int64(bitPattern: result))'));
       expect(swift, contains(r'ResOptBigOk(value: result.map { Int64(bitPattern: $0) })'));
     });

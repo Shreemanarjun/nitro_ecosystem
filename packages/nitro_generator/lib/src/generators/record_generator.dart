@@ -1,5 +1,8 @@
 import '../bridge_spec.dart';
 import 'code_writer.dart';
+import 'languages/kotlin/emitters/kotlin_map_emitter.dart';
+import 'languages/kotlin/emitters/kotlin_type_mapper.dart';
+import 'languages/swift/emitters/swift_map_emitter.dart';
 
 part 'record/dart_record_generator.dart';
 part 'record/cpp_record_generator.dart';

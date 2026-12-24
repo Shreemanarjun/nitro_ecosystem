@@ -27,7 +27,7 @@ class SwiftTypeMapper implements TypeMapper {
     final name = bareTypeName(t);
     final isOptional = t.endsWith('?');
     if (bridgeType?.isNativeHandle == true) return 'UnsafeMutableRawPointer?';
-    if (bridgeType?.isAnyNativeObject == true) return isOptional ? 'Int64?' : 'Int64';
+    if (bridgeType?.isAnyNativeObject == true || name == 'AnyNativeObject') return isOptional ? 'Int64?' : 'Int64';
 
     if (bridgeType != null && bridgeType.isFunction) {
       final returnType = bridgeType.functionReturnType ?? 'Void';
@@ -154,6 +154,7 @@ class SwiftTypeMapper implements TypeMapper {
       default:
         if (_enumNames.contains(name)) return 'Int64';
         if (name == 'AnyNativeObject') return 'Int64';
+        if (name == 'NitroAnyMap' || name.startsWith('Map<')) return 'UnsafeMutablePointer<UInt8>?';
         if (_structNames.contains(name)) return 'UnsafeMutableRawPointer?';
         if (_recordNames.contains(name) || name.startsWith('List<')) {
           return 'UnsafeMutablePointer<UInt8>?';
@@ -334,6 +335,11 @@ class SwiftTypeMapper implements TypeMapper {
         allArgDecls.add('arg${i}Null');
         allArgDecls.add('arg${i}Val');
         callArgsList.add('(arg${i}Null != 0) ? nil : (arg${i}Val != 0)');
+      } else if (isNullable && base == 'DateTime') {
+        // Nullable DateTime: two C params → Swift Date?
+        allArgDecls.add('arg${i}Null');
+        allArgDecls.add('arg${i}Val');
+        callArgsList.add('(arg${i}Null != 0) ? nil : _nitroDateFromMicros(arg${i}Val)');
       } else {
         final argVar = 'arg$i';
         allArgDecls.add(argVar);
@@ -367,6 +373,10 @@ class SwiftTypeMapper implements TypeMapper {
           callArgsList.add('Int64(bitPattern: $argVar.bitPattern)');
           continue;
         }
+        if (base == 'DateTime') {
+          callArgsList.add('_nitroDateToMicros($argVar)');
+          continue;
+        }
         callArgsList.add(argVar);
       }
     }
@@ -388,6 +398,10 @@ class SwiftTypeMapper implements TypeMapper {
         bodyCall = '{ let _cs = $callExpr; let _str = _nitroStringFromCString(_cs); _cs.map { free(\$0) }; return _str }()';
       case 'bool':
         bodyCall = '($callExpr) != 0';
+      case 'DateTime':
+        bodyCall = '_nitroDateFromMicros($callExpr)';
+      case 'DateTime?':
+        bodyCall = '{ let _v = $callExpr; return _v == Int64.min ? nil : _nitroDateFromMicros(_v) }()';
       // A Dart callback that threw hands back nothing (a null pointer, or the
       // exceptional 0): that is reported from the call that invoked it, never
       // force-unwrapped (see _nitroCallbackReturnedNothing).

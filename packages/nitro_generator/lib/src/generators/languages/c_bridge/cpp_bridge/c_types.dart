@@ -78,7 +78,7 @@ String _callbackParamToC(BridgeParam param, Set<String> enumNames, {Set<String>?
   for (final p in callback.functionParams) {
     final base = bareTypeName(p.name);
     final isNullable = p.name.endsWith('?');
-    if (isNullable && (base == 'int' || base == 'double' || base == 'bool')) {
+    if (isNullable && (base == 'int' || base == 'double' || base == 'bool' || base == 'DateTime')) {
       paramParts.add('int64_t'); // isNull flag
       paramParts.add('int64_t'); // value bits
     } else {
@@ -270,6 +270,25 @@ String _jniSigType(String t) {
         'Unknown JNI signature type "$t". Add @HybridStruct/@HybridEnum metadata or a typed-data mapping before generating the C bridge.',
       );
   }
+}
+
+String _jniStructFieldSig(BridgeSpec spec, BridgeField f, Set<String> enumNames, Set<String> structNames) {
+  final base = bareTypeName(f.type.name);
+  if (spec.isHeapStructField(f)) {
+    if (spec.isCustomTypeName(base)) return '[B';
+    if (base == 'NitroAnyMap' || base.startsWith('Map<')) return 'Ljava/util/Map;';
+    return 'L${spec.jniPackageOf(base)}/$base;';
+  }
+  if (StructGenerator.needsHasValue(f, structNames)) {
+    return switch (base) {
+      'bool' => 'Ljava/lang/Boolean;',
+      'double' || 'float' => 'Ljava/lang/Double;',
+      _ => 'Ljava/lang/Long;',
+    };
+  }
+  if (enumNames.contains(base)) return 'J';
+  if (structNames.contains(base)) return 'L${spec.jniPackageOf(base)}/$base;';
+  return _jniSigType(f.type.name);
 }
 
 String _jniSigTypeC(String t) {

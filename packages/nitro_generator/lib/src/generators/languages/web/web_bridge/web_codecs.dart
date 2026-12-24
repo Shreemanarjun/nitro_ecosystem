@@ -1,5 +1,37 @@
 part of '../web_bridge_generator.dart';
 
+({String key, String value})? _webParseMap(String name) {
+  final t = name.endsWith('?') ? name.substring(0, name.length - 1) : name;
+  if (!t.startsWith('Map<') || !t.endsWith('>')) return null;
+  final inner = t.substring(4, t.length - 1);
+  var depth = 0, comma = -1;
+  for (var i = 0; i < inner.length; i++) {
+    if (inner[i] == '<') depth++;
+    if (inner[i] == '>') depth--;
+    if (inner[i] == ',' && depth == 0) {
+      comma = i;
+      break;
+    }
+  }
+  if (comma < 0) return null;
+  return (key: inner.substring(0, comma).trim(), value: inner.substring(comma + 1).trim());
+}
+
+String _webMapEncodeCall(BridgeSpec spec, String mapType, String expr) {
+  if (_webParseMap(mapType) == null) return expr;
+  return '_nitroEncodeMapBytes${_mapHelperSuffix(spec, mapType)}($expr)';
+}
+
+String _webMapDecodeCall(BridgeSpec spec, String mapType, String bytesExpr) {
+  if (_webParseMap(mapType) == null) return bytesExpr;
+  return '_nitroDecodeMapBytes${_mapHelperSuffix(spec, mapType)}($bytesExpr)';
+}
+
+String _inferWebListMapItem(String listType) {
+  final t = listType.endsWith('?') ? listType.substring(0, listType.length - 1) : listType;
+  return t.startsWith('List<') && t.endsWith('>') ? t.substring(5, t.length - 1).trim() : t;
+}
+
 // Top-level codec helpers of the generated web library: framed encoders,
 // nullable variants, tuples and maps (see map_wire.dart for the map wire).
 
@@ -122,6 +154,15 @@ String _tupleFieldReadExpr(BridgeSpec spec, BridgeRecordField f) {
       inner = 'List.generate(r.readInt32(), (_) => ${f.itemTypeName}RecordExt.fromReader(r))';
     case RecordFieldKind.typedData:
       inner = base == 'Uint8List' ? 'r.readBlob()' : '$base.view(r.readBlob().buffer)';
+    case RecordFieldKind.map:
+      inner = _webMapDecodeCall(spec, f.dartType, 'r.readBlob()');
+    case RecordFieldKind.listMap:
+      inner = 'List.generate(r.readInt32(), (_) => ${_webMapDecodeCall(spec, f.itemTypeName ?? 'Map<String, int>', 'r.readBlob()')})';
+    case RecordFieldKind.customType:
+      final ct = spec.customTypeByName(base);
+      inner = ct == null ? 'r.readBlob()' : 'const ${ct.codecClass}().decode(r.readBlob())!';
+    case RecordFieldKind.variant:
+      inner = '${base}VariantExt.fromReader(RecordReader.fromFramedBytes(r.readBlob()))';
   }
   if (f.isNullable) return 'r.readNullTag() ? null : $inner';
   return inner;
@@ -174,6 +215,19 @@ String _tupleFieldWriteStmt(BridgeSpec spec, BridgeRecordField f, String expr, S
       // serialised whole (see the struct codec, which already does this).
       final toBytes = base == 'Uint8List' ? expr : '$expr.buffer.asUint8List($expr.offsetInBytes, $expr.lengthInBytes)';
       return 'w.writeBlob($toBytes);';
+    case RecordFieldKind.map:
+      final mt = f.dartType.endsWith('?') ? f.dartType.substring(0, f.dartType.length - 1) : f.dartType;
+      return 'w.writeBlob(${_webMapEncodeCall(spec, mt, expr)});';
+    case RecordFieldKind.listMap:
+      final mt = f.itemTypeName ?? _inferWebListMapItem(f.dartType);
+      return 'w.writeInt32($expr.length); for (final e in $expr) { w.writeBlob(${_webMapEncodeCall(spec, mt, 'e')}); }';
+    case RecordFieldKind.customType:
+      final ct = spec.customTypeByName(base);
+      final enc = 'w.writeBlob(${ct == null ? expr : 'const ${ct.codecClass}().encode($expr)'});';
+      if (f.isNullable) return 'w.writeNullTag($expr == null); if ($expr != null) { $enc }';
+      return enc;
+    case RecordFieldKind.variant:
+      return 'w.writeBlob(_nitroEncodeFramed((rw) => $expr.writeFields(rw)));';
   }
 }
 
@@ -192,6 +246,20 @@ void _emitMapCodecs(CodeWriter w, BridgeSpec spec) {
   }
   for (final p in spec.properties) {
     addType(p.type);
+  }
+  for (final s in spec.streams) {
+    addType(s.itemType);
+  }
+  for (final rt in spec.recordTypes) {
+    for (final f in rt.fields) {
+      if (f.kind == RecordFieldKind.map) addType(BridgeType(name: f.dartType, isMap: true, isRecord: true));
+      if (f.kind == RecordFieldKind.listMap) addType(BridgeType(name: f.itemTypeName ?? _inferWebListMapItem(f.dartType), isMap: true, isRecord: true));
+    }
+  }
+  for (final st in spec.structs) {
+    for (final f in st.fields) {
+      if (f.type.name.startsWith('Map<')) addType(BridgeType(name: f.type.name, isMap: true, isRecord: true));
+    }
   }
 
   for (final mapType in mapTypes) {

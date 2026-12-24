@@ -175,6 +175,11 @@ void _emitNativeAsyncUnpack(CodeWriter w, BridgeSpec spec, BridgeFunction func, 
     }
   }
 
+  if (func.isResult) {
+    w.line("${indent}if (raw == null || raw == 0) { return NitroErr<${type.name}>('${func.dartName}: the native side returned no result'); }");
+    _emitResultDecode(w, spec, func, type, 'raw', indent, pointerIsDartInt: true);
+    return;
+  }
   if (rt == 'void') {
     w.line('${indent}return;');
     return;
@@ -209,10 +214,10 @@ void _emitNativeAsyncUnpack(CodeWriter w, BridgeSpec spec, BridgeFunction func, 
     w.line('${indent}final _bytes = _m.readBytes(_ptr, $size);');
     w.line('${indent}_m.nitroFree(_ptr);');
     if (rtBase == 'DateTime') {
-      w.line('${indent}final _ms = const NitroIntWireCodec().decodeBytes(_bytes);');
-      w.line('${indent}return _ms != null ? DateTime.fromMillisecondsSinceEpoch(_ms) : null;');
+      w.line('${indent}final _ms = const NitroIntWireCodec().decode(_bytes);');
+      w.line('${indent}return _ms != null ? DateTime.fromMicrosecondsSinceEpoch(_ms) : null;');
     } else {
-      w.line('${indent}return const $codec().decodeBytes(_bytes);');
+      w.line('${indent}return const $codec().decode(_bytes);');
     }
     return;
   }
@@ -225,7 +230,7 @@ void _emitNativeAsyncUnpack(CodeWriter w, BridgeSpec spec, BridgeFunction func, 
     return;
   }
   if (rtBase == 'DateTime') {
-    w.line('${indent}return DateTime.fromMillisecondsSinceEpoch((raw as num).toInt());');
+    w.line('${indent}return DateTime.fromMicrosecondsSinceEpoch((raw as num).toInt());');
     return;
   }
   if (spec.isEnumName(rtBase)) {
@@ -273,7 +278,7 @@ void _emitNativeAsyncUnpack(CodeWriter w, BridgeSpec spec, BridgeFunction func, 
     w.line('${indent}final _bytes = _m.readBytes(_ptr, const ${ct.codecClass}().encodedSize);');
     w.line('${indent}_m.nitroFree(_ptr);');
     final bang = isNullable ? '' : '!';
-    w.line('${indent}return const ${ct.codecClass}().decodeBytes(_bytes)$bang;');
+    w.line('${indent}return const ${ct.codecClass}().decode(_bytes)$bang;');
     return;
   }
   // Framed blobs: records, variants, maps, AnyMap, tuples, record lists.
@@ -352,6 +357,8 @@ void _emitStream(CodeWriter w, BridgeSpec spec, BridgeStream stream) {
   final nullable = stream.itemType.isNullable;
   final q = nullable ? '?' : '';
   final isRecord = stream.itemType.isRecord;
+  final isMap = stream.itemType.isMap;
+  final isAnyMap = stream.itemType.isAnyMap;
   final isStruct = spec.isStructName(baseItemType);
   final isVariant = spec.isVariantName(baseItemType);
   String streamItemType = baseItemType;
@@ -372,11 +379,24 @@ void _emitStream(CodeWriter w, BridgeSpec spec, BridgeStream stream) {
     final String unpack;
     final nullAction = nullable ? 'return null;' : "throw StateError('Received null event on non-nullable stream ${stream.dartName}');";
     switch (baseItemType) {
-      case _ when isRecord || isVariant:
-        final decode = _framedDecodeExpr(spec, BridgeType(name: baseItemType, isRecord: isRecord), '_framed');
+      case _ when isRecord || isVariant || isMap || isAnyMap:
+        final decode = _framedDecodeExpr(
+          spec,
+          BridgeType(
+            name: baseItemType,
+            isRecord: isRecord,
+            isMap: isMap,
+            isAnyMap: isAnyMap,
+          ),
+          '_framed',
+        );
         unpack = '(message) { if (message == null) { $nullAction } final _ptr = (message as num).toInt(); final _framed = _m.readFramed(_ptr); _m.nitroFree(_ptr); return $decode; }';
       case _ when isStruct:
-        unpack = '(message) { if (message == null) { $nullAction } final _ptr = (message as num).toInt(); final _v = ${_structReadCall(spec, baseItemType, '_ptr')}; _m.nitroFree(_ptr); return _v; }';
+        // Read copies every field into Dart first, then release the native
+        // struct through the generated release symbol so String/TypedData/
+        // nested-struct field allocations are freed too.
+        final releaseSym = '${spec.lib.replaceAll('-', '_')}_release_$baseItemType';
+        unpack = '(message) { if (message == null) { $nullAction } final _ptr = (message as num).toInt(); final _v = ${_structReadCall(spec, baseItemType, '_ptr')}; _m.call(\'$releaseSym\', [_ptr.toJS]); return _v; }';
       case _ when stream.itemType.isAnyNativeObject:
         unpack = nullable ? '(message) => message == null ? null : AnyNativeObject((message as num).toInt())' : '(message) => AnyNativeObject((message as num).toInt())';
       case _ when spec.isEnumName(baseItemType):
@@ -384,7 +404,7 @@ void _emitStream(CodeWriter w, BridgeSpec spec, BridgeStream stream) {
       case 'bool':
         unpack = nullable ? '(message) => message == null ? null : (message as num).toInt() != 0' : '(message) => (message as num).toInt() != 0';
       case 'DateTime':
-        unpack = nullable ? '(message) => message == null ? null : DateTime.fromMillisecondsSinceEpoch((message as num).toInt())' : '(message) => DateTime.fromMillisecondsSinceEpoch((message as num).toInt())';
+        unpack = nullable ? '(message) => message == null ? null : DateTime.fromMicrosecondsSinceEpoch((message as num).toInt())' : '(message) => DateTime.fromMicrosecondsSinceEpoch((message as num).toInt())';
       case 'int' || 'uint64':
         unpack = nullable ? '(message) => message == null ? null : (message as num).toInt()' : '(message) => (message as num).toInt()';
       case 'double':

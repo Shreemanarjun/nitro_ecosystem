@@ -13,7 +13,9 @@ import '../../record_generator.dart';
 ///   - `shared_ptr<Hybrid${ClassName}>` factory for multi-instance support
 ///   - `NitroRecordWriter` / `NitroRecordReader` for binary codec
 class CppInterfaceGenerator {
-  static String generate(BridgeSpec spec) {
+  static String generate(BridgeSpec spec) => scopeCppTypeNames(_generateUnscoped(spec), spec);
+
+  static String _generateUnscoped(BridgeSpec spec) {
     if (!spec.hasCppImpl && !spec.webIsWasm) {
       return '// Not applicable: NativeImpl is not cpp for this module.\n';
     }
@@ -281,7 +283,7 @@ class CppInterfaceGenerator {
         // like record returns.
         final itemCpp = _cppReturnType(stream.itemType, enumNames, structNames, recordNames);
         final base = bareTypeName(stream.itemType.name);
-        final isBufferItem = stream.itemType.isRecord || spec.variants.any((v) => v.name == base);
+        final isBufferItem = stream.itemType.isRecord || stream.itemType.isAnyMap || spec.variants.any((v) => v.name == base);
         if (isBufferItem) {
           nodes.add(
             CodeLine('    /// Emit a value on the ${stream.dartName} stream.'),
@@ -451,9 +453,9 @@ class CppInterfaceGenerator {
   ) {
     // NativeHandle<T>: raw opaque pointer, zero codec. Always void*.
     if (bt.isNativeHandle) return 'void*';
-    // isRecord covers bare @HybridRecord, List<T>, and Map<K,V> — all bridge
-    // as NitroCppBuffer regardless of the name string.
-    if (bt.isRecord) return 'NitroCppBuffer';
+    // isRecord covers bare @HybridRecord, List<T>, and Map<K,V>; isAnyMap is
+    // the same framed buffer wire. Both return NitroCppBuffer.
+    if (bt.isRecord || bt.isAnyMap) return 'NitroCppBuffer';
     if (bt.isPointer) {
       final inner = bt.pointerInnerType;
       if (inner == null) return 'void*';
@@ -495,8 +497,9 @@ class CppInterfaceGenerator {
   ) {
     // NativeHandle<T>: pass raw opaque pointer.
     if (bt.isNativeHandle) return 'void*';
-    // isRecord covers bare @HybridRecord, List<T>, and Map<K,V>.
-    if (bt.isRecord) return 'NitroCppBuffer';
+    // isRecord covers bare @HybridRecord, List<T>, and Map<K,V>; isAnyMap uses
+    // the same NitroCppBuffer wire.
+    if (bt.isRecord || bt.isAnyMap) return 'NitroCppBuffer';
     if (bt.isPointer) {
       final inner = bt.pointerInnerType;
       if (inner == null) return 'void*';
@@ -787,6 +790,7 @@ class CppInterfaceGenerator {
     final localVariants = spec.variants;
     if (localVariants.isEmpty) return '';
 
+    final libStem = spec.lib.replaceAll('-', '_');
     final enumNames = spec.enums.map((e) => e.name).toSet();
     final s = CodeWriter();
 
@@ -810,11 +814,11 @@ class CppInterfaceGenerator {
       final n = values.length;
       final list = values.join(', ');
       s.writeln('// Dart variant fields encode enums by case index (enum.index), not nativeValue.');
-      s.writeln('inline $enumName nitro_${enumName}_fromIndex(int64_t i) {');
+      s.writeln('inline $enumName nitro_${spec.lib.replaceAll('-', '_')}_${enumName}_fromIndex(int64_t i) {');
       s.writeln('    static const int64_t _v[$n] = { $list };');
       s.writeln('    return static_cast<$enumName>((i >= 0 && i < $n) ? _v[i] : _v[0]);');
       s.writeln('}');
-      s.writeln('inline int64_t nitro_${enumName}_toIndex($enumName x) {');
+      s.writeln('inline int64_t nitro_${spec.lib.replaceAll('-', '_')}_${enumName}_toIndex($enumName x) {');
       s.writeln('    static const int64_t _v[$n] = { $list };');
       s.writeln('    for (int64_t i = 0; i < $n; i++) { if (_v[i] == (int64_t)x) return i; }');
       s.writeln('    return 0;');
@@ -845,7 +849,7 @@ class CppInterfaceGenerator {
 
       // ── nitro_decode_Xxx ──────────────────────────────────────────────────
       s.writeln('/// Decodes a ${variant.name} from a wire payload view (no 4-byte length prefix).');
-      s.writeln('inline ${variant.name} nitro_decode_${variant.name}(NitroCppBuffer buf) {');
+      s.writeln('inline ${variant.name} nitro_decode_${spec.lib.replaceAll('-', '_')}_${variant.name}(NitroCppBuffer buf) {');
       s.writeln('    NitroRecordReader _r(buf);');
       s.writeln('    int8_t tag = _r.readInt8();');
       s.writeln('    switch (tag) {');
@@ -857,7 +861,7 @@ class CppInterfaceGenerator {
         } else {
           s.writeln('        ${c.name} _c{};');
           for (final f in c.fields) {
-            _emitVariantFieldRead(s, f, enumNames, '        ');
+            _emitVariantFieldRead(s, f, enumNames, '        ', libStem);
           }
           s.writeln('        return _c;');
         }
@@ -870,7 +874,7 @@ class CppInterfaceGenerator {
 
       // ── nitro_encode_Xxx ──────────────────────────────────────────────────
       s.writeln('/// Appends the wire payload (tag + fields, no length prefix) to [w].');
-      s.writeln('inline void nitro_encode_${variant.name}(const ${variant.name}& v, NitroRecordWriter& w) {');
+      s.writeln('inline void nitro_encode_${spec.lib.replaceAll('-', '_')}_${variant.name}(const ${variant.name}& v, NitroRecordWriter& w) {');
       s.writeln('    std::visit([&w](auto&& c) {');
       s.writeln('        using T = std::decay_t<decltype(c)>;');
       s.writeln('        (void)c;');
@@ -879,7 +883,7 @@ class CppInterfaceGenerator {
         s.writeln('        if constexpr (std::is_same_v<T, ${c.name}>) {');
         s.writeln('            w.writeInt8($i); // tag');
         for (final f in c.fields) {
-          _emitVariantFieldWrite(s, f, 'c.${f.name}', enumNames, '            ');
+          _emitVariantFieldWrite(s, f, 'c.${f.name}', enumNames, '            ', libStem);
         }
         s.writeln('        }');
       }
@@ -888,9 +892,9 @@ class CppInterfaceGenerator {
       s.writeln();
       s.writeln('/// Heap-allocated [4B length][payload] block for returning a ${variant.name}');
       s.writeln('/// to Dart (method returns / property getters). Ownership transfers to Dart.');
-      s.writeln('inline NitroCppBuffer nitro_${variant.name}_to_native(const ${variant.name}& v) {');
+      s.writeln('inline NitroCppBuffer nitro_${spec.lib.replaceAll('-', '_')}_${variant.name}_to_native(const ${variant.name}& v) {');
       s.writeln('    NitroRecordWriter _w;');
-      s.writeln('    nitro_encode_${variant.name}(v, _w);');
+      s.writeln('    nitro_encode_${spec.lib.replaceAll('-', '_')}_${variant.name}(v, _w);');
       s.writeln('    return _w.takeNativeBuffer();');
       s.writeln('}');
       s.writeln();
@@ -933,6 +937,10 @@ class CppInterfaceGenerator {
       case RecordFieldKind.listRecordObject:
         core = 'std::vector<${f.itemTypeName}>';
       case RecordFieldKind.typedData:
+      case RecordFieldKind.map:
+      case RecordFieldKind.listMap:
+      case RecordFieldKind.customType:
+      case RecordFieldKind.variant:
         core = 'std::vector<uint8_t>';
     }
     return f.isNullable ? 'std::optional<$core>' : core;
@@ -944,6 +952,7 @@ class CppInterfaceGenerator {
     BridgeRecordField f,
     Set<String> enumNames,
     String indent,
+    String libStem,
   ) {
     final base = bareTypeName(f.dartType);
     String readCore() {
@@ -954,7 +963,7 @@ class CppInterfaceGenerator {
           if (base == 'double') return '_r.readDouble()';
           return '_r.readInt()';
         case RecordFieldKind.enumValue:
-          return enumNames.contains(base) ? 'nitro_${base}_fromIndex(_r.readInt())' : '_r.readInt()';
+          return enumNames.contains(base) ? 'nitro_${libStem}_${base}_fromIndex(_r.readInt())' : '_r.readInt()';
         case RecordFieldKind.recordObject:
         case RecordFieldKind.struct:
           return '$base::fromReader(_r)';
@@ -982,7 +991,7 @@ class CppInterfaceGenerator {
           case _ when f.kind == RecordFieldKind.listRecordObject:
             itemRead = '$item::fromReader(_r)';
           case _ when f.kind == RecordFieldKind.listEnumValue && enumNames.contains(item):
-            itemRead = 'nitro_${item}_fromIndex(_r.readInt())';
+            itemRead = 'nitro_${libStem}_${item}_fromIndex(_r.readInt())';
           case 'String':
             itemRead = '_r.readString()';
           case 'double':
@@ -1005,6 +1014,16 @@ class CppInterfaceGenerator {
         } else {
           s.writeln('$indent$body');
         }
+      case RecordFieldKind.map:
+      case RecordFieldKind.listMap:
+      case RecordFieldKind.customType:
+      case RecordFieldKind.variant:
+        final body = '{ size_t _n = _r.readCount(); const uint8_t* _p = _r.readSpan(_n); auto& _vec = ${f.isNullable ? '_c.${f.name}.emplace()' : '_c.${f.name}'}; _vec.assign(_p, _p + _n); }';
+        if (f.isNullable) {
+          s.writeln('${indent}if (_r.readBool()) $body');
+        } else {
+          s.writeln('$indent$body');
+        }
     }
   }
 
@@ -1015,6 +1034,7 @@ class CppInterfaceGenerator {
     String expr,
     Set<String> enumNames,
     String indent,
+    String libStem,
   ) {
     final base = bareTypeName(f.dartType);
     // For nullable fields, [v] below is the unwrapped value.
@@ -1027,7 +1047,7 @@ class CppInterfaceGenerator {
           if (base == 'double') return 'w.writeDouble($v);';
           return 'w.writeInt($v);';
         case RecordFieldKind.enumValue:
-          return enumNames.contains(base) ? 'w.writeInt(nitro_${base}_toIndex($v));' : 'w.writeInt($v);';
+          return enumNames.contains(base) ? 'w.writeInt(nitro_${libStem}_${base}_toIndex($v));' : 'w.writeInt($v);';
         case RecordFieldKind.recordObject:
         case RecordFieldKind.struct:
           return '$v.encodeInto(w);';
@@ -1040,7 +1060,7 @@ class CppInterfaceGenerator {
             case _ when f.kind == RecordFieldKind.listRecordObject:
               itemWrite = '_e.encodeInto(w);';
             case _ when f.kind == RecordFieldKind.listEnumValue && enumNames.contains(item):
-              itemWrite = 'w.writeInt(nitro_${item}_toIndex(_e));';
+              itemWrite = 'w.writeInt(nitro_${libStem}_${item}_toIndex(_e));';
             case 'String':
               itemWrite = 'w.writeString(_e);';
             case 'double':
@@ -1052,6 +1072,10 @@ class CppInterfaceGenerator {
           }
           return '{ w.writeInt32((int32_t)$v.size()); for (const auto& _e : $v) { $itemWrite } }';
         case RecordFieldKind.typedData:
+        case RecordFieldKind.map:
+        case RecordFieldKind.listMap:
+        case RecordFieldKind.customType:
+        case RecordFieldKind.variant:
           return '{ w.writeInt32((int32_t)$v.size()); w.writeBytes($v.data(), $v.size()); }';
       }
     }

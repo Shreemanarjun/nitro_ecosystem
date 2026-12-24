@@ -221,12 +221,12 @@ void _emitAsync(
     _emitTask(writer, func, callArgs, 'result = ');
     switch (func.returnType.name) {
       case 'DateTime':
-        writer.line('    return result.map { Int64((\$0.timeIntervalSince1970 * 1000).rounded()) } ?? 0');
+        writer.line('    return result.map { _nitroDateToMicros(\$0) } ?? 0');
       case 'DateTime?':
         writer.line('    let _out_ndt = UnsafeMutablePointer<UInt8>.allocate(capacity: 9)');
         writer.line('    _out_ndt[0] = result != nil ? 1 : 0');
         writer.line(
-          '    if let _v = result ?? nil { Swift.withUnsafeBytes(of: Int64((_v.timeIntervalSince1970 * 1000).rounded())) { UnsafeMutableRawPointer(_out_ndt + 1).copyMemory(from: \$0.baseAddress!, byteCount: 8) } }',
+          '    if let _v = result ?? nil { Swift.withUnsafeBytes(of: _nitroDateToMicros(_v)) { UnsafeMutableRawPointer(_out_ndt + 1).copyMemory(from: \$0.baseAddress!, byteCount: 8) } }',
         );
         writer.line('    return _out_ndt');
       case _ when isEnumRet:

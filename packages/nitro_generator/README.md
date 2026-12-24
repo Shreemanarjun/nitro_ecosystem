@@ -258,7 +258,7 @@ This makes it easy to navigate from generated native code back to the Dart spec.
 | `@HybridRecord MyRecord` | `NitroCppBuffer` | `void*, int64_t` |
 | `@NitroVariant MyVariant` | `NitroCppBuffer` | `void*, int64_t` |
 | `@NitroTuple MyTuple` | `NitroCppBuffer` | `void*, int64_t` |
-| `Stream<T>` | `emit_name(T item)` helper | register/release port |
+| `Stream<T>` | `emit_name(T item)` helper — supports primitives, `String`, `DateTime`, `uint64`, TypedData, `@HybridEnum`, `@HybridStruct`, `@HybridRecord`, `@NitroVariant`, `Map<String, V>`, `NitroAnyMap`, `AnyNativeObject` and nullable forms | register/release port |
 
 ## Documentation
 

@@ -25,6 +25,10 @@ bool _structNeedsSyntheticLen(BridgeStruct st, String field) {
     // typedef stores as `Nested*`, not inline.
     'String' => (4, 4),
     _ when t.isTypedData || spec.isStructName(base) => (4, 4),
+    _ when t.isRecord || t.isMap || t.isAnyMap || t.name.startsWith('Map<') || base == 'NitroAnyMap' || spec.isRecordName(base) || spec.isVariantName(base) || spec.isCustomTypeName(base) => (
+      4,
+      4,
+    ), // encoded blob pointer
     _ when spec.isEnumName(base) => (4, 4), // C enum field is int32_t
     'int' || 'uint64' || 'DateTime' || 'double' => (8, 8),
     'bool' => (1, 1),
@@ -122,10 +126,27 @@ void _emitStructCodecs(CodeWriter w, BridgeSpec spec) {
           w.line('  bd.setUint32($off, $e, Endian.little);');
         case _ when spec.isEnumName(base):
           w.line('  bd.setInt32($off, v.${f.name}.nativeValue, Endian.little);');
+        case _ when spec.isCustomTypeName(base):
+          final ct = spec.customTypeByName(base)!;
+          final enc = 'const ${ct.codecClass}().encode(v.${f.name})';
+          final ptr = f.type.name.endsWith('?') ? '(v.${f.name} == null ? 0 : arena.copyIn($enc))' : 'arena.copyIn($enc)';
+          w.line('  bd.setUint32($off, $ptr, Endian.little);');
+        case _ when spec.isRecordName(base) || spec.isVariantName(base):
+          final enc = '_nitroEncodeFramed((rw) => v.${f.name}.writeFields(rw))';
+          final ptr = f.type.name.endsWith('?') ? '(v.${f.name} == null ? 0 : arena.copyIn($enc))' : 'arena.copyIn($enc)';
+          w.line('  bd.setUint32($off, $ptr, Endian.little);');
+        case _ when f.type.isMap || f.type.isAnyMap || base.startsWith('Map<') || base == 'NitroAnyMap':
+          final String bytes;
+          if (base == 'NitroAnyMap') {
+            bytes = '(() { final _w = RecordWriter(); (v.${f.name}).writeTo(_w); return _w.takeFramedBytes(); })()';
+          } else {
+            bytes = '_nitroEncodeMapBytes${_mapHelperSuffix(spec, base)}(v.${f.name})';
+          }
+          w.line('  bd.setUint32($off, arena.copyIn($bytes), Endian.little);');
         case 'int' || 'uint64':
           w.line('  setInt64LE(bd, $off, v.${f.name});');
         case 'DateTime':
-          w.line('  setInt64LE(bd, $off, v.${f.name}.millisecondsSinceEpoch);');
+          w.line('  setInt64LE(bd, $off, v.${f.name}.microsecondsSinceEpoch);');
         case 'double':
           w.line('  bd.setFloat64($off, v.${f.name}, Endian.little);');
         default:
@@ -175,10 +196,29 @@ void _emitStructCodecs(CodeWriter w, BridgeSpec spec) {
           expr = f.type.name.endsWith('?') ? '(() { final _p = $p; return _p == 0 ? null : _nitroReadStruct$base(m, _p); })()' : '_nitroReadStruct$base(m, $p)';
         case _ when spec.isEnumName(base):
           expr = 'bd.getInt32($off, Endian.little).to$base()';
+        case _ when spec.isCustomTypeName(base):
+          final ct = spec.customTypeByName(base)!;
+          final p = 'bd.getUint32($off, Endian.little)';
+          final dec = 'const ${ct.codecClass}().decode(m.readBytes(_p, ${ct.encodedSize}))';
+          expr = f.type.name.endsWith('?') ? '(() { final _p = $p; return _p == 0 ? null : $dec; })()' : '(() { final _p = $p; return $dec; })()';
+        case _ when spec.isRecordName(base) || spec.isVariantName(base):
+          final p = 'bd.getUint32($off, Endian.little)';
+          final ext = spec.isRecordName(base) ? '${base}RecordExt' : '${base}VariantExt';
+          final dec = '$ext.fromReader(RecordReader.fromFramedBytes(m.readFramed(_p)))';
+          expr = f.type.name.endsWith('?') ? '(() { final _p = $p; return _p == 0 ? null : $dec; })()' : '(() { final _p = $p; return $dec; })()';
+        case _ when f.type.isMap || f.type.isAnyMap || base.startsWith('Map<') || base == 'NitroAnyMap':
+          final p = 'bd.getUint32($off, Endian.little)';
+          final String dec;
+          if (base == 'NitroAnyMap') {
+            dec = 'NitroAnyMap.readFrom(RecordReader.fromFramedBytes(m.readFramed(_p)))';
+          } else {
+            dec = '_nitroDecodeMapBytes${_mapHelperSuffix(spec, base)}(m.readFramed(_p))';
+          }
+          expr = f.type.name.endsWith('?') ? '(() { final _p = $p; return _p == 0 ? null : $dec; })()' : '(() { final _p = $p; return $dec; })()';
         case 'int' || 'uint64':
           expr = 'getInt64LE(bd, $off)';
         case 'DateTime':
-          expr = 'DateTime.fromMillisecondsSinceEpoch(getInt64LE(bd, $off))';
+          expr = 'DateTime.fromMicrosecondsSinceEpoch(getInt64LE(bd, $off))';
         case 'double':
           expr = 'bd.getFloat64($off, Endian.little)';
         default:

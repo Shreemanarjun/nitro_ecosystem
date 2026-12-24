@@ -57,7 +57,7 @@ void _emitAppleCppDispatch(
   // that targets native AND web/desktop used to collapse every instance onto
   // a single global impl here, so two instances shared all state.
   // register_impl() still works: it parks a raw pointer at slot 0.
-  _emitInstanceRegistry(writer, libStem, className);
+  _emitInstanceRegistry(writer, libStem, className, scope: spec.anyNativeObjectScope);
   // Universal free for native-owned memory handed to Dart. Dart must not use
   // package:ffi's malloc.free on these pointers (CoTaskMemFree on Windows).
   writer.line('NITRO_EXPORT void ${libStem}_nitro_free(void* ptr) { if (ptr) { free(ptr); } }');
@@ -477,8 +477,8 @@ void _emitAppleCppDispatch(
       case _ when func.returnType.isTypedData:
         _emitCppTypedDataCopy(writer, func, callArgStr);
       case _ when func.returnType.isAnyMap:
-        // The interface hands the block back as void*.
-        writer.line('        return (uint8_t*)_impl->${func.dartName}($callArgStr);');
+        writer.line('        NitroCppBuffer _res = _impl->${func.dartName}($callArgStr);');
+        writer.line('        return (uint8_t*)_res.data;');
       default:
         writer.line('        return _impl->${func.dartName}($callArgStr);');
     }
@@ -502,6 +502,7 @@ void _emitAppleCppDispatch(
     final isEnum = enumNames.contains(bareTypeName(prop.type.name));
     final isVariantProp = variantNames.contains(bareTypeName(prop.type.name));
     // Property getter: nullable prim/variant returns uint8_t* pointer (malloc'd, Dart frees).
+    final isMapProp = prop.type.isMap || prop.type.isAnyMap;
     final cType =
         isEnum
             ? 'int64_t'
@@ -513,7 +514,7 @@ void _emitAppleCppDispatch(
             ? 'uint8_t*'
             : prop.type.name == 'DateTime?'
             ? 'uint8_t*'
-            : isVariantProp
+            : isVariantProp || isMapProp
             ? 'uint8_t*'
             : _typeToC(prop.type.name);
     if (prop.hasGetter) {
@@ -562,13 +563,13 @@ void _emitAppleCppDispatch(
           writer.line('        _res[0] = _opt.has_value() ? 1 : 0;');
           writer.line('        if (_opt.has_value()) { *reinterpret_cast<int64_t*>(_res + 1) = _opt.value(); }');
           writer.line('        return _res;');
-        case _ when isVariantProp:
+        case _ when isVariantProp || isMapProp:
           // Impl returns a malloc'd [4B len][payload] block (toNativeBuffer).
           writer.line('        NitroCppBuffer _res = _impl->get_${prop.dartName}();');
           writer.line('        return (uint8_t*)_res.data;');
         case _ when recordNames.contains(bareTypeName(prop.type.name)):
           writer.line('        NitroCppBuffer _res = _impl->get_${prop.dartName}();');
-          writer.line('        return (void*)_res.data;');
+          writer.line('        return (uint8_t*)_res.data;');
         case _ when structNames.contains(bareTypeName(prop.type.name)):
           final stName = bareTypeName(prop.type.name);
           writer.line('        $stName _res = _impl->get_${prop.dartName}();');
@@ -588,13 +589,13 @@ void _emitAppleCppDispatch(
     }
     if (prop.hasSetter) {
       final isStructParam = structNames.contains(bareTypeName(prop.type.name));
-      final isRecordParam = recordNames.contains(bareTypeName(prop.type.name));
+      final isRecordParam = isMapProp || recordNames.contains(bareTypeName(prop.type.name));
       final isNullablePropSetter = prop.type.isNullable || prop.type.name.endsWith('?');
       final isNullablePrimSetter = prop.type.name == 'int?' || prop.type.name == 'double?' || prop.type.name == 'bool?' || prop.type.name == 'DateTime?' || prop.type.name == 'uint64?';
       final paramCType =
           isNullablePrimSetter
               ? 'const uint8_t*'
-              : isVariantProp
+              : isVariantProp || isMapProp
               ? 'const uint8_t*'
               : (isEnum || isStructParam || isRecordParam)
               ? (isEnum ? 'int64_t' : 'void*')

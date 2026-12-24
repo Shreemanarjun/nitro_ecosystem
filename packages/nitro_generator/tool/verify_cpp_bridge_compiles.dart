@@ -399,6 +399,10 @@ BridgeSpec _mapShapesSpec({required bool allCpp}) {
     windowsImpl: NativeImpl.cpp,
     linuxImpl: NativeImpl.cpp,
     sourceUri: 'shapes.native.dart',
+    properties: [
+      BridgeProperty(dartName: 'config', type: map('int'), getSymbol: 'shapes_get_config', setSymbol: 'shapes_set_config', hasGetter: true, hasSetter: true),
+      BridgeProperty(dartName: 'anyPayload', type: anyMap(), getSymbol: 'shapes_get_any_payload', setSymbol: 'shapes_set_any_payload', hasGetter: true, hasSetter: true),
+    ],
     functions: [
       fn('make', map('int'), {'n': int64}),
       fn('sum', int64, {'values': map('int'), 'bias': int64}),
@@ -506,6 +510,84 @@ BridgeSpec _callbackAndStructSpec({required bool allCpp}) {
   );
 }
 
+/// A @HybridStruct with every non-flat (heap pointer) field kind: nested struct,
+/// custom type, record, variant, String-key map and NitroAnyMap. The generated
+/// C ABI, clone/release helpers, and C++ binary struct codec must all compile.
+BridgeSpec _nonFlatStructSpec({required bool allCpp}) {
+  final mobile = allCpp ? NativeImpl.cpp : null;
+  return BridgeSpec(
+    dartClassName: 'Bag',
+    lib: 'bag',
+    namespace: 'bag',
+    androidImpl: mobile ?? NativeImpl.kotlin,
+    iosImpl: mobile ?? NativeImpl.swift,
+    macosImpl: mobile ?? NativeImpl.swift,
+    windowsImpl: NativeImpl.cpp,
+    linuxImpl: NativeImpl.cpp,
+    webImpl: allCpp ? NativeImpl.wasm : null,
+    sourceUri: 'bag.native.dart',
+    enums: [
+      BridgeEnum(name: 'Shade', startValue: 0, values: ['light', 'dark']),
+    ],
+    customTypes: const [
+      BridgeCustomType(name: 'Color', codecClass: 'ColorCodec', encodedSize: 5),
+    ],
+    structs: [
+      BridgeStruct(
+        name: 'Inner',
+        packed: false,
+        fields: [BridgeField(name: 'x', type: BridgeType(name: 'int'))],
+      ),
+      BridgeStruct(
+        name: 'Bag',
+        packed: false,
+        fields: [
+          BridgeField(name: 'inner', type: BridgeType(name: 'Inner')),
+          BridgeField(name: 'color', type: BridgeType(name: 'Color')),
+          BridgeField(name: 'config', type: BridgeType(name: 'Config')),
+          BridgeField(name: 'event', type: BridgeType(name: 'Event')),
+          BridgeField(name: 'counts', type: BridgeType(name: 'Map<String, int>', isMap: true)),
+          BridgeField(name: 'anything', type: BridgeType(name: 'NitroAnyMap', isAnyMap: true)),
+          BridgeField(name: 'shadow', type: BridgeType(name: 'Shade')),
+          BridgeField(name: 'optionalCount', type: BridgeType(name: 'int?', isNullable: true)),
+        ],
+      ),
+    ],
+    recordTypes: [
+      BridgeRecordType(
+        name: 'Config',
+        fields: [BridgeRecordField(name: 'name', dartType: 'String', kind: RecordFieldKind.primitive)],
+      ),
+      BridgeRecordType(
+        name: 'Holder',
+        fields: [BridgeRecordField(name: 'bag', dartType: 'Bag', kind: RecordFieldKind.struct)],
+      ),
+    ],
+    variants: [
+      BridgeVariant(
+        name: 'Event',
+        cases: [BridgeVariantCase(name: 'None', label: 'none', fields: [])],
+      ),
+    ],
+    functions: [
+      BridgeFunction(
+        dartName: 'echoBag',
+        cSymbol: 'bag_echo_bag',
+        isAsync: false,
+        returnType: BridgeType(name: 'Bag'),
+        params: [BridgeParam(name: 'value', type: BridgeType(name: 'Bag'))],
+      ),
+      BridgeFunction(
+        dartName: 'echoHolder',
+        cSymbol: 'bag_echo_holder',
+        isAsync: false,
+        returnType: BridgeType(name: 'Holder', isRecord: true),
+        params: [BridgeParam(name: 'value', type: BridgeType(name: 'Holder', isRecord: true))],
+      ),
+    ],
+  );
+}
+
 // Dart ignores what main returns: the result has to go through [exitCode], or
 // a failed compile leaves the CI step green.
 Future<void> main() async {
@@ -524,6 +606,8 @@ Future<void> main() async {
     'all_cpp_typed_data_returns': _typedDataReturnSpec(allCpp: true),
     'desktop_cpp_callbacks_and_struct_maps': _callbackAndStructSpec(allCpp: false),
     'all_cpp_callbacks_and_struct_maps': _callbackAndStructSpec(allCpp: true),
+    'desktop_nonflat_struct_fields': _nonFlatStructSpec(allCpp: false),
+    'all_cpp_nonflat_struct_fields': _nonFlatStructSpec(allCpp: true),
   };
 
   // em++ is optional locally, required in the web CI job (NITRO_REQUIRE_EMCC=1).

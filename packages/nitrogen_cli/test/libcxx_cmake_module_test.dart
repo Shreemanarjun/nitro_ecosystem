@@ -102,7 +102,9 @@ void main() {
       // A fresh build directory each time: a cached ANDROID=ON would leak into the next configure.
       final build = Directory(p.join(tmp.path, 'b'));
       if (build.existsSync()) build.deleteSync(recursive: true);
-      final r = _run('cmake', ['-S', tmp.path, '-B', build.path, '-DCMAKE_C_COMPILER_WORKS=1', if (android) '-DANDROID=ON'])!;
+      // Explicit working directory: sibling test suites mutate Directory.current
+      // (a process-wide setting) and can delete their temp dir mid-run.
+      final r = _run('cmake', ['-S', tmp.path, '-B', build.path, '-DCMAKE_C_COMPILER_WORKS=1', if (android) '-DANDROID=ON'], workingDirectory: tmp.path)!;
       expect(r.exitCode, 0, reason: 'configure must never fail because of this file:\n${r.stdout}\n${r.stderr}');
       return RegExp(r'HIDDEN:(\w+)').allMatches('${r.stdout}').map((m) => m.group(1)!).toList()..sort();
     }
@@ -126,9 +128,9 @@ void main() {
   });
 }
 
-ProcessResult? _run(String exe, List<String> args) {
+ProcessResult? _run(String exe, List<String> args, {String? workingDirectory}) {
   try {
-    return Process.runSync(exe, args);
+    return Process.runSync(exe, args, workingDirectory: workingDirectory);
   } on ProcessException {
     return null;
   }

@@ -162,7 +162,10 @@ String callAsyncTransportType(BridgeType returnType, BridgeSpec spec) {
   final bareCustom = type.baseName;
   if (spec.isCustomTypeName(bareCustom)) {
     final ct = spec.customTypeByName(bareCustom)!;
-    return (expr: 'const ${ct.codecClass}().encode($varName, $allocator)', needsArena: true);
+    return (
+      expr: '(() { final _p = $allocator<Uint8>(${ct.encodedSize}); _p.asTypedList(${ct.encodedSize}).setAll(0, const ${ct.codecClass}().encode($varName)); return _p; })()',
+      needsArena: true,
+    );
   }
 
   // @HybridRecord — caller should use _encodeRecordParam from DartFfiGenerator
@@ -191,8 +194,8 @@ String callAsyncTransportType(BridgeType returnType, BridgeSpec spec) {
   if (rt == 'double?') return (expr: '$allocator.packDouble($varName)', needsArena: true);
 
   // DateTime / DateTime?
-  if (rt == 'DateTime') return (expr: '$varName.millisecondsSinceEpoch', needsArena: false);
-  if (rt == 'DateTime?') return (expr: '$allocator.packInt($varName?.millisecondsSinceEpoch)', needsArena: true);
+  if (rt == 'DateTime') return (expr: '$varName.microsecondsSinceEpoch', needsArena: false);
+  if (rt == 'DateTime?') return (expr: '$allocator.packInt($varName?.microsecondsSinceEpoch)', needsArena: true);
 
   // int, double, or any remaining primitive
   return (expr: varName, needsArena: false);

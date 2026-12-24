@@ -107,9 +107,18 @@ void main() {
     }
   });
 
-  test('the null tag is only reachable for the supported value types', () {
-    expect(nullableMapValueTypes, {'int', 'double', 'bool', 'String'});
+  test('the null tag is only reachable for nullable value types', () {
     expect(DartFfiGenerator.generate(_spec('int?')), anyOf(contains('bb.addByte(${MapValueWire.nul.tag})'), contains('out[pos++] = ${MapValueWire.nul.tag};')));
+    expect(DartFfiGenerator.generate(_spec('dynamic?')), contains('final tag = _tag;'));
     expect(DartFfiGenerator.generate(_spec('int')), allOf(isNot(contains('bb.addByte(${MapValueWire.nul.tag})')), isNot(contains('out[pos++] = ${MapValueWire.nul.tag};'))));
+  });
+
+  test('dynamic maps decode native JSON strings in Kotlin, Swift and web', () {
+    final spec = _spec('dynamic');
+    expect(KotlinGenerator.generate(spec), contains('nitroJsonDecode(r.string())'));
+    expect(KotlinGenerator.generate(spec), contains('private class NitroJsonParser'));
+    expect(SwiftGenerator.generate(spec), contains('_nitroJSONParse(r.readString())'));
+    expect(SwiftGenerator.generate(spec), contains('private func _nitroJSONParse(_ s: String) -> Any'));
+    expect(WebBridgeGenerator.generate(_spec('dynamic', web: true)), contains('jsonDecode(r.readString())'));
   });
 }

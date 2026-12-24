@@ -743,7 +743,9 @@ interface HybridNitroArSpec {
 @Keep
 object NitroArJniBridge {
     private val _implementations = java.util.concurrent.ConcurrentHashMap<Long, HybridNitroArSpec>()
-    private val _idCounter = java.util.concurrent.atomic.AtomicLong(0)
+    private val _idCounter = java.util.concurrent.atomic.AtomicLong(1)
+    private const val _kInstanceScope = 13534L
+    private const val _kInstanceLocalMask = (1L shl 47) - 1
     private var _factory: (() -> HybridNitroArSpec)? = null
 
     lateinit var applicationContext: Context
@@ -785,7 +787,9 @@ object NitroArJniBridge {
     fun create_instance_call(key: String): Long {
         val factory = _factory ?: throw IllegalStateException(
             "NitroAr: no factory registered. Call registerFactory() in onAttachedToEngine().")
-        val id = _idCounter.getAndIncrement()
+        val local = _idCounter.getAndIncrement()
+        if (local > _kInstanceLocalMask) throw IllegalStateException("NitroAr: instance id space exhausted")
+        val id = (_kInstanceScope shl 47) or local
         val impl = factory()
         _implementations[id] = impl
         impl.onAttached()
@@ -889,7 +893,7 @@ object NitroArJniBridge {
     @JvmStatic fun nitro_ar_register_detected_packages_stream_call(instanceId: Long, dartPort: Long) {
         val impl = _implementations[instanceId] ?: return
         _streamJobs[Pair("detectedPackages", dartPort)] = CoroutineScope(Dispatchers.Default).launch(start = CoroutineStart.UNDISPATCHED) {
-            impl.detectedPackages.collect { item -> 
+            impl.detectedPackages.collect { item ->
                 if (!emit_detectedPackages(dartPort, item.encode())) {
                     _streamJobs.remove(Pair("detectedPackages", dartPort))?.cancel()
                     return@collect
@@ -905,7 +909,7 @@ object NitroArJniBridge {
     @JvmStatic fun nitro_ar_register_live_tracking_updates_stream_call(instanceId: Long, dartPort: Long) {
         val impl = _implementations[instanceId] ?: return
         _streamJobs[Pair("liveTrackingUpdates", dartPort)] = CoroutineScope(Dispatchers.Default).launch(start = CoroutineStart.UNDISPATCHED) {
-            impl.liveTrackingUpdates.collect { item -> 
+            impl.liveTrackingUpdates.collect { item ->
                 if (!emit_liveTrackingUpdates(dartPort, item.encode())) {
                     _streamJobs.remove(Pair("liveTrackingUpdates", dartPort))?.cancel()
                     return@collect

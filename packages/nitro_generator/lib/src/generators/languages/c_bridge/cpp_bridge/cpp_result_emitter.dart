@@ -74,19 +74,27 @@ void _emitCppResultOk(CodeWriter writer, BridgeSpec spec, BridgeFunction func, S
     // over the same way; a buffer with no data is null, sent as tag 2.
     case BlockCarrier(:final kind, :final isNullable):
       switch (kind) {
-        // An any-map impl returns the block's address; its size is the prefix.
-        case BlockKind.anyMap:
-          writer.line('        const uint8_t* _blk = static_cast<const uint8_t*>($call);');
-          writer.line('        int32_t _blkLen = 0;');
-          writer.line('        if (_blk) { memcpy(&_blkLen, _blk, 4); }');
-          writer.line('        NitroCppBuffer _res = { _blk, _blk ? (size_t)_blkLen + 4 : 0 };');
-        case BlockKind.map || BlockKind.variantList || BlockKind.variant:
+        // An any-map impl returns a NitroCppBuffer like a map: .data is the
+        // self-describing [4B len][payload] block and .size includes the prefix.
+        case BlockKind.anyMap || BlockKind.map || BlockKind.variantList || BlockKind.variant:
           writer.line('        NitroCppBuffer _res = $call;');
       }
       writer.line(
         isNullable ? '        if (!_res.data) { NitroRecordWriter _w; return _nitro_desktop_result_blob(2, _w); }' : '        if (!_res.data) { return _nitro_desktop_result_err("${func.dartName} returned no value"); }',
       );
       tagBlock();
+    case CustomCarrier(:final isNullable):
+      final ct = spec.customTypeByName(bareTypeName(func.returnType.name))!;
+      writer.line('        uint8_t* _raw = (uint8_t*)$call;');
+      if (isNullable) {
+        writer.line('        if (!_raw) { NitroRecordWriter _w; return _nitro_desktop_result_blob(2, _w); }');
+      } else {
+        writer.line('        if (!_raw) { return _nitro_desktop_result_err("${func.dartName} returned no value"); }');
+      }
+      writer.line('        NitroRecordWriter _w;');
+      writer.line('        _w.writeBytes(_raw, ${ct.encodedSize});');
+      writer.line('        free(_raw);');
+      writer.line('        return _nitro_desktop_result_blob(0, _w);');
     // A nullable value, a list, typed data or a struct: the impl returns the
     // value itself and it is encoded as a one-field record
     // (BridgeSpec.resultWrapper), which is how Dart reads it back.

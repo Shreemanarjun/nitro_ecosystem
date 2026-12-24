@@ -131,8 +131,8 @@ void nitro_ar_release_BoundingBox(void* ptr) {
 void nitro_ar_release_PackageDimensions(void* ptr) {
     if (!ptr) { return; }
     PackageDimensions* st_ptr = (PackageDimensions*)ptr;
-    if (st_ptr->vector3) { free(st_ptr->vector3); st_ptr->vector3 = nullptr; }
-    if (st_ptr->quaternion) { free(st_ptr->quaternion); st_ptr->quaternion = nullptr; }
+    if (st_ptr->vector3) { nitro_ar_release_Vector3(st_ptr->vector3); st_ptr->vector3 = nullptr; }
+    if (st_ptr->quaternion) { nitro_ar_release_Quaternion(st_ptr->quaternion); st_ptr->quaternion = nullptr; }
     free(ptr);
 }
 void nitro_ar_release_RawDepthMap(void* ptr) {
@@ -283,7 +283,7 @@ static void nitro_report_jni_exception(JNIEnv* env, jthrowable ex, NitroError* _
 }
 
 static Vector3 pack_Vector3_from_jni(JNIEnv* env, jobject obj) {
-    Vector3 result;
+    Vector3 result{};
     result.x = env->GetDoubleField(obj, g_fid_Vector3_x);
     result.y = env->GetDoubleField(obj, g_fid_Vector3_y);
     result.z = env->GetDoubleField(obj, g_fid_Vector3_z);
@@ -294,7 +294,7 @@ static jobject unpack_Vector3_to_jni(JNIEnv* env, const Vector3* st) {
     return result;
 }
 static Quaternion pack_Quaternion_from_jni(JNIEnv* env, jobject obj) {
-    Quaternion result;
+    Quaternion result{};
     result.x = env->GetDoubleField(obj, g_fid_Quaternion_x);
     result.y = env->GetDoubleField(obj, g_fid_Quaternion_y);
     result.z = env->GetDoubleField(obj, g_fid_Quaternion_z);
@@ -306,7 +306,7 @@ static jobject unpack_Quaternion_to_jni(JNIEnv* env, const Quaternion* st) {
     return result;
 }
 static BoundingBox pack_BoundingBox_from_jni(JNIEnv* env, jobject obj) {
-    BoundingBox result;
+    BoundingBox result{};
     result.x = env->GetDoubleField(obj, g_fid_BoundingBox_x);
     result.y = env->GetDoubleField(obj, g_fid_BoundingBox_y);
     result.width = env->GetDoubleField(obj, g_fid_BoundingBox_width);
@@ -318,7 +318,7 @@ static jobject unpack_BoundingBox_to_jni(JNIEnv* env, const BoundingBox* st) {
     return result;
 }
 static PackageDimensions pack_PackageDimensions_from_jni(JNIEnv* env, jobject obj) {
-    PackageDimensions result;
+    PackageDimensions result{};
     result.length = env->GetDoubleField(obj, g_fid_PackageDimensions_length);
     result.width = env->GetDoubleField(obj, g_fid_PackageDimensions_width);
     result.height = env->GetDoubleField(obj, g_fid_PackageDimensions_height);
@@ -344,7 +344,7 @@ static jobject unpack_PackageDimensions_to_jni(JNIEnv* env, const PackageDimensi
     return result;
 }
 static RawDepthMap pack_RawDepthMap_from_jni(JNIEnv* env, jobject obj) {
-    RawDepthMap result;
+    RawDepthMap result{};
     jobject buf_data = env->GetObjectField(obj, g_fid_RawDepthMap_data);
     if (buf_data == nullptr) {
         jclass npe = env->FindClass("java/lang/NullPointerException");
@@ -1264,8 +1264,13 @@ void nitro_ar_release_live_tracking_updates_stream(int64_t dart_port) {
     g_nitro_batch_nitro_ar.uncoalesce(dart_port);
 }
 
-static int64_t nitro_ar_g_next_instance_id = 0;
-NITRO_EXPORT int64_t nitro_ar_create_instance(const char* key) { (void)key; return nitro_ar_g_next_instance_id++; }
+static int64_t nitro_ar_g_next_instance_id = 1;
+NITRO_EXPORT int64_t nitro_ar_create_instance(const char* key) {
+    (void)key;
+    int64_t _local = nitro_ar_g_next_instance_id++;
+    if (_local > 140737488355327LL) { return -1; }
+    return (int64_t)(((uint64_t)13534ULL << 47) | (uint64_t)_local);
+}
 NITRO_EXPORT void nitro_ar_destroy_instance(int64_t instanceId) { (void)instanceId; }
 NITRO_EXPORT void nitro_ar_nitro_free(void* ptr) { if (ptr) { free(ptr); } }
 NITRO_EXPORT void* nitro_ar_nitro_alloc(size_t size) { return malloc(size); }

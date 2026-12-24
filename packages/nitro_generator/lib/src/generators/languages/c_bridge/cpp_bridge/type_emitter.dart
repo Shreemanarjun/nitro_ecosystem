@@ -12,8 +12,54 @@ void _emitJniTypeHelpers(
     writer.line(
       'static ${st.name} pack_${st.name}_from_jni(JNIEnv* env, jobject obj) {',
     );
-    writer.line('    ${st.name} result;');
+    // Zero-initialized so a release called after a thrown pack (or partial
+    // packing) only frees the fields that were actually populated.
+    writer.line('    ${st.name} result{};');
     for (final f in st.fields) {
+      if (spec.isHeapStructField(f)) {
+        final base = bareTypeName(f.type.name);
+        if (spec.isCustomTypeName(base)) {
+          final size = spec.customTypeByName(base)!.encodedSize;
+          writer.line('    result.${f.name} = nullptr;');
+          writer.line('    {');
+          writer.line('        jbyteArray b_${f.name} = (jbyteArray)env->GetObjectField(obj, g_fid_${st.name}_${f.name});');
+          writer.line('        if (b_${f.name} != nullptr) {');
+          writer.line('            jsize _len = env->GetArrayLength(b_${f.name});');
+          writer.line('            if (_len != $size) {');
+          writer.line('                jclass iae = env->FindClass("java/lang/IllegalArgumentException");');
+          writer.line('                if (iae) env->ThrowNew(iae, "${st.name}.${f.name}: expected $size encoded bytes");');
+          writer.line('                env->DeleteLocalRef(b_${f.name});');
+          writer.line('                return result;');
+          writer.line('            }');
+          writer.line('            result.${f.name} = (uint8_t*)malloc($size);');
+          writer.line('            if (result.${f.name}) env->GetByteArrayRegion(b_${f.name}, 0, $size, (jbyte*)result.${f.name});');
+          writer.line('            env->DeleteLocalRef(b_${f.name});');
+          writer.line('        }');
+          writer.line('    }');
+        } else {
+          final isMap = base.startsWith('Map<') || base == 'NitroAnyMap';
+          writer.line('    result.${f.name} = nullptr;');
+          writer.line('    {');
+          writer.line('        jobject _j_${f.name} = env->GetObjectField(obj, g_fid_${st.name}_${f.name});');
+          writer.line('        if (_j_${f.name} != nullptr) {');
+          writer.line('            jbyteArray _b_${f.name} = nullptr;');
+          if (isMap) {
+            writer.line('            if (g_mid_${st.name}_${f.name}_enc) _b_${f.name} = (jbyteArray)env->CallStaticObjectMethod(g_cls_${st.name}, g_mid_${st.name}_${f.name}_enc, _j_${f.name});');
+          } else {
+            writer.line('            if (g_mid_${st.name}_${f.name}_enc) _b_${f.name} = (jbyteArray)env->CallObjectMethod(_j_${f.name}, g_mid_${st.name}_${f.name}_enc);');
+          }
+          writer.line('            env->DeleteLocalRef(_j_${f.name});');
+          writer.line('            if (_b_${f.name} != nullptr) {');
+          writer.line('                jsize _n = env->GetArrayLength(_b_${f.name});');
+          writer.line('                result.${f.name} = (uint8_t*)malloc(_n > 0 ? (size_t)_n : 1);');
+          writer.line('                if (result.${f.name} && _n > 0) env->GetByteArrayRegion(_b_${f.name}, 0, _n, (jbyte*)result.${f.name});');
+          writer.line('                env->DeleteLocalRef(_b_${f.name});');
+          writer.line('            }');
+          writer.line('        }');
+          writer.line('    }');
+        }
+        continue;
+      }
       final isEnumField = enumNames.contains(bareTypeName(f.type.name));
       final isZeroCopyField = _isZeroCopy(st, f.name);
       final getter = isEnumField ? 'GetLongField' : _jniGetter(f.type.name);
@@ -134,6 +180,39 @@ void _emitJniTypeHelpers(
     writer.line(
       'static jobject unpack_${st.name}_to_jni(JNIEnv* env, const ${st.name}* st) {',
     );
+    // Pre-compute heap field Java objects (encoded blobs decoded by the
+    // Kotlin companion / record class) so the constructor receives real values.
+    for (final f in st.fields) {
+      if (!spec.isHeapStructField(f)) continue;
+      final base = bareTypeName(f.type.name);
+      writer.line('    jobject j_${f.name} = nullptr;');
+      writer.line('    if (st->${f.name}) {');
+      if (spec.isCustomTypeName(base)) {
+        final size = spec.customTypeByName(base)!.encodedSize;
+        writer.line('        jbyteArray _b_${f.name} = env->NewByteArray($size);');
+        writer.line('        if (_b_${f.name}) {');
+        writer.line('            env->SetByteArrayRegion(_b_${f.name}, 0, $size, (const jbyte*)st->${f.name});');
+        writer.line('            j_${f.name} = _b_${f.name};');
+        writer.line('        }');
+      } else {
+        final isMap = base.startsWith('Map<') || base == 'NitroAnyMap';
+        writer.line('        int32_t _len_${f.name} = 0; ::memcpy(&_len_${f.name}, st->${f.name}, 4);');
+        writer.line('        jsize _n_${f.name} = (jsize)_len_${f.name} + 4;');
+        writer.line('        if (_len_${f.name} >= 0) {');
+        writer.line('            jbyteArray _b_${f.name} = env->NewByteArray(_n_${f.name});');
+        writer.line('            if (_b_${f.name}) {');
+        writer.line('                env->SetByteArrayRegion(_b_${f.name}, 0, _n_${f.name}, (const jbyte*)st->${f.name});');
+        if (isMap) {
+          writer.line('                if (g_mid_${st.name}_${f.name}_dec) j_${f.name} = env->CallStaticObjectMethod(g_cls_${st.name}, g_mid_${st.name}_${f.name}_dec, _b_${f.name});');
+        } else {
+          writer.line('                if (g_mid_${st.name}_${f.name}_dec) j_${f.name} = env->CallStaticObjectMethod(g_cls_${st.name}_${f.name}, g_mid_${st.name}_${f.name}_dec, _b_${f.name});');
+        }
+        writer.line('                env->DeleteLocalRef(_b_${f.name});');
+        writer.line('            }');
+        writer.line('        }');
+      }
+      writer.line('    }');
+    }
     // Pre-compute zero-copy ByteBuffer objects with null guards.
     // NewDirectByteBuffer(nullptr, n) is undefined behaviour in JNI — guard
     // every zeroCopy pointer before passing it to the constructor.
@@ -196,6 +275,7 @@ void _emitJniTypeHelpers(
     }
     final ctorArgs = st.fields
         .map((f) {
+          if (spec.isHeapStructField(f)) return 'j_${f.name}';
           if (StructGenerator.needsHasValue(f, structNames)) return 'j_${f.name}';
           final isEnum = enumNames.contains(bareTypeName(f.type.name));
           final isNestedStruct = structNames.contains(bareTypeName(f.type.name));
@@ -216,6 +296,10 @@ void _emitJniTypeHelpers(
         .join(', ');
     writer.line('    jobject result = env->NewObject(g_cls_${st.name}, g_ctor_${st.name}, $ctorArgs);');
     for (final f in st.fields) {
+      if (spec.isHeapStructField(f)) {
+        writer.line('    if (j_${f.name}) env->DeleteLocalRef(j_${f.name});');
+        continue;
+      }
       if (StructGenerator.needsHasValue(f, structNames)) {
         writer.line('    if (j_${f.name}) env->DeleteLocalRef(j_${f.name});');
         continue;

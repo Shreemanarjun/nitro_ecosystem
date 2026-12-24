@@ -111,24 +111,25 @@ void main() {
   });
 
   group('@NitroCustomType — Dart FFI', () {
-    test('non-null param: const ColorCodec().encode(color, arena)', () {
+    test('non-null param: byte codec encode copied into arena', () {
       final out = DartFfiGenerator.generate(_paramSpec());
-      expect(out, contains('const ColorCodec().encode(color, arena)'));
+      expect(out, contains('const ColorCodec().encode(color)'));
+      expect(out, contains('arena<Uint8>(5)'));
     });
 
-    test('nullable param: const ColorCodec().encode(color, arena)', () {
+    test('nullable param: byte codec encode copied into arena', () {
       final out = DartFfiGenerator.generate(_paramSpec());
-      expect(out, contains('const ColorCodec().encode(color, arena)'));
+      expect(out, contains('const ColorCodec().encode(color)'));
     });
 
     test('non-null return: codec decode with null-assert', () {
       final out = DartFfiGenerator.generate(_returnSpec());
-      expect(out, contains('const ColorCodec().decode(res)!'));
+      expect(out, contains('const ColorCodec().decode(res.asTypedList(5))!'));
     });
 
     test('nullable return: codec decode without null-assert', () {
       final out = DartFfiGenerator.generate(_returnSpec());
-      expect(out, contains('const ColorCodec().decode(res)'));
+      expect(out, contains('const ColorCodec().decode(res.asTypedList(5))'));
     });
 
     test('non-null return: frees native pointer after decode', () {

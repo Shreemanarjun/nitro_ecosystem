@@ -120,6 +120,7 @@ class SwiftGenerator {
       writer.blankLine();
     }
     _emitSwiftStringHelpers(writer);
+    _emitSwiftDateHelpers(writer);
     _emitSwiftCallbackFailure(writer, spec);
     _emitSwiftEncodableProtocol(writer);
 
@@ -240,6 +241,29 @@ class SwiftGenerator {
   // Byte-exact C↔Swift string helpers. Foundation's String(cString:) and
   // strdup() bridge through NSString which strips leading U+FEFF (BOM/ZWNBSP).
   // These helpers use Swift's native UTF-8 decoder/encoder to preserve all bytes.
+  /// Canonical epoch-microsecond conversion for Swift `Date`.
+  ///
+  /// `Date` stores IEEE-754 double seconds, so consecutive microseconds are
+  /// exactly distinct only within roughly ±2^32 seconds of 1970 (about
+  /// 1834–2106). Outside that range the value is deterministically rounded to
+  /// the nearest representable instant; the conversion also clamps to the
+  /// int64 wire range so extreme dates never trap.
+  static void _emitSwiftDateHelpers(CodeWriter writer) {
+    writer.line('@inline(__always)');
+    writer.line('private func _nitroDateToMicros(_ d: Date) -> Int64 {');
+    writer.line('    let us = (d.timeIntervalSince1970 * 1_000_000).rounded()');
+    writer.line('    if us >= 9223372036854775807.0 { return 9223372036854775807 }');
+    writer.line('    if us <= -9223372036854775807.0 { return -9223372036854775807 }');
+    writer.line('    return Int64(us)');
+    writer.line('}');
+    writer.blankLine();
+    writer.line('@inline(__always)');
+    writer.line('private func _nitroDateFromMicros(_ us: Int64) -> Date {');
+    writer.line('    Date(timeIntervalSince1970: Double(us) / 1_000_000.0)');
+    writer.line('}');
+    writer.blankLine();
+  }
+
   static void _emitSwiftStringHelpers(CodeWriter writer) {
     writer.line('@inline(__always)');
     writer.line('private func _nitroStringFromCString(_ ptr: UnsafePointer<CChar>?) -> String {');
@@ -286,6 +310,7 @@ class SwiftGenerator {
     ];
     final protocolWriter = CodeWriter();
     _emitSwiftEncodableProtocol(protocolWriter);
+    _emitSwiftDateHelpers(protocolWriter);
     nodes.add(CodeSnippet(protocolWriter.toString()));
 
     final swiftEnums = EnumGenerator.generateSwift(spec);
@@ -293,6 +318,11 @@ class SwiftGenerator {
 
     final swiftStructs = StructGenerator.generateSwift(spec);
     if (swiftStructs.isNotEmpty) nodes.add(CodeSnippet(swiftStructs));
+
+    final mapHelpers = CodeWriter();
+    _emitSwiftMapHelpers(mapHelpers, spec);
+    _emitSwiftAnyMapHelpers(mapHelpers, spec);
+    if (mapHelpers.toString().trim().isNotEmpty) nodes.add(CodeSnippet(mapHelpers.toString()));
 
     final swiftRecords = RecordGenerator.generateSwift(spec);
     if (swiftRecords.isNotEmpty) nodes.add(CodeSnippet(swiftRecords));

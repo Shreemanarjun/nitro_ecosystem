@@ -19,24 +19,24 @@ String _jsArgExpr(BridgeSpec spec, BridgeType t, String name, String ownerFn) {
   }
   if (spec.isCustomTypeName(base)) {
     final ct = spec.customTypeByName(base)!;
-    return 'arena.copyIn(const ${ct.codecClass}().encodeBytes($name)).toJS';
+    return 'arena.copyIn(const ${ct.codecClass}().encode($name)).toJS';
   }
   if (nullable && (base == 'int' || base == 'uint64' || base == 'DateTime')) {
-    final expr = base == 'DateTime' ? '$name?.millisecondsSinceEpoch' : name;
-    return 'arena.copyIn(const NitroIntWireCodec().encodeBytes($expr)).toJS';
+    final expr = base == 'DateTime' ? '$name?.microsecondsSinceEpoch' : name;
+    return 'arena.copyIn(const NitroIntWireCodec().encode($expr)).toJS';
   }
   if (nullable && base == 'double') {
-    return 'arena.copyIn(const NitroDoubleWireCodec().encodeBytes($name)).toJS';
+    return 'arena.copyIn(const NitroDoubleWireCodec().encode($name)).toJS';
   }
   if (nullable && base == 'bool') {
-    return 'arena.copyIn(const NitroBoolWireCodec().encodeBytes($name)).toJS';
+    return 'arena.copyIn(const NitroBoolWireCodec().encode($name)).toJS';
   }
   switch (base) {
     case 'int':
     case 'uint64':
       return 'jsI64($name)';
     case 'DateTime':
-      return 'jsI64($name.millisecondsSinceEpoch)';
+      return 'jsI64($name.microsecondsSinceEpoch)';
     case 'double':
       return '$name.toJS';
     case 'bool':

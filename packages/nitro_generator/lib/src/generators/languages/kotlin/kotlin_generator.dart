@@ -78,21 +78,29 @@ class KotlinGenerator {
       }
       writer.raw(varWriter.toString());
     }
-    // Emit RecordReader/RecordWriter Kotlin helper classes when variant bridge functions exist.
+    // Emit RecordReader/RecordWriter Kotlin helper classes whenever a variant
+    // is declared locally, not only when a function names it directly: the
+    // sealed class and Map<String, Variant> codecs use both classes too.
     final hasResultFunctions = spec.functions.any((f) => f.isResult);
     final usesMaps = KotlinMapEmitter.usesMaps(spec);
-    if (hasVariantBridge || hasResultFunctions || usesMaps) {
+    final needsRecordTypes = hasVariants || hasVariantBridge;
+    if (needsRecordTypes || hasResultFunctions || usesMaps) {
       _emitKotlinBridgeHelpers(
         writer,
-        hasVariantBridge: hasVariantBridge,
+        hasVariantBridge: needsRecordTypes,
         hasResult: hasResultFunctions,
-        emitRecordHelpers: spec.nativeRecordTypes.isEmpty && (hasVariantBridge || usesMaps),
+        emitRecordHelpers: spec.nativeRecordTypes.isEmpty && (needsRecordTypes || usesMaps),
       );
     }
-    if (usesMaps) KotlinMapEmitter.emitHelpers(writer);
+    if (usesMaps) KotlinMapEmitter.emitHelpers(writer, spec);
 
-    // Emit NitroAnyMap binary codec helper when any function uses NitroAnyMap.
-    final hasAnyMap = spec.functions.any((f) => f.returnType.isAnyMap || f.params.any((p) => p.type.isAnyMap));
+    // Emit NitroAnyMap binary codec helper when any function or stream uses
+    // NitroAnyMap.
+    final hasAnyMap =
+        spec.functions.any((f) => f.returnType.isAnyMap || f.params.any((p) => p.type.isAnyMap)) ||
+        spec.properties.any((p) => p.type.isAnyMap) ||
+        spec.streams.any((s) => s.itemType.isAnyMap) ||
+        spec.structs.any((st) => st.fields.any((f) => f.type.isAnyMap || bareTypeName(f.type.name) == 'NitroAnyMap'));
     if (hasAnyMap) {
       _emitKotlinAnyMapHelper(writer);
     }
@@ -156,7 +164,9 @@ class KotlinGenerator {
     //
     // All JNI _call methods use Long instanceId for zero per-call overhead.
     writer.line('    private val _implementations = java.util.concurrent.ConcurrentHashMap<Long, Hybrid${spec.dartClassName}Spec>()');
-    writer.line('    private val _idCounter = java.util.concurrent.atomic.AtomicLong(0)');
+    writer.line('    private val _idCounter = java.util.concurrent.atomic.AtomicLong(1)');
+    writer.line('    private const val _kInstanceScope = ${spec.anyNativeObjectScope}L');
+    writer.line('    private const val _kInstanceLocalMask = (1L shl 47) - 1');
     writer.line('    private var _factory: (() -> Hybrid${spec.dartClassName}Spec)? = null');
     if (hasNativeAsync) {
       // Only @nitroNativeAsync needs a dispatch executor (Dart calls it from the
@@ -312,7 +322,9 @@ class KotlinGenerator {
     writer.line('    fun create_instance_call(key: String): Long {');
     writer.line('        val factory = _factory ?: throw IllegalStateException(');
     writer.line('            "${spec.dartClassName}: no factory registered. Call registerFactory() in onAttachedToEngine().")');
-    writer.line('        val id = _idCounter.getAndIncrement()');
+    writer.line('        val local = _idCounter.getAndIncrement()');
+    writer.line('        if (local > _kInstanceLocalMask) throw IllegalStateException("${spec.dartClassName}: instance id space exhausted")');
+    writer.line('        val id = (_kInstanceScope shl 47) or local');
     writer.line('        val impl = factory()');
     writer.line('        _implementations[id] = impl');
     writer.line('        impl.onAttached()');
@@ -379,7 +391,7 @@ class KotlinGenerator {
 
     // ── Property getter/setter _call bridge methods ────────────────────────
     for (final prop in spec.properties) {
-      KotlinPropertyEmitter.emit(writer, prop, spec.dartClassName, mapper);
+      KotlinPropertyEmitter.emit(writer, prop, spec.dartClassName, mapper, spec);
     }
 
     // ── Stream registration / external emit declarations ───────────────────
@@ -389,7 +401,7 @@ class KotlinGenerator {
     }
 
     for (final stream in spec.streams) {
-      KotlinStreamEmitter.emit(writer, stream, mapper);
+      KotlinStreamEmitter.emit(writer, stream, mapper, spec);
     }
 
     // ── Native callback invoker declarations ───────────────────────────────
@@ -596,10 +608,27 @@ class KotlinGenerator {
     ];
 
     // A variant declared here needs this package's RecordReader/RecordWriter
-    // (not in the runtime AAR; module files emit their own copy).
-    if (spec.localVariants.isNotEmpty) {
+    // (not in the runtime AAR; module files emit their own copy). Map/custom
+    // struct codecs need the map helpers too.
+    final typeOnlyUsesMaps = KotlinMapEmitter.usesMaps(spec);
+    final typeOnlyHasAnyMap = spec.structs.any((st) => st.fields.any((f) => f.type.isAnyMap || bareTypeName(f.type.name) == 'NitroAnyMap'));
+    if (spec.localVariants.isNotEmpty || typeOnlyUsesMaps) {
       final helpers = CodeWriter();
-      _emitKotlinBridgeHelpers(helpers, hasVariantBridge: true, emitRecordHelpers: spec.nativeRecordTypes.isEmpty);
+      _emitKotlinBridgeHelpers(
+        helpers,
+        hasVariantBridge: spec.localVariants.isNotEmpty,
+        emitRecordHelpers: spec.nativeRecordTypes.isEmpty,
+      );
+      nodes.add(CodeSnippet(helpers.toString()));
+    }
+    if (typeOnlyUsesMaps) {
+      final helpers = CodeWriter();
+      KotlinMapEmitter.emitHelpers(helpers, spec);
+      nodes.add(CodeSnippet(helpers.toString()));
+    }
+    if (typeOnlyHasAnyMap) {
+      final helpers = CodeWriter();
+      _emitKotlinAnyMapHelper(helpers);
       nodes.add(CodeSnippet(helpers.toString()));
     }
 

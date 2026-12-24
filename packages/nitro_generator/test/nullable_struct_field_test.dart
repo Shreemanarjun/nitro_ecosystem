@@ -223,15 +223,15 @@ void main() {
 
     test('DateTime encodes as ms-epoch and decodes back', () {
       final out = gen('DateTime');
-      expect(out, contains('ptr.ref.v = v.millisecondsSinceEpoch;'));
-      expect(out, contains('DateTime.fromMillisecondsSinceEpoch(v)'));
+      expect(out, contains('ptr.ref.v = v.microsecondsSinceEpoch;'));
+      expect(out, contains('DateTime.fromMicrosecondsSinceEpoch(v)'));
       expect(out, isNot(contains('ptr.ref.v = v;')), reason: 'assigning a DateTime to an int64 slot does not compile');
     });
 
     test('DateTime? adds the presence byte on top of the ms-epoch slot', () {
       final out = gen('DateTime?');
-      expect(out, contains('ptr.ref.v = v == null ? 0 : v!.millisecondsSinceEpoch;'));
-      expect(out, contains('v: vHasValue != 0 ? DateTime.fromMillisecondsSinceEpoch(v) : null'));
+      expect(out, contains('ptr.ref.v = v == null ? 0 : v!.microsecondsSinceEpoch;'));
+      expect(out, contains('v: vHasValue != 0 ? DateTime.fromMicrosecondsSinceEpoch(v) : null'));
     });
 
     test('uint64 and uint64? stay plain int slots', () {

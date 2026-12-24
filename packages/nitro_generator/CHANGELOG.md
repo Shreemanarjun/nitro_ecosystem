@@ -1,3 +1,11 @@
+## Unreleased
+
+- **Fix (`Stream<Map<String, V>>`, `Stream<NitroAnyMap>`):** accepted by validation instead of E011; map/NitroAnyMap stream helpers (Dart FFI, web, Swift, Kotlin/JNI) are emitted, framed blobs cross as owned buffers, and nullable maps post/receive `kNull` cleanly on every backend. `Map`/`NitroAnyMap` stream items no longer trigger JNI record-class caches. Nested maps and unsupported map shapes remain rejected (E003/E008/E018).
+- **Fix (`Stream<AnyNativeObject>`):** Swift protocols use `Int64`/`Int64?` instead of `Any`; Swift shim, Kotlin/JNI and C++ now post the int64 instance id (or `kNull` for nullable), matching the existing Dart decoders.
+- **Fix (`Stream<@HybridStruct>`):** nullable struct streams compile and deliver `kNull` correctly on Kotlin/JNI and Swift, JNI packs the bare struct name, and desktop/web struct emit deep-clones heap fields per subscriber and releases them through the generated struct release symbol. Web struct reads apply the release symbol.
+- **Fix (Dart):** `Map`/`NitroAnyMap` params still allocate the `Arena` their encoders use.
+- **Hardening:** stream validation rejects unsupported `List<T>`, tuple, and `@NitroCustomType` stream items with E011 instead of emitting broken bridges; `BridgeType.isPlainRecord` centralizes the record-vs-map distinction.
+
 ## 0.9.3
 
 - **Perf (`@nitroAsync`):** more shapes now use the bridge `<sym>_dispatch` twin on every native backend instead of the Dart isolate pool: `@NitroAsync(timeout:)` (Dart-side `.timeout` on the native future; Kotlin also keeps `withTimeout`), `@mainThread`, `Map`/`NitroAnyMap` and `NativeHandle` returns, and `AnyNativeObject`/`@NitroCustomType` parameters. Void callback params are handled in dispatch code too, though the validator still rejects callbacks on `@nitroAsync` (E016). Only raw `Pointer` params/returns (no Kotlin mapping) and value-returning callbacks stay on the isolate pool.

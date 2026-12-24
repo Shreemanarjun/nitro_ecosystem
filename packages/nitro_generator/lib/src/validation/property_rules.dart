@@ -50,9 +50,9 @@ extension _PropertyRules on _Rules {
         );
         continue;
       }
-      final propNullableMap = _nullableMapValueIssue(prop.type, '${spec.dartClassName}.${prop.dartName}');
+      final propNullableMap = _nullableMapValueIssue(spec, prop.type, '${spec.dartClassName}.${prop.dartName}');
       if (propNullableMap != null) issues.add(propNullableMap);
-      if (!prop.type.isRecord && !prop.type.isPointer && !_isKnownType(pName, knownTypes) && !_isKnownType(prop.type.name, knownTypes)) {
+      if (!prop.type.isRecord && !prop.type.isAnyMap && !prop.type.isPointer && !_isKnownType(pName, knownTypes) && !_isKnownType(prop.type.name, knownTypes)) {
         issues.add(
           ValidationIssue(
             severity: ValidationSeverity.error,
@@ -73,21 +73,6 @@ extension _PropertyRules on _Rules {
             code: 'INVALID_PROPERTY_TYPE',
             message: '${spec.dartClassName}.${prop.dartName} — naked TypedData property type "${prop.type.name}" is not supported.',
             hint: 'Use a method instead: a typed-data return needs no annotation. Or wrap it in a @HybridStruct with a sibling length field.',
-          ),
-        );
-      }
-
-      // The Kotlin and Swift property bridges have no map codec: the generated
-      // getter would hand a dictionary to C. A method carries a map in any
-      // position, so point there instead of emitting code that cannot build.
-      final hasKotlinOrSwift = spec.androidImpl is KotlinImpl || spec.iosImpl is SwiftImpl || spec.macosImpl is SwiftImpl;
-      if ((prop.type.isMap || prop.type.isAnyMap) && hasKotlinOrSwift) {
-        issues.add(
-          ValidationIssue(
-            severity: ValidationSeverity.error,
-            code: 'INVALID_PROPERTY_TYPE',
-            message: '${spec.dartClassName}.${prop.dartName} — a "${prop.type.name}" property is not supported on a Kotlin or Swift implementation.',
-            hint: 'Use methods instead: `${prop.type.name} ${prop.dartName}();`${prop.hasSetter ? ' and `void set${prop.dartName[0].toUpperCase()}${prop.dartName.substring(1)}(${prop.type.name} value);`' : ''}.',
           ),
         );
       }

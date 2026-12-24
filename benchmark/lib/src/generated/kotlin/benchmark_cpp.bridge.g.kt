@@ -655,7 +655,9 @@ interface HybridBenchmarkCppSpec {
 @Keep
 object BenchmarkCppJniBridge {
     private val _implementations = java.util.concurrent.ConcurrentHashMap<Long, HybridBenchmarkCppSpec>()
-    private val _idCounter = java.util.concurrent.atomic.AtomicLong(0)
+    private val _idCounter = java.util.concurrent.atomic.AtomicLong(1)
+    private const val _kInstanceScope = 42556L
+    private const val _kInstanceLocalMask = (1L shl 47) - 1
     private var _factory: (() -> HybridBenchmarkCppSpec)? = null
     private val _asyncExecutor = java.util.concurrent.Executors.newCachedThreadPool(
         java.util.concurrent.ThreadFactory { runnable ->
@@ -702,7 +704,9 @@ object BenchmarkCppJniBridge {
     fun create_instance_call(key: String): Long {
         val factory = _factory ?: throw IllegalStateException(
             "BenchmarkCpp: no factory registered. Call registerFactory() in onAttachedToEngine().")
-        val id = _idCounter.getAndIncrement()
+        val local = _idCounter.getAndIncrement()
+        if (local > _kInstanceLocalMask) throw IllegalStateException("BenchmarkCpp: instance id space exhausted")
+        val id = (_kInstanceScope shl 47) or local
         val impl = factory()
         _implementations[id] = impl
         impl.onAttached()
@@ -983,7 +987,7 @@ object BenchmarkCppJniBridge {
     @JvmStatic fun benchmark_cpp_register_point_burst_per_item_stream_call(instanceId: Long, dartPort: Long) {
         val impl = _implementations[instanceId] ?: return
         _streamJobs[Pair("pointBurstPerItem", dartPort)] = CoroutineScope(Dispatchers.Default).launch(start = CoroutineStart.UNDISPATCHED) {
-            impl.pointBurstPerItem.collect { item -> 
+            impl.pointBurstPerItem.collect { item ->
                 if (!emit_pointBurstPerItem(dartPort, item)) {
                     _streamJobs.remove(Pair("pointBurstPerItem", dartPort))?.cancel()
                     return@collect
@@ -999,7 +1003,7 @@ object BenchmarkCppJniBridge {
     @JvmStatic fun benchmark_cpp_register_point_burst_batched_stream_call(instanceId: Long, dartPort: Long) {
         val impl = _implementations[instanceId] ?: return
         _streamJobs[Pair("pointBurstBatched", dartPort)] = CoroutineScope(Dispatchers.Default).launch(start = CoroutineStart.UNDISPATCHED) {
-            impl.pointBurstBatched.collect { item -> 
+            impl.pointBurstBatched.collect { item ->
                 if (!emit_pointBurstBatched(dartPort, item)) {
                     _streamJobs.remove(Pair("pointBurstBatched", dartPort))?.cancel()
                     return@collect
@@ -1015,7 +1019,7 @@ object BenchmarkCppJniBridge {
     @JvmStatic fun benchmark_cpp_register_int_burst_per_item_stream_call(instanceId: Long, dartPort: Long) {
         val impl = _implementations[instanceId] ?: return
         _streamJobs[Pair("intBurstPerItem", dartPort)] = CoroutineScope(Dispatchers.Default).launch(start = CoroutineStart.UNDISPATCHED) {
-            impl.intBurstPerItem.collect { item -> 
+            impl.intBurstPerItem.collect { item ->
                 if (!emit_intBurstPerItem(dartPort, item)) {
                     _streamJobs.remove(Pair("intBurstPerItem", dartPort))?.cancel()
                     return@collect
@@ -1031,7 +1035,7 @@ object BenchmarkCppJniBridge {
     @JvmStatic fun benchmark_cpp_register_int_burst_batched_stream_call(instanceId: Long, dartPort: Long) {
         val impl = _implementations[instanceId] ?: return
         _streamJobs[Pair("intBurstBatched", dartPort)] = CoroutineScope(Dispatchers.Default).launch(start = CoroutineStart.UNDISPATCHED) {
-            impl.intBurstBatched.collect { item -> 
+            impl.intBurstBatched.collect { item ->
                 if (!emit_intBurstBatched(dartPort, item)) {
                     _streamJobs.remove(Pair("intBurstBatched", dartPort))?.cancel()
                     return@collect
@@ -1047,7 +1051,7 @@ object BenchmarkCppJniBridge {
     @JvmStatic fun benchmark_cpp_register_data_stream_stream_call(instanceId: Long, dartPort: Long) {
         val impl = _implementations[instanceId] ?: return
         _streamJobs[Pair("dataStream", dartPort)] = CoroutineScope(Dispatchers.Default).launch(start = CoroutineStart.UNDISPATCHED) {
-            impl.dataStream.collect { item -> 
+            impl.dataStream.collect { item ->
                 if (!emit_dataStream(dartPort, item)) {
                     _streamJobs.remove(Pair("dataStream", dartPort))?.cancel()
                     return@collect
@@ -1063,7 +1067,7 @@ object BenchmarkCppJniBridge {
     @JvmStatic fun benchmark_cpp_register_box_stream_stream_call(instanceId: Long, dartPort: Long) {
         val impl = _implementations[instanceId] ?: return
         _streamJobs[Pair("boxStream", dartPort)] = CoroutineScope(Dispatchers.Default).launch(start = CoroutineStart.UNDISPATCHED) {
-            impl.boxStream.collect { item -> 
+            impl.boxStream.collect { item ->
                 if (!emit_boxStream(dartPort, item)) {
                     _streamJobs.remove(Pair("boxStream", dartPort))?.cancel()
                     return@collect

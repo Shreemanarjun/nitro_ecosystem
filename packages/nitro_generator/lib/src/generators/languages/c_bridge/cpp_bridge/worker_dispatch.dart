@@ -60,7 +60,9 @@ void _emitStreamCoalesce(CodeWriter writer, BridgeSpec spec, String call, [Bridg
 String? _streamItemFree(BridgeSpec spec, BridgeStream stream, String libStem) {
   final base = bareTypeName(stream.itemType.name);
   if (spec.isStructName(base)) return '[](int64_t a) { ${libStem}_release_$base((void*)(intptr_t)a); }';
-  if (stream.itemType.isRecord || spec.isVariantName(base)) return '[](int64_t a) { ${libStem}_nitro_free((void*)(intptr_t)a); }';
+  if (stream.itemType.isRecord || stream.itemType.isAnyMap || spec.isVariantName(base)) {
+    return '[](int64_t a) { ${libStem}_nitro_free((void*)(intptr_t)a); }';
+  }
   return null;
 }
 

@@ -194,7 +194,7 @@ void main() {
       expect(dart, contains('_e2.writeFields(w);'));
       expect(dart, contains('counts.forEach((_k2, _v2) {'));
       expect(dart, contains('w.writeNullTag(_e4 == null);'));
-      expect(dart, contains('w.writeInt(at.millisecondsSinceEpoch);'));
+      expect(dart, contains('w.writeInt(at.microsecondsSinceEpoch);'));
       expect(dart, contains('w.writeBlob(Uint8List.view(raw.buffer, raw.offsetInBytes, raw.lengthInBytes));'));
       expect(dart, contains('w.writeInt(pair.\$1);'));
       expect(dart, contains('w.writeString(pair.\$2);'));
@@ -202,7 +202,7 @@ void main() {
       // read side
       expect(dart, contains('JobRecordExt.fromReader(r)'));
       expect(dart, contains('r.readInt().toMode()'));
-      expect(dart, contains('DateTime.fromMillisecondsSinceEpoch(r.readInt())'));
+      expect(dart, contains('DateTime.fromMicrosecondsSinceEpoch(r.readInt())'));
       expect(dart, contains('Float64List.view(r.readBlob().buffer)'));
       expect(dart, contains('(r.readInt(), r.readString())'));
       expect(dart, contains("<String, List<int?>>{ for (var i = 0, n = r.readInt32(); i < n; i++) r.readString(): List<int?>.generate(r.readInt32(), (_) => (r.readNullTag() ? null : r.readInt())) }"));
@@ -363,8 +363,8 @@ Stream<int> ticks(int n, void Function(int) onTick) async* {}
       );
       expect(SpecValidator.validate(spec).where((i) => i.code.startsWith('ENTRY_POINT')), isEmpty);
       final out = DartFfiGenerator.generate(spec);
-      expect(out, contains('w.writeBlob(using((a) => Uint8List.fromList(const ColorCodec().encode(c, a).asTypedList(const ColorCodec().encodedSize))));'));
-      expect(out, contains('final c = using((a) { final b = r.readBlob(); final p = a<Uint8>(b.length); p.asTypedList(b.length).setAll(0, b); return const ColorCodec().decode(p)!; });'));
+      expect(out, contains('w.writeBlob(const ColorCodec().encode(c));'));
+      expect(out, contains('const ColorCodec().decode(r.readBlob())!'));
       expect(out, contains('w.writeNullTag(result == null);'));
     });
 
