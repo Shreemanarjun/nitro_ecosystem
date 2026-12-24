@@ -818,7 +818,7 @@ nitrogen generate # regenerates all
 
 ```yaml
 dev_dependencies:
-  nitro_generator: ^0.9.3       # code generator
+  nitro_generator: ^1.0.0       # code generator
   build_runner: ^2.4.0
 ```
 

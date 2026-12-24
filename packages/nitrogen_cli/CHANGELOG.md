@@ -1,3 +1,12 @@
+## 1.0.0
+
+Coordinated 1.0.0 release with `nitro`, `nitro_generator` and `nitro_annotations`.
+
+- **New:** depends on `nitro_generator` and discovers generator targets/language bundles through the open generator registry; `generate`, `link` and `init` derive targets and output paths from registry metadata.
+- **Changed:** templates and linker wiring track the 1.0.0 generated layout (Foundation-scoped C/C++ names, stream/container bridges, completion-batch headers); re-run `nitrogen link` when upgrading an existing plugin.
+- **Fix (Android link):** ignore commented-out `defaultConfig` blocks and handle inline nested blocks/single-line `defaultConfig`; optional libc++ hiding is applied only when safe.
+- **Fix:** `nitrogen generate --check` is clean on fresh output; placeholder FFI/platform shim headers are stamped correctly.
+
 ## 0.9.3
 
 - **Changed (Android, #68):** a plugin's native library is much smaller: a scaffolded plugin's arm64 library goes from 424 KB to 111 KB. Existing plugins get both changes below when you re-run `nitrogen link`.
