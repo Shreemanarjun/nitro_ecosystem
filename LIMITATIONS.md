@@ -185,7 +185,7 @@ backend.
 **Merged:** 2026-06-29.
 
 ### L11 — `DateTime` bridge type ✅
-**Status:** Fully implemented. RN Nitro maps JS `Date` ↔ `std::chrono::system_clock::time_point` via JSI; Flutter Nitro maps `DateTime` ↔ `int64_t` milliseconds-since-epoch.  
+**Status:** Fully implemented. RN Nitro maps JS `Date` ↔ `std::chrono::system_clock::time_point` via JSI; Flutter Nitro maps `DateTime` ↔ `int64_t` microseconds-since-epoch.  
 **Wire format:**
 - Non-null `DateTime` → `int64_t` microseconds since epoch; Dart encodes `.microsecondsSinceEpoch`, decodes `DateTime.fromMicrosecondsSinceEpoch()`
 - `DateTime?` → `Pointer<NitroOptInt64>` 9-byte packed struct `[1B hasValue][8B Int64]` (same wire as `int?`)
@@ -207,11 +207,11 @@ backend.
 - **Custom codecs:** one byte codec contract (`NitroByteCodec<T>` with `encode`/`decode`; `NitroWireCodec<T>` implements it, `NitroFfiCodec<T>` is the native alias) works on native and web.
 - **Streams:** `LazyRecordList` and other consuming decoders own their block without the stream wrapper double-freeing it; stream cancel uses an in-flight post barrier before release.
 - **Identifiers:** Foundation-colliding C/C++ type names, their include guards and enum constants, plus generated C++ helper names, are module-prefixed to avoid Foundation/global collisions; generated headers can follow Foundation/UIKit imports.
-- **Non-flat struct fields:** Kotlin/Swift struct codecs, C++ inline struct codecs and JNI pack/unpack now encode, decode, clone, release and free maps, `NitroAnyMap`, records, variants, custom types and nested structs (no nullptr stubs). C++ compile gates cover the all-C++ and wasm paths.
+- **Non-flat struct fields:** Kotlin/Swift struct codecs, C++ inline struct codecs, Dart FFI/web struct codecs and JNI pack/unpack now encode, decode, clone, release and free maps, `NitroAnyMap`, records, variants, custom types and nested structs (no nullptr stubs). `nitro_type_coverage` round-trips a `TcPayloadBag` fixture containing every one of these field kinds on macOS, Android emulator, iOS simulator, and web under both dart2js and dart2wasm. C++ compile gates cover the all-C++ and wasm paths.
 - **Stream release race:** a permanent C++ probe (`packages/nitro/test/completion_batch_release_race_test.dart`) verifies `uncoalesce` waits for an in-flight synchronous post so an owned item is delivered before the release sentinel.
 - **`AnyNativeObject`:** instance ids are packed as `[16-bit module scope][47-bit local id]`, keeping the int64 wire and `-1` null sentinel while avoiding cross-module registry collisions (16-bit scope + 47-bit local limit).
 
-## Known Limitations (Open)
+## Limitation Details
 
 ### L6 — `@HybridStruct` as callback return ✅ (0.9.0, flat structs)
 **Status:** Supported for a struct whose fields are all non-null `int`, `double`, `bool` or `String`.  
@@ -226,7 +226,7 @@ backend.
 ### L8 — Web / WASM ✅ (resolved in 0.7.0)
 **Status:** Full support. `web: NativeImpl.wasm` compiles the same C++ impl with Emscripten (or the seeded `web/src/Hybrid<Class>.cpp` once its marker line is removed); a generated `dart:js_interop` bridge drives the identical binary wire format over the module heap. Streams and `@nitroNativeAsync` work — completions arrive through a module post callback that replaces `Dart_PostCObject_DL` (`nitro_wasm_compat.h`). Verified in Chrome under BOTH `flutter build web` (dart2js) and `--wasm` (dart2wasm).  
 **Note:** RN Nitro has no web support — this is a Flutter-nitro advantage.  
-**Remaining web caveats:** `@nitroAsync` runs inline on the main thread (no isolates — W008); `@zeroCopy` is one bulk copy (W009); `int` has 53-bit fidelity under dart2js; `@HybridStruct` record/variant/map/custom fields are carried as encoded blob pointers; the C++ impl must not spawn threads. See migration/0.7.0.md.
+**Remaining web caveats:** `@nitroAsync` runs inline on the main thread (no isolates — W008); `@zeroCopy` is one bulk copy (W009); `int` has 53-bit fidelity under dart2js; the C++ impl must not spawn threads. `@HybridStruct` record/variant/map/custom/any-map fields are supported as owned encoded blob pointers. See migration/0.7.0.md.
 
 ### L10 — `Map<String, @HybridStruct>` ✅ (0.9.0, flat structs)
 **Status:** Supported for a struct whose fields are all non-null `int`, `double`, `bool` or `String`; each value is encoded as bytes (tag 5), like a record.  
@@ -304,7 +304,7 @@ abstract class Counter {
 
 ---
 
-## Open Limitations Summary
+## Limitations Summary
 
 | # | Limitation | RN Nitro parity? | Priority |
 |---|-----------|------------------|---------|
@@ -316,3 +316,5 @@ abstract class Counter {
 | ~~L13~~ | ~~`uint64_t` scalar~~ | ~~**Gap vs RN**~~ | ✅ Done |
 | ~~L17~~ | ~~Foundation type names (`Point`, `Size`, …) clash in a file that imports Foundation before a generated header~~ | N/A | ✅ Done |
 | L18 | Callback nullable primitive returns use sentinels (`Int64.min`, NaN, `-1`); web `@nitroAsync` runs inline, web `@zeroCopy` is a copy, and dart2js `int` is 53-bit | N/A | Low |
+
+**Only L18 remains open** (platform/runtime constraints, not unresolved generator fixes).
