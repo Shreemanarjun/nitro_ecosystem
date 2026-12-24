@@ -35,7 +35,7 @@ Last updated: 2026-12-22. Generator unit tests: 4836. macOS integration tests: 7
 | `ArrayBuffer` → `jsi::MutableBuffer` | `Uint8List` / TypedData | ✅ (via TypedData) |
 | `AnyMap` → heterogeneous typed map | `NitroAnyMap` / `NitroAnyValue` | ✅ |
 | `HybridObject<Platforms>` | `NativeImpl.swift` / `.kotlin` / `.cpp` | ✅ |
-| `AnyHybridObject` (untyped ref) | `AnyNativeObject` → `int64_t` packed `[16-bit module scope][47-bit local id]` | ✅ L14 |
+| `AnyHybridObject` (untyped ref) | `AnyNativeObject` → `int64_t` packed `[16-bit module scope][37-bit local id]` | ✅ L14 |
 | `BoxedHybridObject<T>` (cross-runtime) | — (Dart isolate paradigm difference) | N/A L15 |
 | `CustomType<T>` + `JSIConverter<T>` | `@NitroCustomType(codec:)` + `NitroByteCodec<T>` (`NitroFfiCodec` is the native alias) | ✅ L16 |
 | `Promise<T>` | `Future<T>` / `@nitroAsync` / `NitroPromise<T>` | ✅ |
@@ -209,7 +209,7 @@ backend.
 - **Identifiers:** Foundation-colliding C/C++ type names, their include guards and enum constants, plus generated C++ helper names, are module-prefixed to avoid Foundation/global collisions; generated headers can follow Foundation/UIKit imports.
 - **Non-flat struct fields:** Kotlin/Swift struct codecs, C++ inline struct codecs, Dart FFI/web struct codecs and JNI pack/unpack now encode, decode, clone, release and free maps, `NitroAnyMap`, records, variants, custom types and nested structs (no nullptr stubs). `nitro_type_coverage` round-trips a `TcPayloadBag` fixture containing every one of these field kinds on macOS, Android emulator, iOS simulator, and web under both dart2js and dart2wasm. C++ compile gates cover the all-C++ and wasm paths.
 - **Stream release race:** a permanent C++ probe (`packages/nitro/test/completion_batch_release_race_test.dart`) verifies `uncoalesce` waits for an in-flight synchronous post so an owned item is delivered before the release sentinel.
-- **`AnyNativeObject`:** instance ids are packed as `[16-bit module scope][47-bit local id]`, keeping the int64 wire and `-1` null sentinel while avoiding cross-module registry collisions (16-bit scope + 47-bit local limit).
+- **`AnyNativeObject`:** instance ids are packed as `[16-bit module scope][37-bit local id]`, keeping the int64 wire and `-1` null sentinel while avoiding cross-module registry collisions (16-bit scope + 37-bit local limit; fits JavaScript's exact 53-bit integer range).
 
 ## Limitation Details
 

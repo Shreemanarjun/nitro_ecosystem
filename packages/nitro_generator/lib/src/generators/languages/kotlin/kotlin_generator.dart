@@ -166,7 +166,7 @@ class KotlinGenerator {
     writer.line('    private val _implementations = java.util.concurrent.ConcurrentHashMap<Long, Hybrid${spec.dartClassName}Spec>()');
     writer.line('    private val _idCounter = java.util.concurrent.atomic.AtomicLong(1)');
     writer.line('    private const val _kInstanceScope = ${spec.anyNativeObjectScope}L');
-    writer.line('    private const val _kInstanceLocalMask = (1L shl 47) - 1');
+    writer.line('    private const val _kInstanceLocalMask = (1L shl 37) - 1');
     writer.line('    private var _factory: (() -> Hybrid${spec.dartClassName}Spec)? = null');
     if (hasNativeAsync) {
       // Only @nitroNativeAsync needs a dispatch executor (Dart calls it from the
@@ -324,7 +324,7 @@ class KotlinGenerator {
     writer.line('            "${spec.dartClassName}: no factory registered. Call registerFactory() in onAttachedToEngine().")');
     writer.line('        val local = _idCounter.getAndIncrement()');
     writer.line('        if (local > _kInstanceLocalMask) throw IllegalStateException("${spec.dartClassName}: instance id space exhausted")');
-    writer.line('        val id = (_kInstanceScope shl 47) or local');
+    writer.line('        val id = (_kInstanceScope shl 37) or local');
     writer.line('        val impl = factory()');
     writer.line('        _implementations[id] = impl');
     writer.line('        impl.onAttached()');

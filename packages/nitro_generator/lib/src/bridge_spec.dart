@@ -105,13 +105,14 @@ String scopeCppTypeNames(String source, BridgeSpec spec) {
   return out.toString();
 }
 
-/// Packed `AnyNativeObject` reference layout: `[16-bit module scope][47-bit
+/// Packed `AnyNativeObject` reference layout: `[16-bit module scope][37-bit
 /// local instance id]`, with 0 reserved for legacy slot and -1 for null.
 /// Keeping the scope in the same int64 wire avoids adding a new ABI carrier
 /// while ensuring references from independently generated modules never
-/// collide in the Dart-side registry.
+/// collide in the Dart-side registry. The 53-bit packed width stays an exact
+/// JS integer on dart2js as well as dart2wasm/native.
 const int kNitroScopeBits = 16;
-const int kNitroLocalBits = 47;
+const int kNitroLocalBits = 37;
 const int kNitroScopeShift = kNitroLocalBits;
 const int kNitroLocalMask = (1 << kNitroLocalBits) - 1;
 

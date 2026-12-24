@@ -425,4 +425,25 @@ void main() {
       expect(out, contains('exceptionalReturn: -1'));
     });
   });
+
+  group('AnyNativeObject — packed instance id', () {
+    test('fits an exact JS integer (53 bits) for dart2js', () {
+      expect(kNitroScopeBits + kNitroLocalBits, lessThanOrEqualTo(53));
+      final id = _returnSpec().packInstanceId(kNitroLocalMask);
+      expect(id, lessThanOrEqualTo(9007199254740991));
+      expect(id, greaterThan(0));
+    });
+
+    test('Kotlin bridge packs scope and 37-bit local id', () {
+      final out = KotlinGenerator.generate(_returnSpec());
+      expect(out, contains('_kInstanceLocalMask = (1L shl 37) - 1'));
+      expect(out, contains('(_kInstanceScope shl 37) or local'));
+    });
+
+    test('C++ Swift shim packs scope and 37-bit local id', () {
+      final out = jni.CppBridgeGenerator.generate(_returnSpec());
+      expect(out, contains('137438953471LL'));
+      expect(out, contains('<< 37) | (uint64_t)_local'));
+    });
+  });
 }

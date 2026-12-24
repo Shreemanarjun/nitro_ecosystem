@@ -98,9 +98,9 @@ void _emitInstanceRegistry(
   writer.line('    static std::atomic<uint64_t> id{1};');
   writer.line('    return id;');
   writer.line('}');
-  writer.line('// AnyNativeObject reference: [16-bit module scope][47-bit local id].');
+  writer.line('// AnyNativeObject reference: [16-bit module scope][37-bit local id] (53 bits: exact on dart2js too).');
   writer.line('static constexpr uint64_t _kNitroInstanceScope = ${scope & 0xFFFF}ULL;');
-  writer.line('static constexpr uint64_t _kNitroInstanceLocalMask = (1ULL << 47) - 1;');
+  writer.line('static constexpr uint64_t _kNitroInstanceLocalMask = (1ULL << 37) - 1;');
   writer.line('static Hybrid${className}Factory& _g_factory() {');
   writer.line('    static Hybrid${className}Factory f;');
   writer.line('    return f;');
@@ -166,7 +166,7 @@ void _emitInstanceRegistry(
   writer.line('        std::lock_guard<std::mutex> _lk(_g_instances_mtx());');
   writer.line('        uint64_t local = _g_next_instance_id().fetch_add(1);');
   writer.line('        if (local > _kNitroInstanceLocalMask) { return -1; }');
-  writer.line('        int64_t id = (int64_t)((_kNitroInstanceScope << 47) | local);');
+  writer.line('        int64_t id = (int64_t)((_kNitroInstanceScope << 37) | local);');
   writer.line('        _g_instances()[id] = std::move(inst);');
   writer.line('        return id;');
   writer.line('    }');
