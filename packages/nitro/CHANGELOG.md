@@ -1,4 +1,4 @@
-## 1.0.1
+## 1.1.0
 
 - **New (`NitroWarmup`):** opt-in `NitroWarmup.schedule(tasks, delay: ...)` runs module warmup tasks after the first frame; the returned handle cancels pending work, and failing warmups are isolated and logged at verbose level.
 - **Perf (shared lazy bootstrap):** generated Dart bridges call `NitroRuntime.ensureBridgeInitialized` so a module's Dart API DL init, ABI check and checksum check run once per `libName|checksum` instead of per instance; failed checks remain retryable and `releaseLib` clears the cache. Web keeps the same runtime surface.
