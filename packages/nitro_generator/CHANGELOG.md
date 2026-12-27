@@ -1,6 +1,7 @@
 ## 1.1.0
 
 - **Perf (lazy init):** Swift registries now accept `register(factory:)` so `nitrogen link` and plugin templates defer `Impl()` construction until first use, while keeping the eager `register(_ impl:)` overload. Kotlin `registerFactory` pins only the bridge class (`registerClass`) and defers JNI method/struct ID caching to first native use via the pinned class loader; generated Dart bridges share one cached bootstrap per `libName|checksum`.
+- **Compatibility (mixed instance ids):** generated Dart impls register/unregister with `layout: NitroInstanceRegistry.packed53Layout` so older 47-bit-local plugins using the legacy layout do not collide in `NitroInstanceRegistry`.
 - **Fix (instance ids on dart2js):** generated instance ids now pack `[16-bit module scope][37-bit local id]` instead of 47 local bits, keeping every id inside JavaScript's exact 53-bit integer range. On dart2js the previous 63-bit ids rounded when returned through `dartI64`, so every bridge call looked up an unknown instance and failed with `NotInitialized`. Regenerate modules built with older Nitro versions on the web target.
 
 ## 1.0.0

@@ -320,24 +320,24 @@ void main() {
   group('AnyNativeObject — NitroInstanceRegistry wiring in generated impl', () {
     test('constructor registers instance', () {
       final out = DartFfiGenerator.generate(_returnSpec());
-      expect(out, contains('NitroInstanceRegistry.register(_instanceId, this)'));
+      expect(out, contains('NitroInstanceRegistry.register(_instanceId, this, layout: NitroInstanceRegistry.packed53Layout)'));
     });
 
     test('dispose unregisters instance', () {
       final out = DartFfiGenerator.generate(_returnSpec());
-      expect(out, contains('NitroInstanceRegistry.unregister(_instanceId, this)'));
+      expect(out, contains('NitroInstanceRegistry.unregister(_instanceId, this, layout: NitroInstanceRegistry.packed53Layout)'));
     });
 
     test('register call comes after instanceId assignment', () {
       final out = DartFfiGenerator.generate(_returnSpec());
-      final registerIdx = out.indexOf('NitroInstanceRegistry.register(_instanceId, this)');
+      final registerIdx = out.indexOf('NitroInstanceRegistry.register(_instanceId, this, layout: NitroInstanceRegistry.packed53Layout)');
       final instanceIdIdx = out.indexOf('_instanceId = _createInstancePtr');
       expect(registerIdx, greaterThan(instanceIdIdx));
     });
 
     test('unregister call comes before super.dispose()', () {
       final out = DartFfiGenerator.generate(_returnSpec());
-      final unregisterIdx = out.indexOf('NitroInstanceRegistry.unregister(_instanceId, this)');
+      final unregisterIdx = out.indexOf('NitroInstanceRegistry.unregister(_instanceId, this, layout: NitroInstanceRegistry.packed53Layout)');
       final superIdx = out.indexOf('super.dispose()');
       expect(unregisterIdx, lessThan(superIdx));
     });

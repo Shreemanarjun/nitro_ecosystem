@@ -217,7 +217,7 @@ void _emitImplClassSetup(CodeWriter writer, BridgeSpec spec) {
   writer.line('    } finally {');
   writer.line('      calloc.free(_keyPtr);');
   writer.line('    }');
-  writer.line('    NitroInstanceRegistry.register(_instanceId, this);');
+  writer.line('    NitroInstanceRegistry.register(_instanceId, this, layout: NitroInstanceRegistry.packed53Layout);');
   writer.line('    _instances[_instanceKey] = WeakReference(this);');
   writer.line('    _instanceFinalizer.attach(this, (id: _instanceId, key: _instanceKey, err: _nitroErr, destroy: _destroyInstancePtr), detach: this);');
   writer.line('    if (initSw != null) {');
@@ -353,7 +353,7 @@ void _emitImplClassSetup(CodeWriter writer, BridgeSpec spec) {
   writer.line("    NitroRuntime.releaseLib('${spec.lib}');");
   // Remove from registry so future getInstance(key) creates a fresh instance.
   writer.line('    _instances.remove(_instanceKey);');
-  writer.line('    NitroInstanceRegistry.unregister(_instanceId, this);');
+  writer.line('    NitroInstanceRegistry.unregister(_instanceId, this, layout: NitroInstanceRegistry.packed53Layout);');
   if (hasCallbacks) {
     writer.line('    for (final callback in _nativeCallbackCache.values) {');
     writer.line('      callback.close();');
@@ -668,7 +668,7 @@ void _emitNativeAssetsImplSetup(CodeWriter writer, BridgeSpec spec) {
   writer.line('    } finally {');
   writer.line('      calloc.free(_keyPtr);');
   writer.line('    }');
-  writer.line('    NitroInstanceRegistry.register(_instanceId, this);');
+  writer.line('    NitroInstanceRegistry.register(_instanceId, this, layout: NitroInstanceRegistry.packed53Layout);');
   writer.line('    _instances[_instanceKey] = WeakReference(this);');
   writer.line('    _instanceFinalizer.attach(this, (id: _instanceId, key: _instanceKey, err: _nitroErr, destroy: _destroyInstancePtr), detach: this);');
   writer.line('    if (initSw != null) {');
@@ -685,7 +685,7 @@ void _emitNativeAssetsImplSetup(CodeWriter writer, BridgeSpec spec) {
   writer.line('    }');
   writer.line('    _destroyInstancePtr(_instanceId);');
   writer.line('    _instances.remove(_instanceKey);');
-  writer.line('    NitroInstanceRegistry.unregister(_instanceId, this);');
+  writer.line('    NitroInstanceRegistry.unregister(_instanceId, this, layout: NitroInstanceRegistry.packed53Layout);');
   if (hasCallbacks) {
     writer.line('    for (final callback in _nativeCallbackCache.values) {');
     writer.line('      callback.close();');

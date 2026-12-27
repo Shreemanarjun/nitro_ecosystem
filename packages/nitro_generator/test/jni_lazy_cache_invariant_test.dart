@@ -1,11 +1,14 @@
 // Invariant behind lazy JNI cache initialization:
 // every generated Dart-facing C bridge function that reads cached JNI class,
-// method or field IDs must resolve JNIEnv through GetEnv() first, because
-// GetEnv() is what populates the lazy cache after registerClass().
+// method or field IDs must resolve JNIEnv through GetEnv() *before* the first
+// cached-ID read or pack/unpack call, because GetEnv() is what populates the
+// lazy cache after registerClass().
 //
 // Java → native helpers (`emit_*`, `post*ToPort`) receive their JNIEnv from the
 // JVM and only run after an instance exists (instance creation already went
 // through GetEnv()); pack/unpack helpers take an env from their caller.
+import 'dart:math' show min;
+
 import 'package:nitro_generator/src/generators/languages/c_bridge/cpp_bridge_generator.dart';
 import 'package:test/test.dart';
 
@@ -37,6 +40,32 @@ List<(String, String)> _functions(String source) {
   return out;
 }
 
+({int checked, List<String> violations}) _checkJniOrder(String source) {
+  var checked = 0;
+  final violations = <String>[];
+  for (final (header, body) in _functions(source)) {
+    final cachedStarts = [
+      ..._cachedId.allMatches(body).map((m) => m.start),
+      ..._packCall.allMatches(body).map((m) => m.start),
+    ];
+    if (cachedStarts.isEmpty) continue;
+    if (header.startsWith('JNIEXPORT')) continue;
+    if (header.contains('nitro_cache_jni_ids') || header.contains('nitro_find_class') || header.contains('registerClass') || header.contains('JNI_OnLoad')) {
+      continue;
+    }
+    if (header.contains('pack_') || header.contains('unpack_')) continue;
+    checked++;
+    final firstUse = cachedStarts.reduce(min);
+    final envAt = body.indexOf('GetEnv()');
+    if (envAt < 0) {
+      violations.add('$header: uses cached JNI IDs without GetEnv()');
+    } else if (firstUse < envAt) {
+      violations.add('$header: cached JNI ID used before GetEnv()');
+    }
+  }
+  return (checked: checked, violations: violations);
+}
+
 void main() {
   final specs = <String, dynamic>{
     'simple': simpleSpec(),
@@ -47,27 +76,28 @@ void main() {
   };
 
   group('generated JNI lazy-cache invariant', () {
-    test('every non-helper C bridge function using cached JNI IDs calls GetEnv()', () {
+    test('every non-helper C bridge function uses GetEnv() before cached JNI IDs', () {
       var checked = 0;
       for (final entry in specs.entries) {
-        final cpp = CppBridgeGenerator.generate(entry.value);
-        for (final (header, body) in _functions(cpp)) {
-          final usesCache = _cachedId.hasMatch(body) || _packCall.hasMatch(body);
-          if (!usesCache) continue;
-          checked++;
-          if (header.startsWith('JNIEXPORT')) continue;
-          if (header.contains('nitro_cache_jni_ids') || header.contains('nitro_find_class') || header.contains('registerClass') || header.contains('JNI_OnLoad')) {
-            continue;
-          }
-          if (header.contains('pack_') || header.contains('unpack_')) continue;
-          expect(
-            body.contains('GetEnv()'),
-            isTrue,
-            reason: '${entry.key}: $header uses cached JNI IDs without GetEnv()',
-          );
-        }
+        final result = _checkJniOrder(CppBridgeGenerator.generate(entry.value));
+        checked += result.checked;
+        expect(result.violations, isEmpty, reason: '${entry.key}: ${result.violations.join('; ')}');
       }
-      expect(checked, greaterThan(50), reason: 'spec set should exercise cached JNI helpers');
+      expect(checked, greaterThan(25), reason: 'spec set should exercise cached JNI helpers');
+    });
+
+    test('negative control: cached ID before GetEnv() fails the order check', () {
+      const reversed = '''
+int64_t my_camera_create_instance(const char* key) {
+    jmethodID mid = g_mid_create_instance_call;
+    JNIEnv* env = GetEnv();
+    return env == nullptr ? -1 : (mid == nullptr ? -1 : 0);
+}
+''';
+      final result = _checkJniOrder(reversed);
+      expect(result.checked, 1);
+      expect(result.violations, hasLength(1));
+      expect(result.violations.single, contains('used before GetEnv()'));
     });
 
     test('GetEnv populates the lazy cache under the mutex', () {
