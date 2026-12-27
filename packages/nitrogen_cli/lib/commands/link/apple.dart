@@ -457,7 +457,7 @@ void linkMacosSwiftPlugin(
     if (!content.contains('$reg.register')) {
       content = content.replaceFirst(
         'public static func register(with registrar: FlutterPluginRegistrar) {',
-        'public static func register(with registrar: FlutterPluginRegistrar) {\n    $reg.register($impl())',
+        'public static func register(with registrar: FlutterPluginRegistrar) {\n    $reg.register(factory: { $impl() })',
       );
       modified = true;
     }
@@ -578,13 +578,13 @@ void linkSwiftPlugin(
       if (match.isNotEmpty) {
         content = content.replaceFirst(
           match.last.group(0)!,
-          '${match.last.group(0)!}\n        $reg.register($impl())',
+          '${match.last.group(0)!}\n        $reg.register(factory: { $impl() })',
         );
         modified = true;
       } else {
         content = content.replaceFirst(
           'public static func register(with registrar: FlutterPluginRegistrar) {',
-          'public static func register(with registrar: FlutterPluginRegistrar) {\n        $reg.register($impl())',
+          'public static func register(with registrar: FlutterPluginRegistrar) {\n        $reg.register(factory: { $impl() })',
         );
         modified = true;
       }

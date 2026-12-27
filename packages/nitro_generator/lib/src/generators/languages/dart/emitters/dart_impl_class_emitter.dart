@@ -168,27 +168,33 @@ void _emitImplClassSetup(CodeWriter writer, BridgeSpec spec) {
   // We emit a soft debug-mode note (not a failure) if running on 32-bit so
   // developers know the platform width, but the bridge is fully compatible.
   writer.line("    assert(sizeOf<IntPtr>() >= 4, '${spec.lib}: unsupported pointer width \${sizeOf<IntPtr>()}B');");
+  // Shared process-wide bootstrap cache: extra instances of this module skip
+  // repeated Dart API DL init, ABI and checksum verification.
+  writer.line('    NitroRuntime.ensureBridgeInitialized(');
+  writer.line("      libName: '${spec.lib}',");
+  writer.line("      expectedChecksum: '$checksum',");
   writer.line(
-    "    final initFunc = _dylib.lookupFunction<IntPtr Function(Pointer<Void>), int Function(Pointer<Void>)>('${libStem}_init_dart_api_dl');",
+    "      initializeDartApiDl: () => _dylib.lookupFunction<IntPtr Function(Pointer<Void>), int Function(Pointer<Void>)>('${libStem}_init_dart_api_dl')(NativeApi.initializeApiDLData),",
   );
-  writer.line('    final initCode = initFunc(NativeApi.initializeApiDLData);');
-  writer.line('    if (initCode != 0) {');
-  writer.line("      throw StateError('${spec.lib}: Dart API DL initialization failed with code \$initCode.');");
-  writer.line('    }');
+  writer.line('      abiVersion: () {');
   // Finding 6: use providesSymbol() to give a clear actionable error if the plugin
   // was compiled against an older Nitro that lacks the version/checksum symbols.
-  writer.line("    if (!_dylib.providesSymbol('${libStem}_nitro_abi_version')) {");
-  writer.line("      throw StateError('${spec.lib}: missing ${libStem}_nitro_abi_version — plugin must be rebuilt against the current Nitro version.');");
-  writer.line('    }');
+  writer.line("        if (!_dylib.providesSymbol('${libStem}_nitro_abi_version')) {");
+  writer.line("          throw StateError('${spec.lib}: missing ${libStem}_nitro_abi_version — plugin must be rebuilt against the current Nitro version.');");
+  writer.line('        }');
   writer.line(
-    "    NitroRuntime.checkAbiVersion('${spec.lib}', () => _dylib.lookupFunction<Uint32 Function(), int Function()>('${libStem}_nitro_abi_version')());",
+    "        return _dylib.lookupFunction<Uint32 Function(), int Function()>('${libStem}_nitro_abi_version')();",
   );
-  writer.line("    if (!_dylib.providesSymbol('${libStem}_nitro_bridge_checksum')) {");
-  writer.line("      throw StateError('${spec.lib}: missing ${libStem}_nitro_bridge_checksum — plugin must be rebuilt against the current Nitro version.');");
-  writer.line('    }');
+  writer.line('      },');
+  writer.line('      actualChecksum: () {');
+  writer.line("        if (!_dylib.providesSymbol('${libStem}_nitro_bridge_checksum')) {");
+  writer.line("          throw StateError('${spec.lib}: missing ${libStem}_nitro_bridge_checksum — plugin must be rebuilt against the current Nitro version.');");
+  writer.line('        }');
   writer.line(
-    "    NitroRuntime.checkLinkChecksum('${spec.lib}', '$checksum', () => _dylib.lookupFunction<Pointer<Utf8> Function(), Pointer<Utf8> Function()>('${libStem}_nitro_bridge_checksum')().toDartString());",
+    "        return _dylib.lookupFunction<Pointer<Utf8> Function(), Pointer<Utf8> Function()>('${libStem}_nitro_bridge_checksum')().toDartString();",
   );
+  writer.line('      },');
+  writer.line('    );');
   // Initialise NativeFinalizer for every struct proxy this spec owns (a
   // proxy's _init is private to its library; imported structs stream eagerly).
   // Each proxy looks up its generated release C-symbol from _dylib.
@@ -640,12 +646,15 @@ void _emitNativeAssetsImplSetup(CodeWriter writer, BridgeSpec spec) {
   writer.line('  _${spec.dartClassName}Impl._init(this._instanceKey) {');
   writer.line("    final initSw = NitroConfig.instance.effectiveLogLevel == NitroLogLevel.verbose ? (Stopwatch()..start()) : null;");
   writer.line("    assert(sizeOf<IntPtr>() >= 4, '${spec.lib}: unsupported pointer width \${sizeOf<IntPtr>()}B');");
+  writer.line('    NitroRuntime.ensureBridgeInitialized(');
+  writer.line("      libName: '${spec.lib}',");
+  writer.line("      expectedChecksum: '$checksum',");
   if (needsDlInit) {
-    writer.line('    final _initCode = _initDartApiDlPtr(NativeApi.initializeApiDLData);');
-    writer.line("    if (_initCode != 0) { throw StateError('${spec.lib}: Dart API DL initialization failed with code \$_initCode.'); }");
+    writer.line("      initializeDartApiDl: () => _initDartApiDlPtr(NativeApi.initializeApiDLData),");
   }
-  writer.line("    NitroRuntime.checkAbiVersion('${spec.lib}', () => _nitroAbiVersionPtr());");
-  writer.line("    NitroRuntime.checkLinkChecksum('${spec.lib}', '$checksum', () => _nitroBridgeChecksumPtr().toDartString());");
+  writer.line('      abiVersion: () => _nitroAbiVersionPtr(),');
+  writer.line('      actualChecksum: () => _nitroBridgeChecksumPtr().toDartString(),');
+  writer.line('    );');
   // Zero-copy struct proxies bind their release symbol via Native.addressOf.
   for (final st in spec.localStructs) {
     writer.line('    ${st.name}Proxy._init();');

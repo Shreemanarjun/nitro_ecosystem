@@ -9,12 +9,20 @@ void _emitJniSwiftPrologue(
 ) {
   writer.line('#include <jni.h>');
   writer.line('#include <android/log.h>');
+  writer.line('#include <atomic>');
+  writer.line('#include <mutex>');
+  writer.line('#include <string>');
   writer.line(
     '#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "Nitrogen", __VA_ARGS__)',
   );
   writer.blankLine();
   writer.line('static JavaVM* g_jvm = nullptr;');
   writer.line('static jclass g_bridgeClass = nullptr;');
+  writer.line('static std::atomic<bool> g_nitro_methods_ready{false};');
+  writer.line('static std::mutex g_nitro_methods_mutex;');
+  writer.line('static jobject g_bridgeClassLoader = nullptr;');
+  writer.line('static jmethodID g_mid_class_get_class_loader = nullptr;');
+  writer.line('static jmethodID g_mid_class_loader_load_class = nullptr;');
   writer.blankLine();
   writer.line('// ── Cached JNI IDs (initialized once in JNI_OnLoad, safe to use from any thread) ──');
   writer.line('static jmethodID g_exc_getName = nullptr;');
@@ -133,8 +141,28 @@ void _emitJniSwiftPrologue(
 
   _emitJniTypeHelpers(writer, spec, enumNames, structNames);
 
+  writer.line('// Resolve application classes through the pinned bridge class loader, so lazy');
+  writer.line('// JNI caching works from a native Dart thread (FindClass uses the boot loader).');
+  writer.line('static jclass nitro_find_class(JNIEnv* env, const char* name) {');
+  writer.line('    if (g_bridgeClassLoader != nullptr && g_mid_class_loader_load_class != nullptr) {');
+  writer.line('        std::string dotted(name);');
+  writer.line('        for (auto& c : dotted) { if (c == \'/\') c = \'.\'; }');
+  writer.line('        jstring jname = env->NewStringUTF(dotted.c_str());');
+  writer.line('        if (jname != nullptr) {');
+  writer.line('            jclass cls = (jclass)env->CallObjectMethod(g_bridgeClassLoader, g_mid_class_loader_load_class, jname);');
+  writer.line('            env->DeleteLocalRef(jname);');
+  writer.line('            if (env->ExceptionCheck()) { env->ExceptionClear(); return nullptr; }');
+  writer.line('            return cls;');
+  writer.line('        }');
+  writer.line('    }');
+  writer.line('    jclass cls = env->FindClass(name);');
+  writer.line('    if (cls == nullptr && env->ExceptionCheck()) { env->ExceptionClear(); }');
+  writer.line('    return cls;');
+  writer.line('}');
+  writer.blankLine();
   writer.line('extern "C" {');
   writer.blankLine();
+  writer.line('static void nitro_cache_jni_ids(JNIEnv* env);');
   emitBackgroundJniForwardDecls(writer, spec);
   writer.line(
     'JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void* reserved) {',
@@ -157,9 +185,18 @@ void _emitJniSwiftPrologue(
   );
   writer.line('    {');
   writer.line('        jclass cls_class = env->FindClass("java/lang/Class");');
-  writer.line('        if (cls_class) { g_exc_getName = env->GetMethodID(cls_class, "getName", "()Ljava/lang/String;"); env->DeleteLocalRef(cls_class); }');
+  writer.line('        if (cls_class) {');
+  writer.line('            g_exc_getName = env->GetMethodID(cls_class, "getName", "()Ljava/lang/String;");');
+  writer.line('            g_mid_class_get_class_loader = env->GetMethodID(cls_class, "getClassLoader", "()Ljava/lang/ClassLoader;");');
+  writer.line('            env->DeleteLocalRef(cls_class);');
+  writer.line('        }');
   writer.line('        jclass throwable_class = env->FindClass("java/lang/Throwable");');
   writer.line('        if (throwable_class) { g_exc_getMessage = env->GetMethodID(throwable_class, "getMessage", "()Ljava/lang/String;"); env->DeleteLocalRef(throwable_class); }');
+  writer.line('        jclass loader_class = env->FindClass("java/lang/ClassLoader");');
+  writer.line('        if (loader_class) {');
+  writer.line('            g_mid_class_loader_load_class = env->GetMethodID(loader_class, "loadClass", "(Ljava/lang/String;)Ljava/lang/Class;");');
+  writer.line('            env->DeleteLocalRef(loader_class);');
+  writer.line('        }');
   writer.line('    }');
   emitBackgroundJniRegistration(writer, spec, spec.lib.replaceAll('-', '_'));
   writer.line('    return JNI_VERSION_1_6;');
@@ -175,6 +212,12 @@ void _emitJniSwiftPrologue(
   writer.line('    if (status == JNI_EDETACHED) {');
   writer.line('        g_jvm->AttachCurrentThread(&env, nullptr);');
   writer.line('        g_thread_guard.attached = true; // will DetachCurrentThread on thread exit');
+  writer.line('    }');
+  writer.line('    if (env != nullptr && !g_nitro_methods_ready.load(std::memory_order_acquire)) {');
+  writer.line('        std::lock_guard<std::mutex> _lk(g_nitro_methods_mutex);');
+  writer.line('        if (g_bridgeClass != nullptr && !g_nitro_methods_ready.load(std::memory_order_relaxed)) {');
+  writer.line('            nitro_cache_jni_ids(env);');
+  writer.line('        }');
   writer.line('    }');
   writer.line('    return env;');
   writer.line('}');

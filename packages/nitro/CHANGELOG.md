@@ -1,3 +1,8 @@
+## 1.0.1
+
+- **New (`NitroWarmup`):** opt-in `NitroWarmup.schedule(tasks, delay: ...)` runs module warmup tasks after the first frame; the returned handle cancels pending work, and failing warmups are isolated and logged at verbose level.
+- **Perf (shared lazy bootstrap):** generated Dart bridges call `NitroRuntime.ensureBridgeInitialized` so a module's Dart API DL init, ABI check and checksum check run once per `libName|checksum` instead of per instance; failed checks remain retryable and `releaseLib` clears the cache. Web keeps the same runtime surface.
+
 ## 1.0.0
 
 Coordinated 1.0.0 release. Regenerate with `nitro_generator` 1.0.0 and re-run `nitrogen link`; see the generator changelog for wire and generated-C++ migration notes.

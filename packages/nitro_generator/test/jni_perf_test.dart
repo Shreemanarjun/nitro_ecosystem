@@ -452,27 +452,28 @@ void main() {
       expect(cpp, contains('static jfieldID g_fid_Point_y = nullptr;'));
     });
 
-    test('JNI_OnLoad calls FindClass for Point struct', () {
+    test('lazy JNI cache resolves Point struct through the bridge class loader', () {
       final cpp = CppBridgeGenerator.generate(_specWithStructs());
-      expect(cpp, contains('FindClass("nitro/struct_mod_module/Point")'));
+      expect(cpp, contains('nitro_find_class(env, "nitro/struct_mod_module/Point")'));
+      expect(cpp, contains('static jclass nitro_find_class(JNIEnv* env, const char* name)'));
     });
 
-    test('JNI_OnLoad initializes g_cls_Point with NewGlobalRef', () {
+    test('lazy JNI cache initializes g_cls_Point with NewGlobalRef', () {
       final cpp = CppBridgeGenerator.generate(_specWithStructs());
       expect(cpp, contains('g_cls_Point = (jclass)env->NewGlobalRef(local_cls_Point);'));
     });
 
-    test('JNI_OnLoad deletes local class ref after NewGlobalRef', () {
+    test('lazy JNI cache deletes local class ref after NewGlobalRef', () {
       final cpp = CppBridgeGenerator.generate(_specWithStructs());
       expect(cpp, contains('env->DeleteLocalRef(local_cls_Point)'));
     });
 
-    test('JNI_OnLoad initializes g_ctor_Point', () {
+    test('lazy JNI cache initializes g_ctor_Point', () {
       final cpp = CppBridgeGenerator.generate(_specWithStructs());
       expect(cpp, contains('g_ctor_Point = env->GetMethodID(g_cls_Point, "<init>"'));
     });
 
-    test('JNI_OnLoad initializes g_fid_Point_x and g_fid_Point_y', () {
+    test('lazy JNI cache initializes g_fid_Point_x and g_fid_Point_y', () {
       final cpp = CppBridgeGenerator.generate(_specWithStructs());
       expect(cpp, contains('g_fid_Point_x = env->GetFieldID(g_cls_Point, "x"'));
       expect(cpp, contains('g_fid_Point_y = env->GetFieldID(g_cls_Point, "y"'));
@@ -496,9 +497,9 @@ void main() {
 
     test('unpack_to_jni does NOT call FindClass inline in helper body', () {
       final cpp = CppBridgeGenerator.generate(_specWithStructs());
-      // FindClass for Point should only appear once (in JNI_OnLoad)
-      final count = 'FindClass("nitro/struct_mod_module/Point")'.allMatches(cpp).length;
-      expect(count, equals(1), reason: 'FindClass for Point struct must appear only in JNI_OnLoad');
+      // Point is resolved once by the lazy cache, never inline in unpack_to_jni.
+      final count = 'nitro_find_class(env, "nitro/struct_mod_module/Point")'.allMatches(cpp).length;
+      expect(count, equals(1), reason: 'Point class lookup must appear only in nitro_cache_jni_ids');
     });
   });
 

@@ -320,7 +320,7 @@ void main() {
       final out = iosSwiftPluginTemplate(className);
       expect(out, contains('class Swift${className}Plugin'));
       expect(out, contains('FlutterPlugin'));
-      expect(out, contains('${className}Registry.register(${className}Impl())'));
+      expect(out, contains('${className}Registry.register(factory: { ${className}Impl() })'));
     });
 
     test('iOS swift impl template implements protocol', () {
@@ -335,7 +335,7 @@ void main() {
       final out = macosSwiftPluginTemplate(className);
       expect(out, contains('class Swift${className}Plugin'));
       expect(out, contains('FlutterMacOS'));
-      expect(out, contains('${className}Registry.register(${className}Impl())'));
+      expect(out, contains('${className}Registry.register(factory: { ${className}Impl() })'));
     });
 
     test('packageSwiftTemplate — iOS nested layout', () {
@@ -1402,7 +1402,7 @@ class TestingProjectPlugin : FlutterPlugin {
     test('ios/Classes/SwiftMyPluginPlugin.swift registers implementation', () {
       final swift = File(p.join(tmp.path, 'ios', 'Classes', 'SwiftMyPluginPlugin.swift'));
       expect(swift.existsSync(), isTrue);
-      expect(swift.readAsStringSync(), contains('MyPluginRegistry.register(MyPluginImpl())'));
+      expect(swift.readAsStringSync(), contains('MyPluginRegistry.register(factory: { MyPluginImpl() })'));
     });
 
     test('ios/Classes/MyPluginImpl.swift is created', () {

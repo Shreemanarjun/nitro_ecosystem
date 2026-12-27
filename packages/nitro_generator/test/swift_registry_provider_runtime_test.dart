@@ -130,6 +130,35 @@ print("value=\(_my_camera_module_call_add(2, 3))")
       expect('no implementation is registered'.allMatches(result.stderr as String), hasLength(1));
     });
 
+    test('a factory registered up front is constructed only on first use and cached', () {
+      final result = run('lazy_factory', r'''
+import Foundation
+
+var constructed = 0
+
+final class Impl: HybridMyCameraProtocol {
+    func add(a: Double, b: Double) -> Double { a + b }
+    func getGreeting(name: String) async throws -> String { name }
+}
+
+final class Plugin: NSObject, MyCameraImplementationProvider {
+    static var asked = 0
+    static func registerMyCameraImplementation() { asked += 1 }
+}
+
+MyCameraRegistry.register(factory: {
+    constructed += 1
+    return Impl()
+})
+print("before=\(constructed)")
+let first = _my_camera_module_call_add(2, 3)
+let second = _my_camera_module_call_add(4, 5)
+print("first=\(first) second=\(second) after=\(constructed) asked=\(Plugin.asked)")
+''');
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      expect(result.stdout, 'before=0\nfirst=5.0 second=9.0 after=1 asked=0\n');
+    });
+
     test('an implementation registered up front is used and no provider is asked', () {
       final result = run('registered', r'''
 import Foundation

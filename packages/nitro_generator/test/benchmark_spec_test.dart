@@ -474,10 +474,12 @@ void main() {
       expect(out, contains('var activity: Activity? = null'));
     });
 
-    test('registerFactory stores factory and calls initialize', () {
+    test('registerFactory stores factory and pins the bridge class lazily', () {
       expect(out, contains('fun registerFactory(factory: () -> HybridBenchmarkSpec, context: Context)'));
       expect(out, contains('applicationContext = context'));
       expect(out, contains('_factory = factory'));
+      expect(out, contains('registerClass(this::class.java)'));
+      expect(out, contains('@JvmStatic external fun registerClass(bridgeClass: Class<*>)'));
     });
 
     test('create_instance_call calls factory() and stores impl, destroy removes it', () {

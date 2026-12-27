@@ -218,13 +218,16 @@ class KotlinGenerator {
     writer.line('    }');
     writer.blankLine();
     writer.line('    @JvmStatic external fun initialize(bridgeClass: Class<*>)');
+    writer.line('    @JvmStatic external fun registerClass(bridgeClass: Class<*>)');
     writer.blankLine();
     // registerFactory: called once at plugin startup. Equivalent to
     // HybridObjectRegistry::registerHybridObjectConstructor in RN Nitro.
+    // Only pins the bridge class; the full JNI method/struct ID cache runs
+    // lazily on the first native call (GetEnv → nitro_cache_jni_ids).
     writer.line('    fun registerFactory(factory: () -> Hybrid${spec.dartClassName}Spec, context: Context) {');
     writer.line('        applicationContext = context');
     writer.line('        _factory = factory');
-    writer.line('        if (_implementations.isEmpty()) { initialize(this::class.java) }');
+    writer.line('        if (_implementations.isEmpty()) { registerClass(this::class.java) }');
     writer.line('    }');
     if (spec.entryPoints.isNotEmpty) {
       writer.blankLine();

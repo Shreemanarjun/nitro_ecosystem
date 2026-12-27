@@ -192,7 +192,7 @@ void main() {
         // when nothing registered an implementation (DartNative never calls
         // the plugin registrant).
         expect(plugin, contains('public class SwiftCameraPlugin: NSObject, FlutterPlugin, CameraImplementationProvider {'));
-        expect(plugin, contains('    public static func registerCameraImplementation() {\n        CameraRegistry.register(CameraImpl())\n    }'));
+        expect(plugin, contains('    public static func registerCameraImplementation() {\n        CameraRegistry.register(factory: { CameraImpl() })\n    }'));
         // Flutter's path goes through the same method: one place creates the impl.
         expect(plugin, contains('    public static func register(with registrar: FlutterPluginRegistrar) {\n        registerCameraImplementation()\n    }'));
         expect('CameraRegistry.register('.allMatches(plugin), hasLength(1));
