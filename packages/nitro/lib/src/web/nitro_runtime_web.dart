@@ -168,6 +168,7 @@ class NitroRuntime {
     final next = count - 1;
     if (next == 0) {
       _libRefCount.remove(libName);
+      _bridgesReady.removeWhere((key) => key.startsWith('$libName|'));
       _moduleCache.remove(libName);
       _log(NitroLogLevel.verbose, 'releaseLib', 'Released WASM module: $libName');
     } else {
@@ -177,6 +178,33 @@ class NitroRuntime {
 
   /// Native-only entry point. On web, module loading is asynchronous — see
   /// [loadWebModule] / the generated `ensure<Class>Ready()`.
+
+  static final Set<String> _bridgesReady = <String>{};
+
+  /// Web analogue of the native bootstrap cache. Web bridges use their own
+  /// per-module loader, but keeping the same public surface avoids drift.
+  static bool isBridgeInitialized(String libName, String expectedChecksum) => _bridgesReady.contains('$libName|$expectedChecksum');
+
+  static void ensureBridgeInitialized({
+    required String libName,
+    required String expectedChecksum,
+    int Function()? initializeDartApiDl,
+    required int Function() abiVersion,
+    required String Function() actualChecksum,
+  }) {
+    final key = '$libName|$expectedChecksum';
+    if (_bridgesReady.contains(key)) return;
+    if (initializeDartApiDl != null) {
+      final initCode = initializeDartApiDl();
+      if (initCode != 0) {
+        throw StateError('$libName: Dart API DL initialization failed with code $initCode.');
+      }
+    }
+    checkAbiVersion(libName, abiVersion);
+    checkLinkChecksum(libName, expectedChecksum, actualChecksum);
+    _bridgesReady.add(key);
+  }
+
   static Never loadLib(String libName) {
     throw UnsupportedError(
       '$libName: NitroRuntime.loadLib is native-only. On web, await the '
@@ -749,6 +777,7 @@ class NitroRuntime {
   static Future<void> dispose() async {
     _moduleCache.clear();
     _libRefCount.clear();
+    _bridgesReady.clear();
     _log(NitroLogLevel.verbose, 'dispose', 'done');
   }
 }

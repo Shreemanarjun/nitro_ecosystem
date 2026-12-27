@@ -1,3 +1,7 @@
+## 1.1.0
+
+- Coordinated 1.1.0 release; no annotation API changes.
+
 ## 1.0.0
 
 - Coordinated 1.0.0 release; no annotation API changes.

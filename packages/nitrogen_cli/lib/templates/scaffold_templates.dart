@@ -79,7 +79,7 @@ public class Swift${className}Plugin: NSObject, FlutterPlugin, ${className}Imple
     /// Also how the generated registry finds the implementation in a host
     /// that never calls register(with:) (DartNative).
     public static func register${className}Implementation() {
-        ${className}Registry.register(${className}Impl())
+        ${className}Registry.register(factory: { ${className}Impl() })
     }
 }
 ''';
@@ -115,7 +115,7 @@ public class Swift${className}Plugin: NSObject, FlutterPlugin, ${className}Imple
     /// Also how the generated registry finds the implementation in a host
     /// that never calls register(with:) (DartNative).
     public static func register${className}Implementation() {
-        ${className}Registry.register(${className}Impl())
+        ${className}Registry.register(factory: { ${className}Impl() })
     }
 }
 ''';

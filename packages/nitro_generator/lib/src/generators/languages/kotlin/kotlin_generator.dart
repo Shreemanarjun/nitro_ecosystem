@@ -166,7 +166,7 @@ class KotlinGenerator {
     writer.line('    private val _implementations = java.util.concurrent.ConcurrentHashMap<Long, Hybrid${spec.dartClassName}Spec>()');
     writer.line('    private val _idCounter = java.util.concurrent.atomic.AtomicLong(1)');
     writer.line('    private const val _kInstanceScope = ${spec.anyNativeObjectScope}L');
-    writer.line('    private const val _kInstanceLocalMask = (1L shl 47) - 1');
+    writer.line('    private const val _kInstanceLocalMask = (1L shl 37) - 1');
     writer.line('    private var _factory: (() -> Hybrid${spec.dartClassName}Spec)? = null');
     if (hasNativeAsync) {
       // Only @nitroNativeAsync needs a dispatch executor (Dart calls it from the
@@ -218,13 +218,16 @@ class KotlinGenerator {
     writer.line('    }');
     writer.blankLine();
     writer.line('    @JvmStatic external fun initialize(bridgeClass: Class<*>)');
+    writer.line('    @JvmStatic external fun registerClass(bridgeClass: Class<*>)');
     writer.blankLine();
     // registerFactory: called once at plugin startup. Equivalent to
     // HybridObjectRegistry::registerHybridObjectConstructor in RN Nitro.
+    // Only pins the bridge class; the full JNI method/struct ID cache runs
+    // lazily on the first native call (GetEnv → nitro_cache_jni_ids).
     writer.line('    fun registerFactory(factory: () -> Hybrid${spec.dartClassName}Spec, context: Context) {');
     writer.line('        applicationContext = context');
     writer.line('        _factory = factory');
-    writer.line('        if (_implementations.isEmpty()) { initialize(this::class.java) }');
+    writer.line('        if (_implementations.isEmpty()) { registerClass(this::class.java) }');
     writer.line('    }');
     if (spec.entryPoints.isNotEmpty) {
       writer.blankLine();
@@ -324,7 +327,7 @@ class KotlinGenerator {
     writer.line('            "${spec.dartClassName}: no factory registered. Call registerFactory() in onAttachedToEngine().")');
     writer.line('        val local = _idCounter.getAndIncrement()');
     writer.line('        if (local > _kInstanceLocalMask) throw IllegalStateException("${spec.dartClassName}: instance id space exhausted")');
-    writer.line('        val id = (_kInstanceScope shl 47) or local');
+    writer.line('        val id = (_kInstanceScope shl 37) or local');
     writer.line('        val impl = factory()');
     writer.line('        _implementations[id] = impl');
     writer.line('        impl.onAttached()');

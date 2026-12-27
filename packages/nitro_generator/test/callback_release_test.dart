@@ -125,10 +125,10 @@ void main() {
   });
 
   group('C bridge — dead release infrastructure removed', () {
-    test('C bridge does NOT emit <mutex> or <unordered_map> for callbacks alone', () {
+    test('C bridge does NOT emit callback release maps for callbacks alone', () {
       final out = CppBridgeGenerator.generate(_callbackReleaseSpec());
-      expect(out, isNot(contains('#include <mutex>')));
       expect(out, isNot(contains('#include <unordered_map>')));
+      expect(out, isNot(contains('g_cb_release_mtx')));
     });
 
     test('C bridge does NOT emit g_cb_release_* globals or registerCallbackRelease', () {

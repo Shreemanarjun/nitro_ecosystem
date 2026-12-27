@@ -49,7 +49,11 @@ void main() {
         contains('Keep mutable state thread-safe or marshal work onto your own queue/actor.'),
       );
       expect(out, isNot(contains('DispatchQueue.main.sync')));
-      expect(out, isNot(contains('NSLock')));
+      // Registry state is synchronized with one recursive lock for every read
+      // and write; provider/factory callbacks may re-enter without deadlocking.
+      expect(out, contains('private static let _registryLock = NSRecursiveLock()'));
+      expect(out, contains('_registryLock.lock()'));
+      expect(out, isNot(contains('_factoryLock')));
     });
 
     test('sync function in protocol', () {
@@ -128,15 +132,28 @@ void main() {
       final out = SwiftGenerator.generate(simpleSpec());
       // A class of the plugin adopts this and registers the implementation.
       expect(out, contains('@objc public protocol MyCameraImplementationProvider {\n    static func registerMyCameraImplementation()\n}'));
-      // Asked once, on the first use that finds nothing registered.
-      expect(out, contains('            if _impl == nil { _ = _askProvider }\n            return _impl'));
+      // Lazy factory first; provider asked only when nothing is registered.
+      expect(out, contains('private static var _factory: (() -> HybridMyCameraProtocol)?'));
+      expect(out, contains('if _factory != nil { return _resolveFactoryLocked() }'));
+      expect(out, contains('guard let factory = _factory else { return _impl }'));
       expect(out, contains('    private static let _askProvider: Void = {'));
       // Only this module's image: not every class in the process can be messaged.
       expect(out, contains('guard let image = class_getImageName(MyCameraRegistry.self) else { return }'));
       expect(out, contains('objc_copyClassNamesForImage(image, &count)'));
       expect(out, isNot(contains('objc_copyClassList')));
-      // register(_:) and the stubs' `Registry.impl` reads are unchanged.
-      expect(out, contains('    public static func register(_ impl: HybridMyCameraProtocol) {\n        _impl = impl\n    }'));
+      // register(_:), register(factory:) and the stubs' `Registry.impl` reads
+      // share the same lock.
+      expect(
+        out,
+        contains('    public static func register(_ impl: HybridMyCameraProtocol) {\n        _registryLock.lock()\n        defer { _registryLock.unlock() }\n        _impl = impl\n        _factory = nil\n    }'),
+      );
+      expect(
+        out,
+        contains(
+          '    public static func register(factory: @escaping () -> HybridMyCameraProtocol) {\n        _registryLock.lock()\n        defer { _registryLock.unlock() }\n        _factory = factory\n        _impl = nil\n    }',
+        ),
+      );
+      expect(out, contains('if _impl != nil || _factory != nil { return }'));
       expect(out, contains('guard let impl = MyCameraRegistry.impl else'));
     });
 

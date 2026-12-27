@@ -40,8 +40,7 @@ void main() {
     test('unregister removes the entry', () {
       final impl = _Impl('b');
       NitroInstanceRegistry.register(2, impl);
-      expect(NitroInstanceRegistry.resolve<_Impl>(const AnyNativeObject(2)),
-          isNotNull);
+      expect(NitroInstanceRegistry.resolve<_Impl>(const AnyNativeObject(2)), isNotNull);
 
       NitroInstanceRegistry.unregister(2, impl);
       expect(
@@ -67,8 +66,7 @@ void main() {
       final resolved = NitroInstanceRegistry.resolve<_Impl>(
         const AnyNativeObject(4),
       );
-      expect(identical(resolved, second), isTrue,
-          reason: 'the newer registration must win');
+      expect(identical(resolved, second), isTrue, reason: 'the newer registration must win');
     });
 
     test('distinct ids resolve independently', () {
@@ -81,17 +79,14 @@ void main() {
         NitroInstanceRegistry.unregister(6, b);
       });
 
-      expect(NitroInstanceRegistry.resolve<_Impl>(const AnyNativeObject(5))!.tag,
-          'a');
-      expect(NitroInstanceRegistry.resolve<_Impl>(const AnyNativeObject(6))!.tag,
-          'b');
+      expect(NitroInstanceRegistry.resolve<_Impl>(const AnyNativeObject(5))!.tag, 'a');
+      expect(NitroInstanceRegistry.resolve<_Impl>(const AnyNativeObject(6))!.tag, 'b');
     });
 
     // The registry exists so a dropped impl does not pin native memory. If the
     // finalizer stopped firing, entries would accumulate for the process
     // lifetime — the leak this class was introduced to fix.
-    test('an instance dropped without unregister is collected and evicted',
-        () async {
+    test('an instance dropped without unregister is collected and evicted', () async {
       const count = 30;
       final refs = <WeakReference<Object>>[];
       for (var i = 0; i < count; i++) {
@@ -103,22 +98,24 @@ void main() {
       await forceGC();
 
       final live = refs.where((r) => r.target != null).length;
-      expect(live, lessThan(8),
-          reason: 'registry must hold only weak references; $live/$count '
-              'instances still live after GC');
+      expect(
+        live,
+        lessThan(8),
+        reason:
+            'registry must hold only weak references; $live/$count '
+            'instances still live after GC',
+      );
 
       // Every collected instance must also be gone from the registry, not just
       // from the heap — a resolve on a stale id would otherwise hand back an
       // object the caller believes is alive.
       var resolvable = 0;
       for (var i = 0; i < count; i++) {
-        if (NitroInstanceRegistry.resolve<_Impl>(AnyNativeObject(1000 + i)) !=
-            null) {
+        if (NitroInstanceRegistry.resolve<_Impl>(AnyNativeObject(1000 + i)) != null) {
           resolvable++;
         }
       }
-      expect(resolvable, lessThan(8),
-          reason: '$resolvable/$count stale ids still resolve after GC');
+      expect(resolvable, lessThan(8), reason: '$resolvable/$count stale ids still resolve after GC');
     });
 
     // Documents the current contract for a type mismatch. resolve<T> performs
@@ -153,41 +150,77 @@ void main() {
       expect(() => AnyNativeObject(0), returnsNormally);
     });
   });
-    // Native hands the same instance id to a NEW object once the old one is
-    // destroyed. The GC finalizer removed the entry by id unconditionally, so
-    // when the dead object's finalizer eventually ran it evicted the LIVE
-    // entry and resolve() returned null for an object that was alive.
-    group('id reuse', () {
-      test('re-registering an id resolves to the NEW instance', () {
-        final first = _Impl('first');
-        NitroInstanceRegistry.register(90, first);
-        final second = _Impl('second');
-        NitroInstanceRegistry.register(90, second);
-        addTearDown(() => NitroInstanceRegistry.unregister(90, second));
+  // Native hands the same instance id to a NEW object once the old one is
+  // destroyed. The GC finalizer removed the entry by id unconditionally, so
+  // when the dead object's finalizer eventually ran it evicted the LIVE
+  // entry and resolve() returned null for an object that was alive.
+  group('id reuse', () {
+    test('re-registering an id resolves to the NEW instance', () {
+      final first = _Impl('first');
+      NitroInstanceRegistry.register(90, first);
+      final second = _Impl('second');
+      NitroInstanceRegistry.register(90, second);
+      addTearDown(() => NitroInstanceRegistry.unregister(90, second));
 
-        final resolved = NitroInstanceRegistry.resolve<_Impl>(const AnyNativeObject(90));
-        expect(identical(resolved, second), isTrue);
-        expect(resolved!.tag, 'second');
-      });
-
-      test('a collected instance does not evict the live entry that reused its id', () async {
-        NitroInstanceRegistry.register(91, _Impl('dead'));
-        // Drop the only strong reference and force collection so the dead
-        // object's finalizer is queued.
-        await forceGC();
-
-        final live = _Impl('live');
-        NitroInstanceRegistry.register(91, live);
-        addTearDown(() => NitroInstanceRegistry.unregister(91, live));
-
-        // Give any pending finalizer callback a chance to run.
-        await forceGC();
-        await Future<void>.delayed(Duration.zero);
-
-        final resolved = NitroInstanceRegistry.resolve<_Impl>(const AnyNativeObject(91));
-        expect(resolved, isNotNull, reason: 'the dead instance\'s finalizer evicted the live entry');
-        expect(identical(resolved, live), isTrue);
-      });
+      final resolved = NitroInstanceRegistry.resolve<_Impl>(const AnyNativeObject(90));
+      expect(identical(resolved, second), isTrue);
+      expect(resolved!.tag, 'second');
     });
 
+    test('legacy and packed53 layouts coexist when ids collide', () {
+      final legacy = _Impl('legacy');
+      final packed = _OtherImpl();
+      NitroInstanceRegistry.register(92, legacy);
+      NitroInstanceRegistry.register(92, packed, layout: NitroInstanceRegistry.packed53Layout);
+      addTearDown(() {
+        NitroInstanceRegistry.unregister(92, legacy);
+        NitroInstanceRegistry.unregister(92, packed, layout: NitroInstanceRegistry.packed53Layout);
+      });
+
+      expect(identical(NitroInstanceRegistry.resolve<_Impl>(const AnyNativeObject(92)), legacy), isTrue);
+      expect(identical(NitroInstanceRegistry.resolve<_OtherImpl>(const AnyNativeObject(92)), packed), isTrue);
+
+      NitroInstanceRegistry.unregister(92, legacy);
+      expect(
+        () => NitroInstanceRegistry.resolve<_Impl>(const AnyNativeObject(92)),
+        throwsA(isA<TypeError>()),
+      );
+      expect(identical(NitroInstanceRegistry.resolve<_OtherImpl>(const AnyNativeObject(92)), packed), isTrue);
+    });
+
+    test('ambiguous same-type id collision throws instead of returning the wrong instance', () {
+      final legacy = _Impl('legacy');
+      final packed = _Impl('packed');
+      NitroInstanceRegistry.register(93, legacy);
+      NitroInstanceRegistry.register(93, packed, layout: NitroInstanceRegistry.packed53Layout);
+      addTearDown(() {
+        NitroInstanceRegistry.unregister(93, legacy);
+        NitroInstanceRegistry.unregister(93, packed, layout: NitroInstanceRegistry.packed53Layout);
+      });
+
+      expect(
+        () => NitroInstanceRegistry.resolve<_Impl>(const AnyNativeObject(93)),
+        throwsA(isA<StateError>().having((e) => e.message, 'message', contains('multiple layouts'))),
+      );
+    });
+
+    test('a collected instance does not evict the live entry that reused its id', () async {
+      NitroInstanceRegistry.register(91, _Impl('dead'));
+      // Drop the only strong reference and force collection so the dead
+      // object's finalizer is queued.
+      await forceGC();
+
+      final live = _Impl('live');
+      NitroInstanceRegistry.register(91, live);
+      addTearDown(() => NitroInstanceRegistry.unregister(91, live));
+
+      // Give any pending finalizer callback a chance to run.
+      await forceGC();
+      await Future<void>.delayed(Duration.zero);
+
+      final resolved = NitroInstanceRegistry.resolve<_Impl>(const AnyNativeObject(91));
+      expect(resolved, isNotNull, reason: 'the dead instance\'s finalizer evicted the live entry');
+      expect(identical(resolved, live), isTrue);
+    });
+  });
 }

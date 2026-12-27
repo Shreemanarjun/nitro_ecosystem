@@ -1,3 +1,9 @@
+## 1.1.0
+
+- **Perf (lazy Swift wiring):** `nitrogen link` and plugin templates register Swift implementations through `register(factory:)` instead of constructing every implementation at startup.
+- **Perf (lazy Kotlin/JNI):** generated Kotlin `registerFactory` now uses the lightweight `registerClass` path; JNI method/struct caches are populated on first native use.
+- **Changed:** scaffold templates pin the 1.1.0 package line.
+
 ## 1.0.0
 
 Coordinated 1.0.0 release with `nitro`, `nitro_generator` and `nitro_annotations`.

@@ -35,23 +35,34 @@ void _emitJniInitializeAndPostHelpers(
   Set<String> recordNames,
 ) {
   final jniInit = _jniMethodName(spec.lib, spec.dartClassName, 'initialize');
+  final jniRegister = _jniMethodName(spec.lib, spec.dartClassName, 'registerClass');
   writer.line(
-    'JNIEXPORT void JNICALL $jniInit(JNIEnv* env, jobject thiz, jclass localClass) {',
+    'JNIEXPORT void JNICALL $jniRegister(JNIEnv* env, jobject thiz, jclass localClass) {',
   );
+  writer.line('    std::lock_guard<std::mutex> _lk(g_nitro_methods_mutex);');
   writer.line('    if (g_bridgeClass == nullptr) {');
-  writer.line(
-    '        g_bridgeClass = (jclass)env->NewGlobalRef(localClass);',
-  );
-  writer.line('        env->DeleteLocalRef(localClass);');
+  writer.line('        g_bridgeClass = (jclass)env->NewGlobalRef(localClass);');
+  writer.line('        g_nitro_methods_ready.store(false, std::memory_order_relaxed);');
+  writer.line('        if (g_mid_class_get_class_loader != nullptr) {');
+  writer.line('            jobject loader = env->CallObjectMethod(localClass, g_mid_class_get_class_loader);');
+  writer.line('            if (env->ExceptionCheck()) { env->ExceptionClear(); }');
+  writer.line('            else if (loader != nullptr) {');
+  writer.line('                g_bridgeClassLoader = env->NewGlobalRef(loader);');
+  writer.line('                env->DeleteLocalRef(loader);');
+  writer.line('            }');
+  writer.line('        }');
   writer.line('    }');
+  writer.line('    env->DeleteLocalRef(localClass);');
+  writer.line('}');
+  writer.line('static void nitro_cache_jni_ids(JNIEnv* env) {');
   writer.line(
-    '    // Re-cache method IDs every time (safe; idempotent; works even if JNI_OnLoad',
+    '    // Cache bridge, struct and field IDs once on the first native call.',
   );
   writer.line(
-    '    // could not find the app class. initialize() is called from Kotlin with the',
+    '    // registerFactory() only pins the bridge class; this heavy JNI lookup',
   );
   writer.line(
-    '    // correct class loader.)',
+    '    // work is deferred until Dart creates its first instance.',
   );
   writer.line('    if (g_bridgeClass != nullptr) {');
   writer.line('        // Cache bridge method IDs');
@@ -135,7 +146,7 @@ void _emitJniInitializeAndPostHelpers(
         final jniRecClass = '${spec.jniPackageOf(recName)}/$recName';
         writer.line('    // Cache $recName class + encode() for stream serialisation');
         writer.line('    {');
-        writer.line('        jclass local_cls_$recName = env->FindClass("$jniRecClass");');
+        writer.line('        jclass local_cls_$recName = nitro_find_class(env, "$jniRecClass");');
         writer.line('        if (local_cls_$recName != nullptr) {');
         writer.line('            g_cls_$recName = (jclass)env->NewGlobalRef(local_cls_$recName);');
         writer.line('            env->DeleteLocalRef(local_cls_$recName);');
@@ -154,7 +165,7 @@ void _emitJniInitializeAndPostHelpers(
 
       final ctorSig = '(${st.fields.map((f) => _isZeroCopy(st, f.name) ? 'Ljava/nio/ByteBuffer;' : _jniStructFieldSig(spec, f, enumNames, structNames)).join('')})V';
       writer.line('    {');
-      writer.line('        jclass local_cls_${st.name} = env->FindClass("$jniClass");');
+      writer.line('        jclass local_cls_${st.name} = nitro_find_class(env, "$jniClass");');
       writer.line('        if (local_cls_${st.name} != nullptr) {');
       writer.line('            g_cls_${st.name} = (jclass)env->NewGlobalRef(local_cls_${st.name});');
       writer.line('            env->DeleteLocalRef(local_cls_${st.name});');
@@ -167,7 +178,7 @@ void _emitJniInitializeAndPostHelpers(
         if (spec.isRecordName(base) || spec.isVariantName(base)) {
           final cls = '${spec.jniPackageOf(base)}/$base';
           writer.line('            {');
-          writer.line('                jclass _c = env->FindClass("$cls");');
+          writer.line('                jclass _c = nitro_find_class(env, "$cls");');
           writer.line('                if (_c) { g_cls_${st.name}_${f.name} = (jclass)env->NewGlobalRef(_c); env->DeleteLocalRef(_c); }');
           writer.line('            }');
           writer.line('            if (g_cls_${st.name}_${f.name}) {');
@@ -183,6 +194,24 @@ void _emitJniInitializeAndPostHelpers(
       writer.line('    }');
     }
   }
+  writer.line('    if (g_bridgeClass != nullptr) { g_nitro_methods_ready.store(true, std::memory_order_release); }');
+  writer.line('}');
+  writer.line('JNIEXPORT void JNICALL $jniInit(JNIEnv* env, jobject thiz, jclass localClass) {');
+  writer.line('    std::lock_guard<std::mutex> _lk(g_nitro_methods_mutex);');
+  writer.line('    if (g_bridgeClass == nullptr) {');
+  writer.line('        g_bridgeClass = (jclass)env->NewGlobalRef(localClass);');
+  writer.line('        g_nitro_methods_ready.store(false, std::memory_order_relaxed);');
+  writer.line('        if (g_mid_class_get_class_loader != nullptr) {');
+  writer.line('            jobject loader = env->CallObjectMethod(localClass, g_mid_class_get_class_loader);');
+  writer.line('            if (env->ExceptionCheck()) { env->ExceptionClear(); }');
+  writer.line('            else if (loader != nullptr) {');
+  writer.line('                g_bridgeClassLoader = env->NewGlobalRef(loader);');
+  writer.line('                env->DeleteLocalRef(loader);');
+  writer.line('            }');
+  writer.line('        }');
+  writer.line('    }');
+  writer.line('    env->DeleteLocalRef(localClass);');
+  writer.line('    nitro_cache_jni_ids(env);');
   writer.line('}');
   writer.blankLine();
 

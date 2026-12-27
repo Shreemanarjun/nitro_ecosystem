@@ -46,6 +46,11 @@ class NitroRuntime {
   static const int expectedAbiVersion = 1;
 
   static final Map<String, DynamicLibrary> _libCache = {};
+  // Web-split / repeated-instance safety net: a bridge's Dart API DL init, ABI
+  // check and checksum check are process-wide for one opened library. Keyed by
+  // lib|checksum so re-created isolate modules revalidate a changed checksum
+  // while extra instances sharing a library skip the duplicate bootstrap.
+  static final Set<String> _bridgesReady = <String>{};
   // Reference count per library name — incremented on first load, decremented
   // in releaseLib(). When it reaches 0 the library is closed and removed from
   // the cache so the next loadLib() call reloads it from disk.
@@ -157,6 +162,7 @@ class NitroRuntime {
     final next = count - 1;
     if (next == 0) {
       _libRefCount.remove(libName);
+      _bridgesReady.removeWhere((key) => key.startsWith('$libName|'));
       final lib = _libCache.remove(libName);
       // DynamicLibrary.process()/.executable() (iOS/macOS static linking) throw
       // on close(); only close a genuinely-openable library.
@@ -165,6 +171,35 @@ class NitroRuntime {
     } else {
       _libRefCount[libName] = next;
     }
+  }
+
+  /// True once this exact bridge checksum has completed Dart API DL init, ABI
+  /// verification and checksum verification in this process.
+  static bool isBridgeInitialized(String libName, String expectedChecksum) => _bridgesReady.contains('$libName|$expectedChecksum');
+
+  /// Runs the bridge's one-time bootstrap lazily. Extra instances of the same
+  /// module (or another wrapper in the same shared native library) reuse the
+  /// already verified bootstrap instead of repeating symbol lookups and JNI/DL
+  /// setup. A failed init is never cached, so the next call retries and reports
+  /// the same actionable error.
+  static void ensureBridgeInitialized({
+    required String libName,
+    required String expectedChecksum,
+    int Function()? initializeDartApiDl,
+    required int Function() abiVersion,
+    required String Function() actualChecksum,
+  }) {
+    final key = '$libName|$expectedChecksum';
+    if (_bridgesReady.contains(key)) return;
+    if (initializeDartApiDl != null) {
+      final initCode = initializeDartApiDl();
+      if (initCode != 0) {
+        throw StateError('$libName: Dart API DL initialization failed with code $initCode.');
+      }
+    }
+    checkAbiVersion(libName, abiVersion);
+    checkLinkChecksum(libName, expectedChecksum, actualChecksum);
+    _bridgesReady.add(key);
   }
 
   static DynamicLibrary loadLibForTargets(

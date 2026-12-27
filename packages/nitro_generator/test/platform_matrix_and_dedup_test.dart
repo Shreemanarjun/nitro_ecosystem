@@ -195,7 +195,7 @@ void main() {
       // regenerated Dart file refuses to pair with a stale native build.
       // Everything else (types, call sites, FFI signatures) must not change
       // when only the macOS backend flips.
-      String scrubbed(String s) => s.replaceAll(RegExp(r"checkLinkChecksum\('media_kit', '[0-9a-f]+'"), "checkLinkChecksum('media_kit', '<checksum>'");
+      String scrubbed(String s) => s.replaceAll(RegExp(r"expectedChecksum: '[0-9a-f]+'"), "expectedChecksum: '<checksum>'");
       expect(scrubbed(DartFfiGenerator.generate(macosCpp)), scrubbed(DartFfiGenerator.generate(baseline)));
     });
 

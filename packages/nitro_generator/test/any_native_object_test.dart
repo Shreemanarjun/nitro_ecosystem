@@ -320,24 +320,24 @@ void main() {
   group('AnyNativeObject — NitroInstanceRegistry wiring in generated impl', () {
     test('constructor registers instance', () {
       final out = DartFfiGenerator.generate(_returnSpec());
-      expect(out, contains('NitroInstanceRegistry.register(_instanceId, this)'));
+      expect(out, contains('NitroInstanceRegistry.register(_instanceId, this, layout: NitroInstanceRegistry.packed53Layout)'));
     });
 
     test('dispose unregisters instance', () {
       final out = DartFfiGenerator.generate(_returnSpec());
-      expect(out, contains('NitroInstanceRegistry.unregister(_instanceId, this)'));
+      expect(out, contains('NitroInstanceRegistry.unregister(_instanceId, this, layout: NitroInstanceRegistry.packed53Layout)'));
     });
 
     test('register call comes after instanceId assignment', () {
       final out = DartFfiGenerator.generate(_returnSpec());
-      final registerIdx = out.indexOf('NitroInstanceRegistry.register(_instanceId, this)');
+      final registerIdx = out.indexOf('NitroInstanceRegistry.register(_instanceId, this, layout: NitroInstanceRegistry.packed53Layout)');
       final instanceIdIdx = out.indexOf('_instanceId = _createInstancePtr');
       expect(registerIdx, greaterThan(instanceIdIdx));
     });
 
     test('unregister call comes before super.dispose()', () {
       final out = DartFfiGenerator.generate(_returnSpec());
-      final unregisterIdx = out.indexOf('NitroInstanceRegistry.unregister(_instanceId, this)');
+      final unregisterIdx = out.indexOf('NitroInstanceRegistry.unregister(_instanceId, this, layout: NitroInstanceRegistry.packed53Layout)');
       final superIdx = out.indexOf('super.dispose()');
       expect(unregisterIdx, lessThan(superIdx));
     });
@@ -423,6 +423,27 @@ void main() {
     test('exceptional return for nullable AnyNativeObject? is -1', () {
       final out = DartFfiGenerator.generate(_callbackSpec());
       expect(out, contains('exceptionalReturn: -1'));
+    });
+  });
+
+  group('AnyNativeObject — packed instance id', () {
+    test('fits an exact JS integer (53 bits) for dart2js', () {
+      expect(kNitroScopeBits + kNitroLocalBits, lessThanOrEqualTo(53));
+      final id = _returnSpec().packInstanceId(kNitroLocalMask);
+      expect(id, lessThanOrEqualTo(9007199254740991));
+      expect(id, greaterThan(0));
+    });
+
+    test('Kotlin bridge packs scope and 37-bit local id', () {
+      final out = KotlinGenerator.generate(_returnSpec());
+      expect(out, contains('_kInstanceLocalMask = (1L shl 37) - 1'));
+      expect(out, contains('(_kInstanceScope shl 37) or local'));
+    });
+
+    test('C++ Swift shim packs scope and 37-bit local id', () {
+      final out = jni.CppBridgeGenerator.generate(_returnSpec());
+      expect(out, contains('137438953471LL'));
+      expect(out, contains('<< 37) | (uint64_t)_local'));
     });
   });
 }

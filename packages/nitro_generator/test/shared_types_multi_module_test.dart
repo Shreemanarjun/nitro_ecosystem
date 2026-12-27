@@ -92,7 +92,7 @@ void main() {
   test("JNI names an imported struct by its owner's Kotlin package", () {
     final cpp = CppBridgeGenerator.generate(_webModule());
     expect(cpp, contains('Lnitro/shared_module/Vec;'));
-    expect(cpp, contains('FindClass("nitro/shared_module/Vec")'));
+    expect(cpp, contains('nitro_find_class(env, "nitro/shared_module/Vec")'));
     expect(cpp, isNot(contains('nitro/second_module/Vec')));
   });
 }

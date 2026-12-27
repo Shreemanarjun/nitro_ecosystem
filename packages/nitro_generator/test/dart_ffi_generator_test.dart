@@ -45,24 +45,18 @@ void main() {
       expect(out, contains('web: false,'));
     });
 
-    test('checks generated native ABI version during initialization', () {
+    test('checks generated native ABI version through shared bootstrap cache', () {
       final out = DartFfiGenerator.generate(simpleSpec());
-      expect(
-        out,
-        contains(
-          "NitroRuntime.checkAbiVersion('my_camera', () => _dylib.lookupFunction<Uint32 Function(), int Function()>('my_camera_nitro_abi_version')());",
-        ),
-      );
+      expect(out, contains('NitroRuntime.ensureBridgeInitialized('));
+      expect(out, contains("libName: 'my_camera'"));
+      expect(out, contains("abiVersion: () {"));
+      expect(out, contains("lookupFunction<Uint32 Function(), int Function()>('my_camera_nitro_abi_version')()"));
     });
 
-    test('checks generated native bridge checksum during initialization', () {
+    test('checks generated native bridge checksum through shared bootstrap cache', () {
       final out = DartFfiGenerator.generate(simpleSpec());
-      expect(
-        out,
-        contains(
-          "NitroRuntime.checkLinkChecksum('my_camera', ",
-        ),
-      );
+      expect(out, contains('NitroRuntime.ensureBridgeInitialized('));
+      expect(out, contains("actualChecksum: () {"));
       expect(
         out,
         contains(
@@ -1060,11 +1054,10 @@ void main() {
   });
 
   group('DartFfiGenerator (v4 fixes)', () {
-    test('initFunc check return values and throws on error', () {
+    test('initDartApiDl callback checks return value and runtime throws on error', () {
       final out = DartFfiGenerator.generate(simpleSpec());
-      expect(out, contains('final initCode = initFunc(NativeApi.initializeApiDLData);'));
-      expect(out, contains('if (initCode != 0) {'));
-      expect(out, contains("throw StateError('my_camera: Dart API DL initialization failed with code \$initCode.');"));
+      expect(out, contains("initializeDartApiDl: () => _dylib.lookupFunction<IntPtr Function(Pointer<Void>), int Function(Pointer<Void>)>('my_camera_init_dart_api_dl')(NativeApi.initializeApiDLData)"));
+      expect(out, contains('NitroRuntime.ensureBridgeInitialized('));
     });
 
     test('Fast (leaf) methods have checkDisposed() guard', () {

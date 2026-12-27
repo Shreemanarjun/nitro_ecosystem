@@ -7,6 +7,7 @@
 export 'src/annotations.dart';
 export 'src/nitro_result.dart';
 export 'src/nitro_config.dart';
+export 'src/nitro_warmup.dart';
 export 'src/hybrid_exception.dart';
 export 'src/nitro_background_exception.dart';
 export 'src/hybrid_object_base.dart';

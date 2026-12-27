@@ -395,8 +395,8 @@ void _emitSwiftBridgeSection(
   writer.line('NITRO_EXPORT int64_t ${libStem}_create_instance(const char* key) {');
   writer.line('    (void)key;');
   writer.line('    int64_t _local = ${libStem}_g_next_instance_id++;');
-  writer.line('    if (_local > 140737488355327LL) { return -1; }');
-  writer.line('    return (int64_t)(((uint64_t)${spec.anyNativeObjectScope}ULL << 47) | (uint64_t)_local);');
+  writer.line('    if (_local > 137438953471LL) { return -1; }');
+  writer.line('    return (int64_t)(((uint64_t)${spec.anyNativeObjectScope}ULL << 37) | (uint64_t)_local);');
   writer.line('}');
   writer.line('NITRO_EXPORT void ${libStem}_destroy_instance(int64_t instanceId) { (void)instanceId; }');
   // Universal free for native-owned memory handed to Dart. Dart must not use

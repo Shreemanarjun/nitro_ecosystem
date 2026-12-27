@@ -400,6 +400,33 @@ void linkMacosPodspec(
   writeAppleLinkAnchors(classesDir, pluginName);
 }
 
+/// Whether the generated Swift registry for [module] exposes the lazy factory
+/// overload. Projects with an older generator only have `register(_ impl:)`;
+/// link must keep emitting positional registration for them so upgrading the
+/// global CLI alone does not break the Apple build.
+bool _swiftRegistrySupportsFactory(
+  String baseDir,
+  String platform,
+  String module,
+  String lib,
+) {
+  final registry = RegExp(r'\bclass\s+' + RegExp.escape(module) + r'Registry\b');
+  final factory = RegExp(r'func\s+register\s*\(\s*factory\s*:');
+  final dirs = [
+    Directory(p.join(baseDir, 'lib', 'src', 'generated', 'swift')),
+    Directory(p.join(baseDir, platform, 'Classes')),
+  ];
+  for (final dir in dirs) {
+    if (!dir.existsSync()) continue;
+    final files = dir.listSync(followLinks: false).whereType<File>().where((f) => f.path.endsWith('.bridge.g.swift'));
+    for (final file in files) {
+      final content = file.readAsStringSync();
+      if (registry.hasMatch(content)) return factory.hasMatch(content);
+    }
+  }
+  return false;
+}
+
 /// Wires non-cpp module registrations into the macOS Swift plugin file.
 ///
 /// Mirrors [linkSwiftPlugin] but targets `macos/` instead of `ios/`. Searches
@@ -455,9 +482,10 @@ void linkMacosSwiftPlugin(
 
     // ── 2. Ensure register() call is present ────────────────────────────────
     if (!content.contains('$reg.register')) {
+      final registration = _swiftRegistrySupportsFactory(baseDir, 'macos', name, lib) ? '$reg.register(factory: { $impl() })' : '$reg.register($impl())';
       content = content.replaceFirst(
         'public static func register(with registrar: FlutterPluginRegistrar) {',
-        'public static func register(with registrar: FlutterPluginRegistrar) {\n    $reg.register($impl())',
+        'public static func register(with registrar: FlutterPluginRegistrar) {\n    $registration',
       );
       modified = true;
     }
@@ -572,19 +600,20 @@ void linkSwiftPlugin(
 
     // ── 2. Ensure register() call is present ────────────────────────────────
     if (!content.contains('$reg.register')) {
+      final registration = _swiftRegistrySupportsFactory(baseDir, 'ios', name, lib) ? '$reg.register(factory: { $impl() })' : '$reg.register($impl())';
       final match = RegExp(
         r'\w+Registry\.register\(.*?\)\)',
       ).allMatches(content);
       if (match.isNotEmpty) {
         content = content.replaceFirst(
           match.last.group(0)!,
-          '${match.last.group(0)!}\n        $reg.register($impl())',
+          '${match.last.group(0)!}\n        $registration',
         );
         modified = true;
       } else {
         content = content.replaceFirst(
           'public static func register(with registrar: FlutterPluginRegistrar) {',
-          'public static func register(with registrar: FlutterPluginRegistrar) {\n        $reg.register($impl())',
+          'public static func register(with registrar: FlutterPluginRegistrar) {\n        $registration',
         );
         modified = true;
       }
