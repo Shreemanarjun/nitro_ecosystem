@@ -159,6 +159,90 @@ print("first=\(first) second=\(second) after=\(constructed) asked=\(Plugin.asked
       expect(result.stdout, 'before=0\nfirst=5.0 second=9.0 after=1 asked=0\n');
     });
 
+    test('a provider-registered factory is resolved on the same first lookup without re-entrant recursion', () {
+      final result = run('provider_factory', r'''
+import Foundation
+
+var constructed = 0
+
+final class Impl: HybridMyCameraProtocol {
+    func add(a: Double, b: Double) -> Double { a + b }
+    func getGreeting(name: String) async throws -> String { name }
+}
+
+final class Plugin: NSObject, MyCameraImplementationProvider {
+    static var asked = 0
+    static func registerMyCameraImplementation() {
+        asked += 1
+        // Re-entrant read during provider discovery must return nil, not block
+        // or recursively construct.
+        let nestedDuringDiscovery = MyCameraRegistry.impl == nil
+        MyCameraRegistry.register(factory: {
+            constructed += 1
+            return Impl()
+        })
+        print("nestedDuringDiscovery=\(nestedDuringDiscovery)")
+    }
+}
+
+let first = _my_camera_module_call_add(2, 3)
+let second = _my_camera_module_call_add(4, 5)
+print("first=\(first) second=\(second) constructed=\(constructed) asked=\(Plugin.asked)")
+''');
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      expect(result.stdout, 'nestedDuringDiscovery=true\nfirst=5.0 second=9.0 constructed=1 asked=1\n');
+    });
+
+    test('a re-entrant read inside a lazy factory returns nil without deadlock', () {
+      final result = run('reentrant_factory', r'''
+import Foundation
+
+var constructed = 0
+var nestedWasNil = false
+
+final class Impl: HybridMyCameraProtocol {
+    func add(a: Double, b: Double) -> Double { a + b }
+    func getGreeting(name: String) async throws -> String { name }
+}
+
+MyCameraRegistry.register(factory: {
+    constructed += 1
+    nestedWasNil = MyCameraRegistry.impl == nil
+    return Impl()
+})
+let first = _my_camera_module_call_add(2, 3)
+let second = _my_camera_module_call_add(4, 5)
+print("first=\(first) second=\(second) constructed=\(constructed) nestedWasNil=\(nestedWasNil)")
+''');
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      expect(result.stdout, 'first=5.0 second=9.0 constructed=1 nestedWasNil=true\n');
+    });
+
+    test('concurrent first calls construct the lazy factory once', () {
+      final result = run('concurrent_factory', r'''
+import Foundation
+
+var constructed = 0
+let countLock = NSLock()
+
+final class Impl: HybridMyCameraProtocol {
+    init() { countLock.lock(); constructed += 1; countLock.unlock() }
+    func add(a: Double, b: Double) -> Double { a + b }
+    func getGreeting(name: String) async throws -> String { name }
+}
+
+MyCameraRegistry.register(factory: { Impl() })
+
+DispatchQueue.concurrentPerform(iterations: 64) { i in
+    let value = _my_camera_module_call_add(Double(i), 1.0)
+    if value != Double(i) + 1.0 { fatalError("bad value \(value)") }
+}
+print("constructed=\(constructed) value=\(_my_camera_module_call_add(2, 3))")
+''');
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      expect(result.stdout, 'constructed=1 value=5.0\n');
+    });
+
     test('an implementation registered up front is used and no provider is asked', () {
       final result = run('registered', r'''
 import Foundation

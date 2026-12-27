@@ -777,6 +777,7 @@ class NitroRuntime {
   static Future<void> dispose() async {
     _moduleCache.clear();
     _libRefCount.clear();
+    _bridgesReady.clear();
     _log(NitroLogLevel.verbose, 'dispose', 'done');
   }
 }

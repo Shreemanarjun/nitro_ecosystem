@@ -41,8 +41,10 @@ class NitroWarmupHandle {
 class NitroWarmup {
   const NitroWarmup._();
 
-  /// Schedules [tasks] on a timer after [delay] (16 ms by default: enough to
-  /// let the first frame paint). Tasks run once and failures are isolated.
+  /// Schedules [tasks] on a timer after [delay] (16 ms by default, giving the
+  /// first frame room to paint). The timer does not wait for a frame: callers
+  /// that need strict post-first-frame ordering must schedule from a post-frame
+  /// callback. Tasks run once and synchronous or asynchronous failures are isolated.
   static NitroWarmupHandle schedule(
     Iterable<void Function()> tasks, {
     Duration delay = const Duration(milliseconds: 16),
@@ -64,21 +66,28 @@ class NitroWarmup {
   static void _run(List<void Function()> tasks) {
     for (final task in tasks) {
       final cfg = NitroConfig.instance;
-      if (cfg.effectiveLogLevel == NitroLogLevel.verbose) {
-        final sw = Stopwatch()..start();
-        try {
-          task();
-        } catch (error, stack) {
-          cfg.logHandler(NitroLogLevel.verbose, 'warmup', 'skipped in ${sw.elapsedMicroseconds} µs: $error', error, stack);
-        }
-        cfg.logHandler(NitroLogLevel.verbose, 'warmup', 'warmed in ${sw.elapsedMicroseconds} µs');
-      } else {
-        try {
-          task();
-        } catch (_) {
-          // Warmup is opportunistic; the real first use reports its own error.
-        }
+      if (cfg.effectiveLogLevel != NitroLogLevel.verbose) {
+        // Warmup is opportunistic; the real first use reports its own error.
+        unawaited(Future.sync(task).then<void>((_) {}, onError: (Object _, StackTrace _) {}));
+        continue;
       }
+      final sw = Stopwatch()..start();
+      unawaited(
+        Future.sync(task).then<void>(
+          (_) => _safeLog(cfg, 'warmed in ${sw.elapsedMicroseconds} µs'),
+          onError: (Object error, StackTrace stack) {
+            _safeLog(cfg, 'skipped in ${sw.elapsedMicroseconds} µs: $error', error, stack);
+          },
+        ),
+      );
+    }
+  }
+
+  static void _safeLog(NitroConfig cfg, String message, [Object? error, StackTrace? stack]) {
+    try {
+      cfg.logHandler(NitroLogLevel.verbose, 'warmup', message, error, stack);
+    } catch (_) {
+      // Diagnostic logging must not break warmup isolation.
     }
   }
 }

@@ -60,6 +60,7 @@ void main() {
   test('Swift registry stores factory and keeps eager register(_ impl:) overload', () {
     final swift = SwiftGenerator.generate(_spec());
     expect(swift, contains('private static var _factory: (() -> HybridLazyModProtocol)?'));
+    expect(swift, contains('private static let _registryLock = NSRecursiveLock()'));
     expect(swift, contains('public static func register(factory: @escaping () -> HybridLazyModProtocol)'));
     expect(swift, contains('public static func register(_ impl: HybridLazyModProtocol)'));
     expect(swift, contains('let created = factory()'));

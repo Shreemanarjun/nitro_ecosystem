@@ -83,6 +83,12 @@ void main() {
     );
   });
 
+  test('web dispose clears cached bridge readiness', () {
+    final webSrc = File('lib/src/web/nitro_runtime_web.dart').readAsStringSync();
+    final dispose = RegExp(r'static Future<void> dispose\(\) async \{[\s\S]*?_bridgesReady\.clear\(\);[\s\S]*?\}').firstMatch(webSrc);
+    expect(dispose, isNotNull, reason: 'dispose() must clear _bridgesReady with the module cache');
+  });
+
   test('web IsolatePool keeps create/dispatch/dispose parity', () {
     final web = _publicStaticMembers(File('lib/src/web/isolate_pool_web.dart').readAsStringSync());
     expect(web, contains('create'));

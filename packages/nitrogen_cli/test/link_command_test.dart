@@ -2138,6 +2138,30 @@ end
     });
   });
 
+  group('linkSwiftPlugin factory compatibility guard', () {
+    test('falls back to eager iOS registration when generated bridge lacks factory overload', () {
+      final iosDir = Directory(p.join(tmp.path, 'ios', 'Classes'))..createSync(recursive: true);
+      final genDir = Directory(p.join(tmp.path, 'lib', 'src', 'generated', 'swift'))..createSync(recursive: true);
+      File(p.join(genDir.path, 'math.bridge.g.swift')).writeAsStringSync('''
+public class MathRegistry {
+    public static func register(_ impl: HybridMathProtocol) {}
+}
+''');
+      final plugin = File(p.join(iosDir.path, 'SwiftMyPluginPlugin.swift'))..writeAsStringSync('''
+public class SwiftMyPluginPlugin: NSObject, FlutterPlugin {
+  public static func register(with registrar: FlutterPluginRegistrar) {
+  }
+}
+''');
+      linkSwiftPlugin('my_plugin', [
+        {'module': 'Math', 'lib': 'math'},
+      ], baseDir: tmp.path);
+      final content = plugin.readAsStringSync();
+      expect(content, contains('MathRegistry.register(MathModuleImpl())'));
+      expect(content, isNot(contains('register(factory:')));
+    });
+  });
+
   // ── linkMacosSwiftPlugin ─────────────────────────────────────────────────────
 
   group('linkMacosSwiftPlugin', () {
@@ -2217,6 +2241,48 @@ public class MyPlugin: NSObject, FlutterPlugin {
       expect(content, isNot(contains('import nitro_math_module')));
       // The existing registration is preserved (not duplicated).
       expect('MathRegistry.register'.allMatches(content).length, equals(1));
+    });
+
+    test('falls back to eager registration when an older generated bridge lacks register(factory:)', () {
+      final genDir = Directory(p.join(tmp.path, 'lib', 'src', 'generated', 'swift'))..createSync(recursive: true);
+      File(p.join(genDir.path, 'math.bridge.g.swift')).writeAsStringSync('''
+public class MathRegistry {
+    public static func register(_ impl: HybridMathProtocol) {}
+}
+''');
+      final plugin = writeMacosPlugin(tmp, '''
+public class MyPlugin: NSObject, FlutterPlugin {
+  public static func register(with registrar: FlutterPluginRegistrar) {
+  }
+}
+''');
+      linkMacosSwiftPlugin('my_plugin', [
+        {'module': 'Math', 'lib': 'math'},
+      ], baseDir: tmp.path);
+      final content = plugin.readAsStringSync();
+      expect(content, contains('MathRegistry.register(MathModuleImpl())'));
+      expect(content, isNot(contains('register(factory:')));
+    });
+
+    test('uses lazy factory registration when the generated bridge exposes register(factory:)', () {
+      final genDir = Directory(p.join(tmp.path, 'lib', 'src', 'generated', 'swift'))..createSync(recursive: true);
+      File(p.join(genDir.path, 'math.bridge.g.swift')).writeAsStringSync('''
+public class MathRegistry {
+    public static func register(_ impl: HybridMathProtocol) {}
+    public static func register(factory: @escaping () -> HybridMathProtocol) {}
+}
+''');
+      final plugin = writeMacosPlugin(tmp, '''
+public class MyPlugin: NSObject, FlutterPlugin {
+  public static func register(with registrar: FlutterPluginRegistrar) {
+  }
+}
+''');
+      linkMacosSwiftPlugin('my_plugin', [
+        {'module': 'Math', 'lib': 'math'},
+      ], baseDir: tmp.path);
+      final content = plugin.readAsStringSync();
+      expect(content, contains('MathRegistry.register(factory: { MathModuleImpl() })'));
     });
 
     test('no-op when macos/ directory does not exist', () {

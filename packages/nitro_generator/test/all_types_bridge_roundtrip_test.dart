@@ -113,7 +113,7 @@ void main() {
       ),
       swift: BridgeChecks(
         has: ['func ping()', '-> Void', 'raiseNotRegistered()', 'impl.ping()'],
-        hasNot: ['return 0', 'return nil'],
+        hasNot: ['return 0'],
       ),
     );
   });
