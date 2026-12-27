@@ -8,7 +8,7 @@
 #
 # Records the generated bridge each module was built against; `nitrogen doctor`
 # warns when a bridge has been regenerated since this script was written.
-# NITRO_BRIDGE_CHECKSUM benchmark_cpp 74855eb2e546851b
+# NITRO_BRIDGE_CHECKSUM benchmark_cpp c422cb36c66283a1
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
