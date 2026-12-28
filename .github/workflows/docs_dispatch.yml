@@ -20,6 +20,7 @@ on:
       - "packages/nitro_annotations/lib/**"
       - "packages/nitro/lib/src/nitro_config.dart"
       - "packages/nitro_generator/lib/src/spec_validator.dart"
+      - "packages/nitro_generator/lib/src/validation/**"
       - "packages/nitrogen_cli/bin/**"
       - "packages/nitrogen_cli/lib/commands/**"
   workflow_dispatch:
